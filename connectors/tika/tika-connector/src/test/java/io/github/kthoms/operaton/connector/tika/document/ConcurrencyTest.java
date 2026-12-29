@@ -107,21 +107,22 @@ class ConcurrencyTest {
 
     @Test
     void aParseThatOutlastsTheTimeoutFailsAndIsCancelled() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             long start = System.nanoTime();
             assertThatThrownBy(() -> service.extractText(doc("sleeps"), null, null, null, false))
                     .isInstanceOf(TikaOperationException.class)
-                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 300 ms"
-                            + " (parse-timeout)");
+                    .hasMessage(
+                            "The text extraction of 'document' took longer than the parse timeout of 1000 ms, waiting for a slot"
+                                    + " included (parse-timeout)");
             assertThat(Duration.ofNanos(System.nanoTime() - start))
-                    .isBetween(Duration.ofMillis(250), Duration.ofSeconds(5));
+                    .isBetween(Duration.ofMillis(950), Duration.ofSeconds(5));
             Awaitility.await().atMost(Duration.ofSeconds(5)).untilTrue(Behaviours.STOPPED_BY_CANCEL);
         }
     }
 
     @Test
     void theTimeoutAppliesToEveryOperationAndTheSlotIsFreedWhenTheParseEnds() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             assertThatThrownBy(() -> service.extractMetadata(doc("sleeps"), null, null))
                     .hasMessageContaining("The metadata extraction of 'document' took longer than the parse timeout");
             assertThatThrownBy(() -> service.detectLanguage(doc("sleeps"), null, null))
@@ -137,9 +138,9 @@ class ConcurrencyTest {
 
     @Test
     void aParseThatNeverChecksForInterruptsIsStoppedByTheHandlerWhenTheTimeoutCancelsIt() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             assertThatThrownBy(() -> service.extractMetadata(doc("spins"), null, null))
-                    .hasMessageContaining("took longer than the parse timeout of 300 ms");
+                    .hasMessageContaining("took longer than the parse timeout of 1000 ms");
             Awaitility.await()
                     .atMost(Duration.ofSeconds(5))
                     .untilAsserted(() -> assertThat(service.extractText(doc("fine"), null, null, null, false)
@@ -151,27 +152,27 @@ class ConcurrencyTest {
     /** Each cooperative check of the handlers on its own: without it the parse spins on and keeps its slot. */
     @Test
     void theCharactersCheckOfTheDiscardHandlerStopsAParseThatOnlyEmitsText() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             assertThatThrownBy(() -> service.extractMetadata(doc("spins-text"), null, null))
-                    .hasMessageContaining("took longer than the parse timeout of 300 ms");
+                    .hasMessageContaining("took longer than the parse timeout of 1000 ms");
             assertSlotFreeAgain(service);
         }
     }
 
     @Test
     void theCharactersCheckOfTheTextCollectorStopsAParseThatOnlyEmitsText() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             assertThatThrownBy(() -> service.extractText(doc("spins-text"), null, null, null, false))
-                    .hasMessageContaining("took longer than the parse timeout of 300 ms");
+                    .hasMessageContaining("took longer than the parse timeout of 1000 ms");
             assertSlotFreeAgain(service);
         }
     }
 
     @Test
     void theElementCheckStopsAParseThatOnlyEmitsElementsAndFreesItsSlot() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             assertThatThrownBy(() -> service.extractText(doc("spins"), null, null, null, false))
-                    .hasMessageContaining("took longer than the parse timeout of 300 ms");
+                    .hasMessageContaining("took longer than the parse timeout of 1000 ms");
             assertSlotFreeAgain(service);
         }
     }
@@ -212,6 +213,7 @@ class ConcurrencyTest {
     @Test
     void theSlotWaitAndTheParseShareOneDeadline() throws Exception {
         long timeout = 2000;
+        long held = 1200;
         HoldingParser parser = new HoldingParser();
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
         java.util.concurrent.ScheduledExecutorService timer =
@@ -225,16 +227,16 @@ class ConcurrencyTest {
                     .atMost(Duration.ofSeconds(5))
                     .untilAsserted(
                             () -> assertThat(service.availableParseSlots()).isZero());
-            timer.schedule(parser.hold::countDown, 1200, java.util.concurrent.TimeUnit.MILLISECONDS);
+            timer.schedule(parser.hold::countDown, held, java.util.concurrent.TimeUnit.MILLISECONDS);
 
             long start = System.nanoTime();
             assertThatThrownBy(() -> service.extractText(doc("probe"), null, null, null, false))
                     .isInstanceOf(TikaOperationException.class)
-                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 2000 ms"
-                            + " (parse-timeout)");
-            // one deadline: about the timeout, well below slot wait (1.2 s) plus a full timeout (2 s)
-            assertThat(Duration.ofNanos(System.nanoTime() - start))
-                    .isBetween(Duration.ofMillis(1800), Duration.ofMillis(3000));
+                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 2000 ms,"
+                            + " waiting for a slot included (parse-timeout)");
+            // one deadline fails at about T; a split clock (wait, then a full timeout) would fail at H + T
+            long elapsed = Duration.ofNanos(System.nanoTime() - start).toMillis();
+            assertThat(elapsed).isBetween(timeout - 200, timeout + held / 2);
         } finally {
             parser.hold.countDown();
             pool.shutdownNow();
@@ -243,15 +245,45 @@ class ConcurrencyTest {
     }
 
     @Test
+    void closeWakesACallerThatWaitsForASlotAtOnce() throws Exception {
+        HoldingParser parser = new HoldingParser();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        TikaService service = new TikaService(
+                TestSupport.settings(1024, 1000, 30_000, 1, 500, 1000),
+                parser,
+                (stream, metadata) -> MediaType.TEXT_PLAIN);
+        try {
+            pool.submit(() -> service.extractText(doc("hold"), null, null, null, false));
+            Awaitility.await()
+                    .atMost(Duration.ofSeconds(5))
+                    .untilAsserted(
+                            () -> assertThat(service.availableParseSlots()).isZero());
+            java.util.concurrent.Future<?> waiter =
+                    pool.submit(() -> service.extractText(doc("probe"), null, null, null, false));
+            // the waiter is blocked in the slot wait: nothing can finish it but close()
+            Thread.sleep(300);
+            assertThat(waiter.isDone()).isFalse();
+            long start = System.nanoTime();
+            service.close();
+            assertThatThrownBy(() -> waiter.get(5, java.util.concurrent.TimeUnit.SECONDS))
+                    .hasRootCauseMessage("The Tika service is closed");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+        } finally {
+            parser.hold.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void whenEveryParseSlotIsHeldByAParseThatIgnoresTheCancellationTheNextCallFailsAtOnce() {
-        try (TikaService service = service(300, 1)) {
+        try (TikaService service = service(1000, 1)) {
             assertThatThrownBy(() -> service.extractText(doc("ignores-interrupts"), null, null, null, false))
-                    .hasMessageContaining("took longer than the parse timeout of 300 ms");
+                    .hasMessageContaining("took longer than the parse timeout of 1000 ms");
 
             assertThatThrownBy(() -> service.extractText(doc("fine"), null, null, null, false))
                     .isInstanceOf(TikaOperationException.class)
                     .hasMessage(
-                            "No parse slot became free within 300 ms: 1 parses are running (max-concurrent-parses)");
+                            "No parse slot became free within 1000 ms: 1 parses are running (max-concurrent-parses)");
 
             Behaviours.RELEASE.countDown();
             Awaitility.await()
@@ -264,7 +296,7 @@ class ConcurrencyTest {
 
     @Test
     void aClosedServiceRefusesNewParsesAndCloseIsIdempotent() {
-        TikaService service = service(300, 1);
+        TikaService service = service(1000, 1);
         assertThat(service.extractText(doc("fine"), null, null, null, false).text())
                 .isEqualTo("fine");
 

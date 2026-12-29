@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.tika.spring;
 import io.github.kthoms.operaton.connector.tika.TikaConnectorPlugin;
 import io.github.kthoms.operaton.connector.tika.connector.TikaDelegate;
 import io.github.kthoms.operaton.connector.tika.document.TikaService;
+import java.time.Duration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -31,8 +32,8 @@ public class TikaConnectorAutoConfiguration {
         TikaConnectorPlugin plugin = new TikaConnectorPlugin();
         plugin.setMaxDocumentBytes(properties.getMaxDocumentSize().toBytes());
         plugin.setMaxTextLength(properties.getMaxTextLength());
-        plugin.setParseTimeoutMillis(properties.getParseTimeout().toMillis());
-        plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
+        plugin.setParseTimeoutMillis(parseTimeoutMillis(properties.getParseTimeout()));
+        plugin.setMaxConcurrentParses(maxConcurrentParses(properties.getMaxConcurrentParses()));
         plugin.setMaxMetadataEntries(properties.getMaxMetadataEntries());
         plugin.setMaxMetadataValueLength(properties.getMaxMetadataValueLength());
         plugin.setMaxMetadataValues(properties.getMaxMetadataValues());
@@ -41,6 +42,28 @@ public class TikaConnectorAutoConfiguration {
         // Spring resolves ${tika} from the context
         plugin.setRegisterDelegateBean(false);
         return plugin;
+    }
+
+    /** The parse timeout in milliseconds: at least 1 ms; a Duration too large for a long saturates. */
+    static long parseTimeoutMillis(Duration parseTimeout) {
+        if (parseTimeout == null) {
+            throw new IllegalArgumentException("parse-timeout must be set (for example 30s), was empty");
+        }
+        if (parseTimeout.compareTo(Duration.ofMillis(1)) < 0) {
+            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, was " + parseTimeout);
+        }
+        try {
+            return parseTimeout.toMillis();
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    static int maxConcurrentParses(int maxConcurrentParses) {
+        if (maxConcurrentParses < 1) {
+            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, was " + maxConcurrentParses);
+        }
+        return maxConcurrentParses;
     }
 
     @Bean(name = TikaConnectorPlugin.DELEGATE_BEAN)

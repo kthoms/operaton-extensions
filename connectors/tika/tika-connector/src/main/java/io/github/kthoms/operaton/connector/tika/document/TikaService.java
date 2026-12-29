@@ -240,6 +240,7 @@ public final class TikaService implements AutoCloseable {
     private final Map<MediaType, Parser> supported;
     private final Semaphore permits;
     private final ExecutorService executor;
+    private volatile boolean closed;
 
     /** A service with the parsers and detectors on the class path of this class. */
     public TikaService(Settings settings) {
@@ -262,7 +263,7 @@ public final class TikaService implements AutoCloseable {
         this.executor = Objects.requireNonNull(executor, "executor");
     }
 
-    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    /** Daemon threads without a core: pooled threads that the semaphore keeps from running more parses than there are slots (it bounds the running parses, not the thread count); an idle one ends after 30 seconds. */
     private static ExecutorService parseThreads() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
@@ -406,7 +407,10 @@ public final class TikaService implements AutoCloseable {
 
     @Override
     public void close() {
+        closed = true;
         executor.shutdownNow();
+        // wakes the callers that wait for a slot: they acquire a permit, see the closed flag and fail at once
+        permits.release(1_000_000);
     }
 
     // ---- internals
@@ -748,6 +752,10 @@ public final class TikaService implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new TikaOperationException("Waiting for a parse slot was interrupted", e);
         }
+        if (closed) {
+            permits.release();
+            throw new TikaOperationException("The Tika service is closed");
+        }
         // The permit is released exactly once: by the task when it ends (a parse that ignores the cancellation keeps
         // its slot until then), or here when the call gives up before the task started, in which case the task never
         // runs. Whoever wins the claim does the release.
@@ -764,14 +772,15 @@ public final class TikaService implements AutoCloseable {
                     permits.release();
                 }
             });
-        } catch (RejectedExecutionException e) {
-            permits.release();
-            throw new TikaOperationException("The Tika service is closed", e);
         } catch (Throwable t) {
-            // e.g. an OutOfMemoryError "unable to create native thread": the task never runs, so the slot is ours
+            // the task never runs, so the slot is ours: released through the claim flag
             if (claimed.compareAndSet(false, true)) {
                 permits.release();
             }
+            if (t instanceof RejectedExecutionException) {
+                throw new TikaOperationException("The Tika service is closed", t);
+            }
+            // anything else (an OutOfMemoryError "unable to create native thread") is rethrown unchanged
             throw t;
         }
         try {
@@ -780,7 +789,8 @@ public final class TikaService implements AutoCloseable {
         } catch (TimeoutException e) {
             giveUp(future, claimed, what, timeout);
             throw new TikaOperationException(
-                    ("The %s of 'document' took longer than the parse timeout of %d ms" + " (parse-timeout)")
+                    ("The %s of 'document' took longer than the parse timeout of %d ms, waiting for a slot included"
+                                    + " (parse-timeout)")
                             .formatted(what, timeout));
         } catch (InterruptedException e) {
             giveUp(future, claimed, what, timeout);
@@ -793,10 +803,12 @@ public final class TikaService implements AutoCloseable {
 
     /** Cancels the task and, when it never started, gives its permit back. */
     private void giveUp(Future<?> future, AtomicBoolean claimed, String what, long timeout) {
+        // asked before the cancel: cancel() marks the future done whatever the task does
+        boolean finished = future.isDone();
         future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
-        } else {
+        } else if (!finished) {
             LOG.warn(
                     "The {} gave up after {} ms but its parse had already started and keeps its parse slot until it"
                             + " ends: {} of {} parse slots are free (max-concurrent-parses)",
@@ -841,7 +853,8 @@ public final class TikaService implements AutoCloseable {
 
         final void checkInterrupted() throws SAXException {
             if (Thread.currentThread().isInterrupted()) {
-                throw new SAXException("The parse was cancelled (parse-timeout elapsed or the service was closed)");
+                throw new SAXException(
+                        "The parse was cancelled (parse-timeout elapsed, the call was interrupted or the service was closed)");
             }
         }
 

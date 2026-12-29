@@ -81,8 +81,8 @@ class TikaConnectorAutoConfigurationTest {
         String[][] invalid = {
             {"max-document-size=0B", "maxDocumentBytes must be positive"},
             {"max-text-length=0", "maxTextLength must be positive"},
-            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
-            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"},
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms, was PT0S"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1, was 0"},
             {"max-metadata-entries=0", "maxMetadataEntries must be positive"},
             {"max-metadata-value-length=0", "maxMetadataValueLength must be positive"},
             {"max-metadata-values=0", "maxMetadataValues must be positive"},
@@ -109,6 +109,32 @@ class TikaConnectorAutoConfigurationTest {
             assertThat(context.getBean(TikaService.class).settings().maxTextLength())
                     .isEqualTo(77);
         });
+    }
+
+    @Test
+    void aParseTimeoutBelowOneMillisecondStopsTheStartupAndNamesTheProperty() {
+        runner.withPropertyValues("operaton.extensions.connector.tika.parse-timeout=500us")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("parse-timeout must be at least 1 ms"));
+    }
+
+    @Test
+    void aMissingParseTimeoutStopsTheStartupAndNamesTheProperty() {
+        assertThatThrownBy(() -> TikaConnectorAutoConfiguration.parseTimeoutMillis(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("parse-timeout must be set");
+    }
+
+    @Test
+    void aHugeParseTimeoutSaturatesInsteadOfOverflowing() {
+        assertThat(TikaConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofSeconds(Long.MAX_VALUE)))
+                .isEqualTo(Long.MAX_VALUE);
+        runner.withPropertyValues("operaton.extensions.connector.tika.parse-timeout=9223372036854775807s")
+                .run(context -> assertThat(
+                                context.getBean(TikaService.class).settings().parseTimeoutMillis())
+                        .isEqualTo(Long.MAX_VALUE));
     }
 
     @Test

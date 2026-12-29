@@ -160,8 +160,8 @@ class ParseSlotTest {
         try (TikaService service = service(50, 2, executor)) {
             assertThatThrownBy(() -> service.extractText(doc("fine"), null, null, null, false))
                     .isInstanceOf(TikaOperationException.class)
-                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 50 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 50 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             assertThat(executor.heldCount()).isEqualTo(1);
             assertThat(service.availableParseSlots()).isEqualTo(2);
 
@@ -357,14 +357,14 @@ class ParseSlotTest {
                 new ch.qos.logback.core.read.ListAppender<>();
         appender.start();
         logger.addAppender(appender);
-        try (TikaService service = service(200, 1, null)) {
+        try (TikaService service = service(1000, 1, null)) {
             Scripted.together = new CountDownLatch(2);
             assertThatThrownBy(() -> service.extractText(doc("counted"), null, null, null, false))
                     .hasMessageContaining("parse-timeout");
             assertThat(appender.list)
                     .anyMatch(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN
                             && e.getFormattedMessage().contains("text extraction")
-                            && e.getFormattedMessage().contains("200 ms")
+                            && e.getFormattedMessage().contains("1000 ms")
                             && e.getFormattedMessage().contains("of 1 parse slots")
                             && !e.getFormattedMessage().contains("counted"));
             Scripted.together.countDown();

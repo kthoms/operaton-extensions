@@ -29,7 +29,7 @@ class ParseBoundIncidentTest {
 
     private static TikaConnectorPlugin plugin() {
         TikaConnectorPlugin plugin = new TikaConnectorPlugin();
-        plugin.setParseTimeoutMillis(500);
+        plugin.setParseTimeoutMillis(1000);
         plugin.setMaxConcurrentParses(1);
         return plugin;
     }
@@ -58,13 +58,13 @@ class ParseBoundIncidentTest {
         // the parse ignores the cancellation and still holds the only slot
         assertThatThrownBy(() -> engine.getManagementService().executeJob(job.getId()))
                 .hasMessageContaining(
-                        "No parse slot became free within 500 ms: 1 parses are running (max-concurrent-parses)");
+                        "No parse slot became free within 1000 ms: 1 parses are running (max-concurrent-parses)");
 
         Incident incident = engine.getRuntimeService()
                 .createIncidentQuery()
                 .processInstanceId(instance.getId())
                 .singleResult();
         assertThat(incident.getIncidentMessage())
-                .contains("took longer than the parse timeout of 500 ms (parse-timeout)");
+                .contains("took longer than the parse timeout of 1000 ms, waiting for a slot included (parse-timeout)");
     }
 }
