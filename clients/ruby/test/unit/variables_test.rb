@@ -67,7 +67,7 @@ class VariablesTest < Minitest::Test
     wire = wire_of(file)
     assert_equal "File", wire["type"]
     assert_equal "aGVsbG8=", wire["value"]
-    assert_equal({ "filename" => "a.txt", "mimetype" => "text/plain", "encoding" => "UTF-8" }, wire["valueInfo"])
+    assert_equal({ "filename" => "a.txt", "mimeType" => "text/plain", "encoding" => "UTF-8" }, wire["valueInfo"])
   end
 
   def test_object_variable
@@ -222,7 +222,7 @@ class VariablesTest < Minitest::Test
   end
 
   def test_inline_file_value
-    variables = fetched("f" => { "type" => "File", "value" => "aGVsbG8=", "valueInfo" => { "filename" => "a.txt", "mimetype" => "text/plain" } })
+    variables = fetched("f" => { "type" => "File", "value" => "aGVsbG8=", "valueInfo" => { "filename" => "a.txt", "mimeType" => "text/plain" } })
     file = variables["f"]
     assert_predicate file, :loaded?
     assert_equal "hello", file.content

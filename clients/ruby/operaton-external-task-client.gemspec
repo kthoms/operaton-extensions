@@ -19,6 +19,9 @@ Gem::Specification.new do |spec|
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = "https://github.com/kthoms/operaton-extensions/tree/HEAD/clients/ruby"
   spec.metadata["bug_tracker_uri"] = "https://github.com/kthoms/operaton-extensions/issues"
+  # Kept with trusted publishing: rubygems.org checks the MFA requirement only for pushes made with a
+  # user's API key (app/models/pusher.rb, verify_mfa_requirement: `!api_key.user? || owner.mfa_enabled? || ...`);
+  # a push with the short-lived key of a trusted publisher (OIDC) is not a user key and passes.
   spec.metadata["rubygems_mfa_required"] = "true"
 
   # A glob, not `git ls-files`: the release packs from an extracted source archive, not a checkout.

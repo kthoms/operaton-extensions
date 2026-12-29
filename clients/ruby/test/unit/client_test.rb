@@ -120,7 +120,7 @@ class ClientTest < Minitest::Test
     assert_equal 7500, body["asyncResponseTimeout"]
     assert_equal [{ "sortBy" => "createTime", "sortOrder" => "desc" }], body["sorting"]
     plain, full = body["topics"]
-    assert_equal({ "topicName" => "plain", "lockDuration" => 20_000 }, plain)
+    assert_equal({ "topicName" => "plain", "lockDuration" => 20_000, "includeExtensionProperties" => false }, plain)
     assert_equal(
       { "topicName" => "full", "lockDuration" => 1500, "variables" => %w[a b], "localVariables" => true, "businessKey" => "bk",
         "processDefinitionId" => "pd:1", "processDefinitionIdIn" => %w[x y], "processDefinitionKey" => "pk",
@@ -240,6 +240,31 @@ class ClientTest < Minitest::Test
     eventually { calls("/failure").first }
   end
 
+  def test_a_script_error_in_a_handler_is_reported_as_failure
+    c = client
+    c.subscribe("topic-a") { |_t, _s| raise LoadError, "cannot load such file -- missing_gem" }
+    offer
+    c.start
+    eventually { calls("/failure").first }
+    assert_match(/missing_gem/, calls("/failure").first.json["errorMessage"])
+    assert_includes calls("/failure").first.json["errorDetails"], "LoadError"
+    eventually { c.active_tasks.zero? }
+  end
+
+  def test_the_client_survives_a_handler_that_raised_a_script_error
+    c = client
+    c.subscribe("topic-a") do |t, s|
+      raise LoadError, "x" if t.id == "a"
+
+      s.complete
+    end
+    offer("id" => "a")
+    c.start
+    eventually { calls("/failure").size == 1 }
+    offer("id" => "b")
+    eventually { calls("/complete").size == 1 }
+  end
+
   def test_bpmn_error_from_a_handler
     c = client
     c.subscribe("topic-a") { |_t, _s| raise BpmnError.new("NO_STOCK", "sold out", { left: 0 }) }
@@ -313,6 +338,47 @@ class ClientTest < Minitest::Test
     eventually { @logger.messages.any? { |m| m.include?("could not report the failure of task a") && m.include?("engine down") } }
     offer("id" => "b")
     eventually { calls("/failure").size == 2 }
+  end
+
+  # A URL an interceptor broke raises URI::InvalidURIError from the transport: not a gem error.
+  def breaking(suffix) = ->(req) { req.url = "http://exa mple/" if req.url.end_with?(suffix) }
+
+  def test_a_foreign_error_while_reporting_a_failure_is_logged_and_the_client_goes_on
+    c = client(interceptors: [breaking("/failure")])
+    c.subscribe("topic-a") { |_t, _s| raise "boom" }
+    offer("id" => "a")
+    c.start
+    eventually { @logger.messages.any? { |m| m.include?("could not report the failure of task a") && m.include?("URI::InvalidURIError") } }
+    offer("id" => "b")
+    eventually { @logger.messages.any? { |m| m.include?("could not report the failure of task b") } }
+    assert c.running?
+  end
+
+  def test_a_foreign_error_while_unlocking_is_logged_and_the_client_goes_on
+    c = client(interceptors: [breaking("/unlock")])
+    c.subscribe("other") { nil }
+    offer("id" => "a") # topic-a has no handler: the client unlocks it
+    c.start
+    eventually { @logger.messages.any? { |m| m.include?("could not unlock task a") && m.include?("URI::InvalidURIError") } }
+    assert c.running?
+    offer("id" => "b")
+    eventually { @logger.messages.any? { |m| m.include?("could not unlock task b") } }
+  end
+
+  def test_a_poll_error_while_stopping_is_logged
+    holder = []
+    stopper = lambda do |req|
+      next unless req.url.end_with?("fetchAndLock")
+
+      holder.first.stop
+      raise "transport broke"
+    end
+    c = client(interceptors: [stopper])
+    holder << c
+    c.subscribe("topic-a") { nil }
+    c.start
+    eventually { @logger.messages.any? { |m| m.start_with?("WARN") && m.include?("poll failed while stopping") && m.include?("transport broke") } }
+    refute c.running?
   end
 
   def test_tasks_of_an_unsubscribed_topic_are_unlocked

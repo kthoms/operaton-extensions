@@ -29,7 +29,7 @@ bundle exec ruby deploy_and_start.rb    # deploys the BPMN, starts T-1001, T-100
 bundle exec ruby worker.rb              # processes all three, Ctrl-C to stop
 ```
 
-Cockpit: http://localhost:8080/operaton/app/cockpit (demo / demo). Set `OPERATON_URL` for another engine and `OPERATON_USER` / `OPERATON_PASSWORD` if the REST API is protected (the demo credentials are throwaway values of the example engine image).
+Cockpit: http://localhost:8080/operaton/app/cockpit (demo / demo). Set `OPERATON_URL` for another engine. If the REST API is protected, set `OPERATON_USER` and `OPERATON_PASSWORD` (basic authentication; a user without a password stops the worker at start) or `OPERATON_TOKEN` (bearer token); the demo credentials are throwaway values of the example engine image.
 
 ## Walkthrough
 
@@ -41,7 +41,7 @@ Cockpit: http://localhost:8080/operaton/app/cockpit (demo / demo). Set `OPERATON
 
 ## How it works
 
-`worker.rb`: `TicketTriage.classify` is the handler (`service.complete` with typed variables, a raised `BpmnError` becomes `handle_bpmn_error`), `TicketTriage.build_client` configures the client and subscribes, and `client.run` polls until a signal arrives. `deploy_and_start.rb` talks to the REST API with Net::HTTP and uses `Variables.from(...).dirty_wire` for the typed start variables. The example's `Gemfile` references the gem by path; in your own project use `gem "operaton-external-task-client"`.
+`worker.rb`: `TicketTriage.classify` is the handler (`service.complete` with typed variables, a raised `BpmnError` becomes `handle_bpmn_error`), `TicketTriage.build_client` configures the client and subscribes, and `client.run` polls until a signal arrives. `deploy_and_start.rb` talks to the REST API with Net::HTTP and uses `Variables.from(...).dirty_wire` (see the README's Variables section) for the typed start variables. The example's `Gemfile` references the gem by path; in your own project use `gem "operaton-external-task-client"`.
 
 ## Tests
 

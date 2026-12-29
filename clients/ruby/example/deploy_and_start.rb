@@ -4,7 +4,10 @@
 
 # Deploys ticket-triage.bpmn and starts three sample tickets (REST API only).
 #
-#   bundle exec ruby deploy_and_start.rb        (environment: OPERATON_URL, optional OPERATON_USER / OPERATON_PASSWORD)
+#   bundle exec ruby deploy_and_start.rb
+#
+# Environment: OPERATON_URL, and for a protected REST API either OPERATON_USER and OPERATON_PASSWORD
+# (basic authentication) or OPERATON_TOKEN (bearer token), as for worker.rb.
 
 require "json"
 require "net/http"
@@ -42,9 +45,24 @@ module TicketDeployment
     JSON.parse(send_request(req).body)["id"]
   end
 
+  # Puts the authentication of the environment on the request; the same rules as TicketTriage.auth_from_env.
+  def self.authorize(req)
+    user = ENV.fetch("OPERATON_USER", "")
+    token = ENV.fetch("OPERATON_TOKEN", "")
+    raise "set either OPERATON_USER and OPERATON_PASSWORD or OPERATON_TOKEN, not both" if !user.empty? && !token.empty?
+
+    if !token.empty?
+      req["Authorization"] = "Bearer #{token}"
+    elsif !user.empty?
+      password = ENV.fetch("OPERATON_PASSWORD", "")
+      raise "OPERATON_USER is set but OPERATON_PASSWORD is not" if password.empty?
+
+      req.basic_auth(user, password)
+    end
+  end
+
   def self.send_request(req)
-    user = ENV.fetch("OPERATON_USER", nil)
-    req.basic_auth(user, ENV.fetch("OPERATON_PASSWORD", "")) if user && !user.empty?
+    authorize(req)
     response = Net::HTTP.start(req.uri.host, req.uri.port) { |http| http.request(req) }
     raise "#{req.method} #{req.path} -> #{response.code}: #{response.body}" unless response.is_a?(Net::HTTPSuccess)
 

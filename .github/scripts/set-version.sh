@@ -28,7 +28,7 @@ BUILD="$(manifest_get "$EXT" buildSystem)" || die "$EXT: extension.yml has no 'b
 case "$BUILD" in
   maven | npm | python | cargo | dotnet | bash | ruby)
     ext_py set-version "$EXT" "$VERSION"
-    git ls-files --modified -- "$EXT" | grep -E '(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh|version\.rb|Gemfile\.lock)$' || true ;;
+    git ls-files --modified -- "$EXT" | grep -E '(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh)$|(^|/)clients/ruby/(lib/operaton/external_task_client/version\.rb|Gemfile\.lock|example/Gemfile\.lock)$' || true ;;
   go) ;;
   *) die "$EXT: unknown build '$BUILD'" ;;
 esac

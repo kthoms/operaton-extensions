@@ -91,6 +91,16 @@ class EngineServiceTest < Minitest::Test
     assert_includes error.message, "bad gateway"
   end
 
+  def test_a_long_error_body_is_truncated_in_the_message
+    @engine.on("POST /engine-rest/external-task/t1/unlock") { [502, "x" * 50_000] }
+    error = assert_raises(EngineError) { service.unlock("t1") }
+    assert_operator error.message.length, :<, 2300
+    assert_includes error.message, "(truncated, 50000 characters)"
+    @engine.on("POST /engine-rest/external-task/t2/unlock") { [500, { "type" => "X", "message" => "y" * 5000 }] }
+    json_error = assert_raises(EngineError) { service.unlock("t2") }
+    assert_includes json_error.message, "(truncated"
+  end
+
   def test_a_redirect_is_an_error_and_is_not_followed
     @engine.on("POST /engine-rest/external-task/t1/unlock") { [302, nil, { "Location" => "http://127.0.0.1:1/elsewhere" }] }
     error = assert_raises(EngineError) { service.unlock("t1") }

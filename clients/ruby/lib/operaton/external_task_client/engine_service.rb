@@ -15,6 +15,7 @@ module Operaton
     class EngineService
       NETWORK_ERRORS = [SystemCallError, IOError, EOFError, SocketError, OpenSSL::SSL::SSLError, Net::ProtocolError].freeze
       TIMEOUTS = [Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout].freeze
+      MAX_BODY_IN_MESSAGE = 2000 # characters of an error body quoted in an error message
 
       attr_reader :worker_id
 
@@ -153,6 +154,12 @@ module Operaton
         raise ClientError, "#{describe} failed (#{e.class}: #{e.message})"
       end
 
+      def excerpt(text)
+        return text if text.length <= MAX_BODY_IN_MESSAGE
+
+        "#{text[0, MAX_BODY_IN_MESSAGE]}... (truncated, #{text.length} characters)"
+      end
+
       def engine_error(describe, response)
         text = response.body.to_s.dup.force_encoding(Encoding::UTF_8)
         type = code = nil
@@ -169,6 +176,7 @@ module Operaton
           nil
         end
         status = response.code.to_i
+        message = excerpt(message.to_s)
         EngineError.new("#{describe} -> #{status}#{" #{type}" if type}: #{message}", status: status, type: type, code: code, request: describe)
       end
     end

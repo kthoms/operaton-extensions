@@ -213,7 +213,10 @@ module Operaton
             failures = 0
             delay = 0 if received.positive?
           rescue StandardError => e
-            break unless running?
+            unless running?
+              @logger.warn("poll failed while stopping: #{describe(e)}")
+              break
+            end
 
             failures += 1
             delay = [[@interval, 0.001].max * (@backoff_factor**failures), @backoff_max_delay].min
@@ -269,7 +272,7 @@ module Operaton
         topic["processVariables"] = o[:process_variables].transform_keys(&:to_s) unless o[:process_variables].nil?
         topic["tenantIdIn"] = [*o[:tenant_ids], *o[:tenant_id]] if o.key?(:tenant_ids) || o.key?(:tenant_id)
         topic["withoutTenantId"] = o[:without_tenant_id] unless o[:without_tenant_id].nil?
-        topic["includeExtensionProperties"] = o[:include_extension_properties] unless o[:include_extension_properties].nil?
+        topic["includeExtensionProperties"] = o.fetch(:include_extension_properties, false) ? true : false
         topic
       end
 
@@ -312,7 +315,7 @@ module Operaton
       def release(id, why)
         @logger.warn("releasing task #{id}: #{why}")
         @task_service.unlock(id)
-      rescue Error => e
+      rescue StandardError => e
         @logger.error("could not unlock task #{id}; its lock expires on its own: #{describe(e)}")
       end
 
@@ -324,7 +327,7 @@ module Operaton
         service = @task_service.bind(task) { ended = true }
         begin
           entry.handler.call(task, service)
-        rescue StandardError, NotImplementedError => e
+        rescue StandardError, ScriptError => e # never SignalException, SystemExit or NoMemoryError
           report_handler_error(entry, task, service, e, ended)
           return
         end
@@ -349,7 +352,7 @@ module Operaton
           else
             service.handle_failure(**failure_for(task, error))
           end
-        rescue Error => e
+        rescue StandardError => e
           @logger.error("could not report the failure of task #{task.id}; its lock expires on its own: #{describe(e)}")
         end
       end

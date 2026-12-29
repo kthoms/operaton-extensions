@@ -179,7 +179,7 @@ module Operaton
         when "File"
           bad.call("an OperatonFile") unless value.is_a?(OperatonFile)
           info["filename"] = value.filename
-          info["mimetype"] = value.mime_type if value.mime_type
+          info["mimeType"] = value.mime_type if value.mime_type
           info["encoding"] = value.encoding if value.encoding
           value = [value.content].pack("m0")
         when "Object" then value, info = serialize_object(name, value, info)
@@ -283,10 +283,10 @@ module Operaton
 
       def file_value(name, value, info)
         filename = info["filename"] || name
-        return OperatonFile.from_content(value.unpack1("m"), filename: filename, mime_type: info["mimetype"], encoding: info["encoding"]) if value.is_a?(String)
+        return OperatonFile.from_content(value.unpack1("m"), filename: filename, mime_type: info["mimeType"], encoding: info["encoding"]) if value.is_a?(String)
 
         loader = @file_loader
-        OperatonFile.remote(filename, mime_type: info["mimetype"], encoding: info["encoding"]) do
+        OperatonFile.remote(filename, mime_type: info["mimeType"], encoding: info["encoding"]) do
           raise ClientError, "Variable '#{name}': no way to load the file content" unless loader
 
           loader.call(name)

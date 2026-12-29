@@ -5,7 +5,10 @@
 # Support ticket triage worker: classifies tickets, routes them to a team with a due date, and rejects
 # spam with a BPMN error. The process model is ticket-triage.bpmn.
 #
-#   bundle exec ruby worker.rb        (environment: OPERATON_URL, optional OPERATON_USER / OPERATON_PASSWORD)
+#   bundle exec ruby worker.rb
+#
+# Environment: OPERATON_URL, and for a protected REST API either OPERATON_USER and OPERATON_PASSWORD
+# (basic authentication) or OPERATON_TOKEN (bearer token).
 
 require "operaton/external_task_client"
 
@@ -44,9 +47,24 @@ module TicketTriage
     )
   end
 
+  # The authentication the environment asks for: nil (none), basic (OPERATON_USER and
+  # OPERATON_PASSWORD, both required) or bearer (OPERATON_TOKEN). A half-set configuration fails at
+  # start instead of as a 401 on the first poll.
+  def self.auth_from_env(env = ENV)
+    user = env.fetch("OPERATON_USER", "")
+    token = env.fetch("OPERATON_TOKEN", "")
+    raise ClientError, "set either OPERATON_USER and OPERATON_PASSWORD or OPERATON_TOKEN, not both" if !user.empty? && !token.empty?
+    return Auth.bearer(token) unless token.empty?
+    return nil if user.empty?
+
+    password = env.fetch("OPERATON_PASSWORD", "")
+    raise ClientError, "OPERATON_USER is set but OPERATON_PASSWORD is not" if password.empty?
+
+    Auth.basic(user, password)
+  end
+
   def self.build_client(url: ENV.fetch("OPERATON_URL", "http://localhost:8080/engine-rest"), **)
-    user = ENV.fetch("OPERATON_USER", nil)
-    auth = Auth.basic(user, ENV.fetch("OPERATON_PASSWORD", "")) if user && !user.empty?
+    auth = auth_from_env
     client = Client.new(base_url: url, auth: auth, max_tasks: 5, lock_duration: 60, async_response_timeout: 20, **)
     client.subscribe(TOPIC, method(:classify), variables: %w[subject body customer receivedAt], process_definition_key: "ticket-triage")
     client

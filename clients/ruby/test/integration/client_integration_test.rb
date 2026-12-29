@@ -3,9 +3,13 @@
 # frozen_string_literal: true
 
 require "time"
+require "timeout"
 require_relative "integration_helper"
 
 class ClientIntegrationTest < IntegrationTest
+  # What the engine answers to a call on an external task id it does not know.
+  EXPECTED_UNKNOWN_TASK_STATUS = 404
+
   def typed_start_variables
     {
       "s" => { "type" => "String", "value" => "héllo" },
@@ -19,7 +23,7 @@ class ClientIntegrationTest < IntegrationTest
       "j" => { "type" => "Json", "value" => '{"items":[1,2,{"x":null}]}' },
       "x" => { "type" => "Xml", "value" => "<root a=\"1\"/>" },
       "by" => { "type" => "Bytes", "value" => "AP8Q" },
-      "f" => { "type" => "File", "value" => "aGVsbG8gZmlsZQ==", "valueInfo" => { "filename" => "hello.txt", "mimetype" => "text/plain", "encoding" => "UTF-8" } }
+      "f" => { "type" => "File", "value" => "aGVsbG8gZmlsZQ==", "valueInfo" => { "filename" => "hello.txt", "mimeType" => "text/plain", "encoding" => "UTF-8" } }
     }
   end
 
@@ -32,6 +36,8 @@ class ClientIntegrationTest < IntegrationTest
       seen[:task] = task
       seen[:values] = v.to_h.transform_values { |value| value.is_a?(OperatonFile) ? value.load.content : value }
       seen[:types] = v.typed_to_h.transform_values(&:type)
+      seen[:file_mime_type] = v["f"].mime_type
+      seen[:file_value_info] = v.typed("f").value_info
       service.complete(
         {
           out_string: "ünï", out_int: 1, out_long: 2**40, out_double: 2.5, out_bool: false, out_null: nil,
@@ -68,6 +74,10 @@ class ClientIntegrationTest < IntegrationTest
     assert_equal "<root a=\"1\"/>", values["x"]
     assert_equal "\x00\xFF\x10".b, values["by"]
     assert_equal "hello file", values["f"]
+    # the engine's key is valueInfo.mimeType: sent by the test, it must arrive as the file's MIME type
+    assert_equal "text/plain", seen[:file_mime_type]
+    assert_equal "text/plain", seen[:file_value_info]["mimeType"]
+    assert_equal "hello.txt", seen[:file_value_info]["filename"]
     assert_equal %w[String Integer Short Long Double Boolean Null Date Json Xml Bytes File], seen[:types].values_at("s", "i", "sh", "l", "d", "b", "n", "dt", "j", "x", "by", "f")
 
     stored = @engine.variables(pid)
@@ -87,6 +97,9 @@ class ClientIntegrationTest < IntegrationTest
     assert_equal "\x00\xFF".b, @engine.get_bytes("/process-instance/#{pid}/variables/out_bytes/data")
     assert_equal "File", stored["out_file"]["type"]
     assert_equal "out.txt", stored["out_file"]["valueInfo"]["filename"]
+    # the MIME type the client wrote is the one the engine stored (read back from the REST API, not the client)
+    assert_equal "text/plain", stored["out_file"]["valueInfo"]["mimeType"]
+    assert_equal "text/plain", stored["f"]["valueInfo"]["mimeType"], "the engine stores the MIME type of the start variable under mimeType"
     assert_equal "content", @engine.get_bytes("/process-instance/#{pid}/variables/out_file/data")
     refute stored.key?("local_note"), "a local variable must not become a process variable"
   end
@@ -203,6 +216,45 @@ class ClientIntegrationTest < IntegrationTest
     eventually(timeout: 60) { @engine.external_task(pid)["workerId"].nil? }
   end
 
+  def test_an_expired_lock_lets_another_worker_fetch_the_task
+    pid = @engine.start(@key)
+    locked = Queue.new
+    release = Queue.new
+    stale_error = Queue.new
+    first = new_client(worker_id: "first")
+    subscription = first.subscribe(@topic, lock_duration: 2) do |task, service|
+      subscription.unsubscribe # this worker must not fetch the task again itself
+      locked << [task, now]
+      release.pop
+      begin
+        service.complete
+        stale_error << nil
+      rescue EngineError => e
+        stale_error << e
+      end
+    end
+    first.start
+    task, locked_at = locked.pop
+    assert_equal "first", task.worker_id
+
+    second = new_client(worker_id: "second")
+    refetched = Queue.new
+    second.subscribe(@topic, lock_duration: 60) do |again, service|
+      refetched << [again, now]
+      service.complete
+    end
+    second.start
+    again, refetched_at = Timeout.timeout(60) { refetched.pop }
+    assert_equal task.id, again.id
+    assert_equal "second", again.worker_id
+    assert_operator refetched_at - locked_at, :>=, 1.5, "the task was handed out before its 2 s lock could have expired"
+    wait_for_stage(pid, "after")
+
+    release << true # the first worker now completes a task it no longer holds
+    error = Timeout.timeout(30) { stale_error.pop }
+    assert_kind_of EngineError, error, "the engine accepted a completion from a worker whose lock had expired"
+  end
+
   def test_business_key_filter
     wanted = @engine.start(@key, business_key: "wanted")
     other = @engine.start(@key, business_key: "other")
@@ -276,20 +328,38 @@ class ClientIntegrationTest < IntegrationTest
     assert_equal 0, c.active_tasks
   end
 
+  # Signals when a fetch-and-lock request has started (an interceptor runs inside the request, after
+  # the client marked itself as being in a request), so a test never waits a fixed time for it.
+  def fetch_signal
+    signal = Queue.new
+    interceptor = ->(request) { signal << true if request.url.end_with?("/external-task/fetchAndLock") }
+    [signal, interceptor]
+  end
+
+  def await_fetch(signal)
+    eventually(timeout: 30, message: "the client never sent a fetch-and-lock request") { !signal.empty? }
+  end
+
+  def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
   def test_stop_cancels_the_long_poll_against_the_real_engine
-    c = new_client(async_response_timeout: 20)
+    signal, interceptor = fetch_signal
+    c = new_client(async_response_timeout: 20, interceptors: [interceptor])
     c.subscribe(@topic) { |_task, service| service.complete }
     c.start
-    sleep 0.5 # the long poll is open now
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    await_fetch(signal) # no task exists: the engine holds this request for the whole 20 s
+    started = now
     c.stop
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+    elapsed = now - started
+    # without the cancellation, stop would wait for the engine's answer, 20 s (async_response_timeout)
+    assert_operator elapsed, :<, 5, "stop did not interrupt the long poll (took #{elapsed.round(1)} s of 20)"
+    refute c.running?
   end
 
   def test_engine_errors_carry_status_and_type
     c = new_client
     error = assert_raises(EngineError) { c.task_service.complete("does-not-exist") }
-    assert_includes [400, 404], error.status
+    assert_equal EXPECTED_UNKNOWN_TASK_STATUS, error.status
     refute_nil error.type
     assert_match(/does-not-exist/, error.message)
   end
@@ -314,31 +384,41 @@ class ClientIntegrationTest < IntegrationTest
   end
 
   def test_long_poll_wakes_up_when_a_task_is_created
-    c = new_client(async_response_timeout: 20)
+    signal, interceptor = fetch_signal
+    c = new_client(async_response_timeout: 20, interceptors: [interceptor])
     done = Queue.new
     c.subscribe(@topic) do |_task, service|
       service.complete
       done << true
     end
     c.start
-    sleep 0.5
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    await_fetch(signal)
+    started = now
     pid = @engine.start(@key)
     done.pop
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 10
+    # whether the engine parked the request already or answers it with the task: the task is handled
+    # long before the 20 s the long poll would otherwise have been held
+    assert_operator now - started, :<, 10
     wait_for_stage(pid, "after")
   end
 
-  def test_unreachable_engine_is_retried_with_back_off
-    logger = Object.new
+  def test_unreachable_engine_is_retried_with_growing_back_off
     lines = Queue.new
+    logger = Object.new
     %i[debug info warn].each { |l| logger.define_singleton_method(l) { |_m| nil } }
-    logger.define_singleton_method(:error) { |m| lines << m }
-    c = Client.new(base_url: "http://127.0.0.1:1/engine-rest", logger: logger, interval: 0.01, backoff_max_delay: 0.05, async_response_timeout: 0)
+    logger.define_singleton_method(:error) { |m| lines << [Process.clock_gettime(Process::CLOCK_MONOTONIC), m] }
+    # delays: 0.1 * 2**n, at most 0.8 s: 0.2, 0.4, 0.8, 0.8
+    c = Client.new(base_url: "http://127.0.0.1:1/engine-rest", logger: logger, interval: 0.1, backoff_factor: 2,
+                   backoff_max_delay: 0.8, async_response_timeout: 0)
     @clients << c
     c.subscribe(@topic) { nil }
     c.start
-    3.times { lines.pop }
+    entries = Array.new(5) { Timeout.timeout(30) { lines.pop } }
+    delays = entries.map { |_, m| Float(m[/next poll in ([0-9.]+) s/, 1] || flunk("no delay in: #{m}")) }
+    assert_equal [0.2, 0.4, 0.8, 0.8, 0.8], delays, "the pause grows by the factor and stops at backoff_max_delay"
+    entries.each_cons(2).zip(delays) do |((t1, _), (t2, _)), delay|
+      assert_operator t2 - t1, :>=, delay * 0.9, "the next poll came before the announced pause of #{delay} s"
+    end
     assert c.running?
   end
 end

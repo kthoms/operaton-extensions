@@ -25,6 +25,7 @@ class AuthTest < Minitest::Test
     assert_raises(ClientError) { Auth.basic("", "x") }
     assert_raises(ClientError) { Auth.basic(nil, "x") }
     assert_raises(ClientError) { Auth.basic("user", nil) }
+    assert_raises(ClientError) { Auth.basic("user", "") }
     assert_raises(ClientError) { Auth.basic("a:b", "x") }
   end
 

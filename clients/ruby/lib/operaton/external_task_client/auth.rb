@@ -16,7 +16,7 @@ module Operaton
       class Basic
         def initialize(username, password)
           raise ClientError, "basic authentication needs a username" if username.nil? || username.to_s.empty?
-          raise ClientError, "basic authentication needs a password" if password.nil?
+          raise ClientError, "basic authentication needs a password" if password.nil? || password.to_s.empty?
           raise ClientError, "the user name of basic authentication must not contain ':'" if username.to_s.include?(":")
 
           @header = "Basic #{["#{username}:#{password}".b].pack('m0')}"

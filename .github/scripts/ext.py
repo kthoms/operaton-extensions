@@ -687,8 +687,9 @@ _BASH_VERSION_RE = re.compile(r'^(ETC_VERSION=")([^"\n]*)(")[ \t]*$', re.M)
 # ruby: the whole line  VERSION = "<version>"  (module-indented) of lib/operaton/external_task_client/version.rb
 _RUBY_VERSION_RE = re.compile(r'^(\s*VERSION = ")([^"\n]*)(")[ \t]*$', re.M)
 _RUBY_VERSION_FILE = "lib/operaton/external_task_client/version.rb"
-# ruby: the line of the gem itself in a Gemfile.lock, "    operaton-external-task-client (0.1.0.pre)"
-_RUBY_LOCK_RE = re.compile(r"^(    operaton-external-task-client \()[^)\n]*(\))$", re.M)
+# ruby: the lines of the gem itself in a Gemfile.lock: "    operaton-external-task-client (0.1.0.pre)" (PATH specs) and the
+# same with two spaces in the CHECKSUMS section (a path gem carries no checksum)
+_RUBY_LOCK_RE = re.compile(r"^((?: {2}| {4})operaton-external-task-client \()[^)\n]*(\))$", re.M)
 
 
 def build_of(ext):

@@ -136,16 +136,17 @@ case "$BUILD:$STAGE" in
     for tool in ruby bundle; do
       command -v "$tool" >/dev/null 2>&1 || die "$EXT: '$tool' is not on PATH (ruby client: Ruby 3.2+ and bundler are required)"
     done
-    run bundle install ;;
+    # frozen: a Gemfile that disagrees with Gemfile.lock fails here instead of re-resolving and rewriting the lock
+    run env BUNDLE_FROZEN=true bundle install ;;
   ruby:lint) run bundle exec rubocop ;;
   # unit tests on this machine's Ruby, then on the oldest supported Ruby (3.2, the floor the gemspec
   # declares) in a pinned container, so that the declared floor is verified, not assumed. The
   # container installs the gems into /tmp (BUNDLE_PATH), without the lint group (rubocop needs a compiler the slim image lacks), and must leave the mounted tree, including
-  # Gemfile.lock, unchanged
+  # Gemfile.lock, unchanged (bundle install runs frozen: it fails on a lock mismatch)
   ruby:unit)
     run bundle exec rake test:unit
     command -v docker >/dev/null 2>&1 || die "$EXT: docker is needed to verify the unit tests on Ruby 3.2"
-    run docker run --rm -v "$PWD:/code" -w /code -e BUNDLE_PATH=/tmp/floor-bundle -e BUNDLE_APP_CONFIG=/tmp/floor-bundle-config -e BUNDLE_WITHOUT=lint "$RUBY_FLOOR_IMAGE" \
+    run docker run --rm -v "$PWD:/code" -w /code -e BUNDLE_PATH=/tmp/floor-bundle -e BUNDLE_APP_CONFIG=/tmp/floor-bundle-config -e BUNDLE_WITHOUT=lint -e BUNDLE_FROZEN=true "$RUBY_FLOOR_IMAGE" \
       bash -c 'ruby --version && bundle install --quiet && bundle exec rake test:unit' ;;
   ruby:integration) run bundle exec rake test:integration ;;
   ruby:package)

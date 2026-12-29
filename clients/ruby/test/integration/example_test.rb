@@ -17,6 +17,9 @@ class ExampleTest < Minitest::Test
     assert_equal 3, ids.size
     broken = engine.post("/process-definition/key/ticket-triage/start", { "businessKey" => "T-broken", "variables" => { "body" => { "type" => "String", "value" => "no subject" } } })["id"]
 
+    # max_attempts: 1 (the example keeps the default 3): an unexpected handler error opens an incident on
+    # its first failure, so the test fails at once with the engine's error message instead of the task
+    # being retried (retry_timeout 5 s, two more runs) and the wait below running into its 60 s timeout.
     client = TicketTriage.build_client(url: engine.url, logger: NullLogger.new, interval: 0.05, async_response_timeout: 2, max_attempts: 1)
     begin
       client.start

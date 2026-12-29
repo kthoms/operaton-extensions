@@ -500,7 +500,7 @@ class RubyVersionTest(unittest.TestCase):
         dest = self.make(self.LIB)
         (dest / "example").mkdir()
         lock = ("PATH\n  remote: .\n  specs:\n    operaton-external-task-client (0.1.0.pre)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n"
-                "    other-gem (0.1.0.pre)\n\nBUNDLED WITH\n   2.6.9\n")
+                "    other-gem (0.1.0.pre)\n\nCHECKSUMS\n  operaton-external-task-client (0.1.0.pre)\n  other-gem (0.1.0.pre) sha256=abc\n\nBUNDLED WITH\n   2.6.9\n")
         (dest / "Gemfile.lock").write_text(lock, encoding="utf-8")
         (dest / "example" / "Gemfile.lock").write_text(lock.replace("remote: .\n", "remote: ..\n"), encoding="utf-8")
         ext.set_version(dest, "0.1.0")
@@ -508,6 +508,9 @@ class RubyVersionTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             self.assertIn("    operaton-external-task-client (0.1.0)\n", text)
             self.assertIn("    other-gem (0.1.0.pre)\n", text)
+            # the CHECKSUMS entry of the path gem follows too: a frozen install fails on a stale one
+            self.assertIn("\n  operaton-external-task-client (0.1.0)\n", text)
+            self.assertIn("\n  other-gem (0.1.0.pre) sha256=abc\n", text)
 
 
 class MvnRetryTest(unittest.TestCase):
@@ -628,6 +631,42 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertIn(out.returncode, (0, 3))
         if out.returncode == 0:
             self.assertRegex(out.stdout.strip(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
+
+
+class ReleaseVersionSuffixTest(unittest.TestCase):
+    """release-info.sh: the .pre suffix is the ruby build's development form and nothing else's;
+    only the ruby client's own version files count as version files."""
+
+    INFO = str(ROOT / ".github/scripts/release-info.sh")
+
+    def release_version(self, *args):
+        return subprocess.run(["bash", self.INFO, "release-version", *args], capture_output=True, text=True)
+
+    def test_pre_is_stripped_for_ruby_only(self):
+        out = self.release_version("0.1.0.pre", "ruby")
+        self.assertEqual((out.returncode, out.stdout.strip()), (0, "0.1.0"), out.stderr)
+        for build in ("maven", "npm", "python", "cargo", "dotnet", "bash", ""):
+            args = ["0.1.0.pre", build] if build else ["0.1.0.pre"]
+            out = self.release_version(*args)
+            self.assertNotEqual(out.returncode, 0, f"build {build!r} accepted .pre: {out.stdout}")
+            self.assertIn("not a SemVer version", out.stdout + out.stderr)
+
+    def test_the_other_development_suffixes_are_unchanged(self):
+        for version, build in (("0.1.0-SNAPSHOT", "maven"), ("0.1.0.dev0", "python"), ("0.1.0-SNAPSHOT", "ruby"), ("0.1.0", "ruby")):
+            out = self.release_version(version, build)
+            self.assertEqual((out.returncode, out.stdout.strip()), (0, "0.1.0"), f"{version} {build}: {out.stderr}")
+
+    def matches_version_file(self, path):
+        script = f'eval "$(grep -m1 "^VERSION_FILES_RE=" {self.INFO})"; [[ "$1" =~ $VERSION_FILES_RE ]]'
+        return subprocess.run(["bash", "-c", script, "_", path]).returncode == 0
+
+    def test_version_files_of_ruby_are_anchored_to_the_ruby_client(self):
+        for path in ("clients/ruby/lib/operaton/external_task_client/version.rb", "clients/ruby/Gemfile.lock",
+                     "clients/ruby/example/Gemfile.lock", "connectors/s3/pom.xml", "clients/js/package.json"):
+            self.assertTrue(self.matches_version_file(path), path)
+        for path in ("clients/php/lib/version.rb", "connectors/s3/src/version.rb", "connectors/s3/Gemfile.lock",
+                     "clients/ruby/lib/other/version.rb", "plugins/x/example/Gemfile.lock"):
+            self.assertFalse(self.matches_version_file(path), path)
 
 
 class NormalizeManifestTest(unittest.TestCase):

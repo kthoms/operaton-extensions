@@ -8,7 +8,8 @@
 #
 #   version <ext>                       version held by the extension's build file
 #                                       (pom.xml, package.json, pyproject.toml, Cargo.toml, Directory.Build.props, operaton-etc.sh, version.rb; empty for go)
-#   release-version <version>           drop the development suffix: 1.3.0-SNAPSHOT -> 1.3.0, 1.3.0.dev0 -> 1.3.0, 1.3.0.pre -> 1.3.0
+#   release-version <version> [<build>] drop the development suffix: 1.3.0-SNAPSHOT -> 1.3.0, 1.3.0.dev0 -> 1.3.0,
+#                                       and, for build ruby only, 1.3.0.pre -> 1.3.0 (any other build refuses .pre)
 #   next-patch <version>                1.3.0 -> 1.3.1
 #   next-minor <version>                1.3.2 -> 1.4.0
 #   dev-version <ext> <version>         development form for the extension's build:
@@ -50,32 +51,34 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 GO_INITIAL_VERSION="${GO_INITIAL_VERSION:-0.1.0}"
-VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh|version\.rb|Gemfile\.lock)$'
+VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh)$|(^|/)clients/ruby/(lib/operaton/external_task_client/version\.rb|Gemfile\.lock|example/Gemfile\.lock)$'
 
+# release_version <version> [<build>]: the .pre suffix is the development form of the ruby build only
 release_version() {
-  local v="$1"
+  local v="$1" build="${2:-}"
   v="${v%-SNAPSHOT}"
-  v="$(echo "$v" | sed -E 's/\.(dev[0-9]*|pre)$//')"
-  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$1' is not a SemVer version (x.y.z with an optional -SNAPSHOT/.devN/.pre suffix)"
+  v="$(echo "$v" | sed -E 's/\.dev[0-9]*$//')"
+  if [ "$build" = ruby ]; then v="$(echo "$v" | sed -E 's/\.pre$//')"; fi
+  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$1' is not a SemVer version (x.y.z with an optional -SNAPSHOT/.devN suffix, .pre for the ruby build)"
   echo "$v"
 }
 
-split_version() { # sets MAJOR MINOR PATCH
+split_version() { # <version> [<build>]; sets MAJOR MINOR PATCH
   local v
-  v="$(release_version "$1")"
+  v="$(release_version "$1" "${2:-}")"
   MAJOR="${v%%.*}"
   v="${v#*.}"
   MINOR="${v%%.*}"
   PATCH="${v#*.}"
 }
 
-next_patch() { split_version "$1"; echo "$MAJOR.$MINOR.$((PATCH + 1))"; }
-next_minor() { split_version "$1"; echo "$MAJOR.$((MINOR + 1)).0"; }
+next_patch() { split_version "$1" "${2:-}"; echo "$MAJOR.$MINOR.$((PATCH + 1))"; }
+next_minor() { split_version "$1" "${2:-}"; echo "$MAJOR.$((MINOR + 1)).0"; }
 
 dev_version() {
   local ext="$1" v build
-  v="$(release_version "$2")"
   build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
+  v="$(release_version "$2" "$build")"
   case "$build" in
     maven | npm | cargo | dotnet | bash) echo "$v-SNAPSHOT" ;;
     python) echo "$v.dev0" ;;
@@ -185,7 +188,7 @@ line_of() {
     [ -n "$tag" ] || return 0
     v="${tag##*/v}"
   fi
-  split_version "$v"
+  split_version "$v" "$(manifest_get "$ext" buildSystem)" || die "$ext: cannot read its build system"
   echo "$MAJOR.$MINOR"
 }
 
@@ -223,7 +226,7 @@ patch_line_state() { # <ext> <ref> <tag>
     return 0
   fi
   want="$(next_patch "${tag##*/v}")" || die "$ext: cannot compute the next patch of $tag"
-  have_release="$(release_version "$have")" || die "$ext: '$have' at $ref is not a SemVer version"
+  have_release="$(release_version "$have" "$(manifest_get "$ext" buildSystem)")" || die "$ext: '$have' at $ref is not a SemVer version"
   if [ "$have_release" != "$want" ] || [ "$have" = "$want" ]; then
     echo "it holds $have at $ref, not the development version of $want (the next patch after $tag)"
     return 2
@@ -310,9 +313,9 @@ plan() {
     fi
   else
     current="$(ext_py version "$ext")" || die "$ext: cannot read the version"
-    version="$(release_version "$current")"
+    version="$(release_version "$current" "$build")"
     if [ "$mode" = patch ]; then
-      split_version "$version"
+      split_version "$version" "$build"
       [ "$MAJOR.$MINOR" = "$line" ] || die "$ext: version $current on $branch is not in the $line line"
     fi
   fi
@@ -356,7 +359,7 @@ case "$CMD" in
 esac
 case "$CMD:$#" in
   version:1) ext_py version "$1" ;;
-  release-version:1) release_version "$1" ;;
+  release-version:1 | release-version:2) release_version "$@" ;;
   next-patch:1) next_patch "$1" ;;
   next-minor:1) next_minor "$1" ;;
   dev-version:2) dev_version "$1" "$2" ;;
