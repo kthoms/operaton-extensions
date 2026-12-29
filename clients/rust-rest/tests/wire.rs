@@ -28,7 +28,7 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 async fn stub() -> MockServer {
-    MockServer::start().await
+    MockServer::builder().start().await
 }
 
 fn configuration(server: &MockServer) -> Configuration {
