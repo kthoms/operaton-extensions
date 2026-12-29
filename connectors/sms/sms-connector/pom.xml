@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
     <groupId>io.github.kthoms.operaton.connector.sms</groupId>
     <artifactId>sms-connector-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>sms-connector</artifactId>
@@ -13,7 +17,7 @@
 
   <name>Operaton SMS Connector</name>
   <description>Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/sms</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/sms</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>
@@ -40,6 +44,17 @@
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Spin JSON: the delegate and the callback handler store texts over the string-variable-limit as JSON object values -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

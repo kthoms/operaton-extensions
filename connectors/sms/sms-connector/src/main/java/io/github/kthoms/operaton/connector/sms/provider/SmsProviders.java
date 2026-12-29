@@ -13,11 +13,13 @@ public final class SmsProviders {
     private SmsProviders() {}
 
     /**
-     * Validates {@code config} and creates its provider.
+     * Validates a copy of {@code config} and creates its provider from that copy, so a later change of the caller's
+     * object never reaches the provider.
      *
      * @throws io.github.kthoms.operaton.connector.sms.SmsException when the configuration is invalid
      */
-    public static SmsProvider create(String name, SmsProviderConfig config, Clock clock) {
+    public static SmsProvider create(String name, SmsProviderConfig callerConfig, Clock clock) {
+        SmsProviderConfig config = callerConfig.copy();
         config.validate(name);
         return switch (config.providerId()) {
             case SmsProviderConfig.TWILIO -> new TwilioProvider(name, config);

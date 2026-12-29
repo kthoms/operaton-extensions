@@ -29,6 +29,13 @@ public final class SmsSender {
 
     private static final Logger LOG = LoggerFactory.getLogger(SmsSender.class);
 
+    /** {@code <processInstanceId>:<statusMessageName>:<nonce>}: 64 + 1 + 30 + 1 + 16 characters at most. */
+    private static final int MAX_REFERENCE_LENGTH = 112;
+
+    private static final int TWILIO_SID_LENGTH = 34;
+    private static final int ASSUMED_VONAGE_ID_LENGTH = 64;
+    private static final int ASSUMED_GATEWAY_TEXT_LENGTH = 255;
+
     private final SmsProviderRegistry registry;
 
     public SmsSender(SmsProviderRegistry registry) {
@@ -84,13 +91,25 @@ public final class SmsSender {
         entry.provider().validate(resolved, reference);
         CommandContext commandContext = commandContext(reference);
         if (entry.config().getCallbackUrl() != null) {
+            // a correlation key: the callback handler finds the instance with processInstanceVariableEquals, which
+            // compares String variables only, so it can not be stored as a JSON object value when it is long. It
+            // is at most 112 characters; refuse a limit it does not fit before anything is sent or queued.
+            int limit = registry.stringVariableLimit();
+            if (reference.toString().length() > limit) {
+                throw new SmsException("The SMS reference " + reference + " has "
+                        + reference.toString().length()
+                        + " characters, more than the string-variable-limit of " + limit + ". The reference is the"
+                        + " correlation key of the delivery status and must be a String variable: raise"
+                        + " string-variable-limit to at least "
+                        + reference.toString().length() + " (at most "
+                        + SmsProviderRegistry.MAX_STRING_VARIABLE_LIMIT + "), or remove callback-url from '"
+                        + entry.name() + "'");
+            }
             execution.getProcessInstance().setVariableLocal(reference.awaitedVariable(), reference.toString());
         }
 
         if (mode == DeliveryMode.IMMEDIATE) {
             SmsSendResult result = entry.provider().send(resolved, reference);
-            requireStorable(result.messageId(), "message id", entry, reference, registry.stringVariableLimit());
-            requireStorable(result.providerStatus(), "status", entry, reference, registry.stringVariableLimit());
             LOG.debug(
                     "SMS {} to {} accepted by '{}' as {}",
                     reference,
@@ -134,15 +153,33 @@ public final class SmsSender {
         return commandContext;
     }
 
-    private static void requireStorable(
-            String value, String what, SmsProviderRegistry.Entry entry, SmsReference reference, int limit) {
-        if (value != null && value.length() > limit) {
-            throw new SmsSendException(
-                    "'" + entry.name() + "' accepted SMS " + reference + " but answered with a " + what + " of "
-                            + value.length() + " characters, more than the string-variable-limit of " + limit,
-                    entry.provider().id(),
-                    200,
-                    null);
+    /**
+     * The length of the longest result text of a send, known before the call: the reference (at most 112
+     * characters), the configuration name and provider id, and with {@code IMMEDIATE} the message id and status the
+     * provider answers with. The answer is not checked by the provider classes: a Twilio SID has 34 characters, a
+     * Vonage message id is assumed to fit {@value #ASSUMED_VONAGE_ID_LENGTH} (its 17 character example), the id and
+     * status of an HTTP gateway, which the operator's gateway defines, {@value #ASSUMED_GATEWAY_TEXT_LENGTH}.
+     * An unknown provider id fails with an {@link IllegalStateException}: no bound is assumed for it.
+     * The delegate and the connector refuse a send before the call when this exceeds the string-variable-limit
+     * and the result cannot be stored.
+     */
+    public static int longestResultText(SmsProviderRegistry.Entry entry, DeliveryMode mode) {
+        int longest = Math.max(
+                MAX_REFERENCE_LENGTH,
+                Math.max(entry.name().length(), entry.provider().id().length()));
+        if (mode == DeliveryMode.IMMEDIATE) {
+            longest = Math.max(
+                    longest,
+                    switch (entry.provider().id()) {
+                        case SmsProviderConfig.TWILIO -> TWILIO_SID_LENGTH;
+                        case SmsProviderConfig.VONAGE -> ASSUMED_VONAGE_ID_LENGTH;
+                        case SmsProviderConfig.HTTP -> ASSUMED_GATEWAY_TEXT_LENGTH;
+                        default ->
+                            throw new IllegalStateException("Unknown SMS provider id '"
+                                    + entry.provider().id() + "' of configuration '" + entry.name()
+                                    + "': its result text bound is not known, add it to SmsSender.longestResultText");
+                    });
         }
+        return longest;
     }
 }
