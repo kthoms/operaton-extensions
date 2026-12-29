@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_lead-qualification" targetNamespace="http://operaton.org/extensions/salesforce/example">
   <bpmn:process id="lead-qualification" name="Lead qualification" isExecutable="true" operaton:historyTimeToLive="P30D">
     <bpmn:startEvent id="webFormSubmitted" name="Web form submitted">

@@ -38,6 +38,17 @@ public final class SalesforceClient {
     static final Set<String> TECHNICAL_CODES =
             Set.of("INVALID_SESSION_ID", "REQUEST_LIMIT_EXCEEDED", "API_DISABLED_FOR_ORG", "API_CURRENTLY_DISABLED");
 
+    private static final int READS = -1;
+
+    /**
+     * The longest text the result of a writing operation holds: a Salesforce record id (18 characters;
+     * the 15-character form is shorter). The result of a write holds only {@code operation} (at most 6
+     * characters), {@code id} (for update and delete the caller's {@code recordId}, validated as 15 or 18
+     * characters; for create and upsert Salesforce's answer, validated the same way), {@code status} (a
+     * number) and {@code created} (a boolean).
+     */
+    static final int LONGEST_WRITE_TEXT = 18;
+
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,79}");
     private static final Pattern RECORD_ID = Pattern.compile("[A-Za-z0-9]{15}([A-Za-z0-9]{3})?");
     private static final Pattern ERROR_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,79}");
@@ -45,21 +56,43 @@ public final class SalesforceClient {
             Pattern.compile("/services/data/v[0-9]{2,3}\\.0/query/[A-Za-z0-9][A-Za-z0-9._-]{0,199}");
     private static final Set<String> COMMON = Set.of("operation", "org", "bpmnErrorCodes");
 
-    private enum Operation {
-        CREATE("create", "sObject", "record"),
-        UPDATE("update", "sObject", "recordId", "record"),
-        UPSERT("upsert", "sObject", "externalIdField", "externalId", "record"),
-        GET("get", "sObject", "recordId", "externalIdField", "externalId", "fields"),
-        QUERY("query", "soql", "parameters", "maxRecords"),
-        DELETE("delete", "sObject", "recordId");
+    /**
+     * The operations. {@code writeResultLength} tells whether the call changes Salesforce.
+     */
+    enum Operation {
+        CREATE(LONGEST_WRITE_TEXT, "create", "sObject", "record"),
+        UPDATE(LONGEST_WRITE_TEXT, "update", "sObject", "recordId", "record"),
+        UPSERT(LONGEST_WRITE_TEXT, "upsert", "sObject", "externalIdField", "externalId", "record"),
+        GET(READS, "get", "sObject", "recordId", "externalIdField", "externalId", "fields"),
+        QUERY(READS, "query", "soql", "parameters", "maxRecords"),
+        DELETE(LONGEST_WRITE_TEXT, "delete", "sObject", "recordId");
 
         private final String id;
+        private final int writeResultLength;
         private final Set<String> parameters;
 
-        Operation(String id, String... parameters) {
+        Operation(int writeResultLength, String id, String... parameters) {
             this.id = id;
+            this.writeResultLength = writeResultLength;
             this.parameters =
                     Stream.concat(COMMON.stream(), Stream.of(parameters)).collect(Collectors.toUnmodifiableSet());
+        }
+
+        String id() {
+            return id;
+        }
+
+        /** Whether the operation changes something in Salesforce, so that a repeat repeats the change. */
+        boolean writes() {
+            return writeResultLength != READS;
+        }
+
+        /**
+         * The length of the longest text the result of this operation holds, or {@code 0} for an operation
+         * that does not write.
+         */
+        int writeResultLength() {
+            return writeResultLength == READS ? 0 : writeResultLength;
         }
 
         static Operation byId(String id) {
@@ -97,6 +130,29 @@ public final class SalesforceClient {
     /** The org's {@code string-variable-limit}: the longest text the delegate stores as a string variable. */
     public int stringVariableLimit() {
         return config.getStringVariableLimit();
+    }
+
+    /**
+     * Resolves the operation the way {@link #execute} does (same parameter parser, so surrounding
+     * whitespace is ignored) and tells how long a result text of a changing operation can be.
+     *
+     * @return {@code 0} when the operation does not change Salesforce, else the length of the longest
+     *     text its result holds ({@value #LONGEST_WRITE_TEXT})
+     * @throws SalesforceException when the operation is missing or unknown, as {@link #execute} does
+     */
+    public static int writeResultLength(Map<String, Object> parameters) {
+        return Operation.byId(new Params(parameters, "salesforce").required("operation"))
+                .writeResultLength();
+    }
+
+    /**
+     * The canonical id of the operation, resolved like {@link #execute} does.
+     *
+     * @throws SalesforceException when the operation is missing or unknown
+     */
+    public static String operationId(Map<String, Object> parameters) {
+        return Operation.byId(new Params(parameters, "salesforce").required("operation"))
+                .id();
     }
 
     /** The configured name of the org. */
