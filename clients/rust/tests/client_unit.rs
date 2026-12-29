@@ -42,8 +42,12 @@ fn task_json(id: &str, topic: &str, retries: Value) -> Value {
 }
 
 /// Serves `tasks` for the first fetch, then empty answers.
+// Every test gets its own bare MockServer: `MockServer::start()` hands out pooled servers that
+// other tests reuse, and a request still in flight from another test's client can then consume a
+// mock this test mounted (seen as `dot_segment_ids_are_refused_without_a_request` never getting
+// its task).
 async fn engine_with(tasks: Vec<Value>) -> MockServer {
-    let server = MockServer::start().await;
+    let server = MockServer::builder().start().await;
     Mock::given(method("POST"))
         .and(path(FETCH))
         .respond_with(ResponseTemplate::new(200).set_body_json(tasks))
@@ -502,7 +506,7 @@ async fn invalid_subscriptions_and_lifecycle_are_rejected() {
 
 #[tokio::test]
 async fn fetch_errors_back_off_and_the_loop_recovers() {
-    let server = MockServer::start().await;
+    let server = MockServer::builder().start().await;
     Mock::given(method("POST"))
         .and(path(FETCH))
         .respond_with(
@@ -534,7 +538,7 @@ async fn fetch_errors_back_off_and_the_loop_recovers() {
 
 #[tokio::test]
 async fn the_task_service_calls_the_engine() {
-    let server = MockServer::start().await;
+    let server = MockServer::builder().start().await;
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(204))
         .mount(&server)
@@ -573,7 +577,7 @@ async fn the_task_service_calls_the_engine() {
 
 #[tokio::test]
 async fn engine_errors_carry_status_type_and_message() {
-    let server = MockServer::start().await;
+    let server = MockServer::builder().start().await;
     Mock::given(method("POST"))
         .respond_with(ResponseTemplate::new(404).set_body_json(
             json!({"type": "InvalidRequestException", "message": "External task t9 does not exist"}),
