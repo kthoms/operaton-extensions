@@ -52,8 +52,9 @@ final class EngineApi
     /**
      * @param list<Subscription> $subscriptions
      *
-     * @return list<ExternalTask|UndecodableTask> a task whose answer cannot be decoded is returned as an
-     *                                            {@see UndecodableTask}, so the others of the batch are still handled
+     * @return list<ExternalTask|UndecodableTask|MalformedTask> a task whose answer cannot be decoded is returned as an
+     *                                            {@see UndecodableTask} (it can be failed), one without id or topic name as a
+     *                                            {@see MalformedTask} (it cannot be reported), so the others of the batch are still handled
      */
     public function fetchAndLock(array $subscriptions, int $maxTasks): array
     {
@@ -81,7 +82,13 @@ final class EngineApi
                 $id = $task['id'] ?? null;
                 $topic = $task['topicName'] ?? null;
                 if (!is_string($id) || $id === '' || !is_string($topic)) {
-                    throw $e; // without an id the task cannot be reported
+                    // without an id the task cannot be reported: hand it to the loop to log, keep the batch
+                    $missing = array_filter([
+                        is_string($id) && $id !== '' ? null : 'id',
+                        is_string($topic) ? null : 'topicName',
+                    ]);
+                    $out[] = new MalformedTask('missing ' . implode(' and ', $missing) . ': ' . $e->getMessage());
+                    continue;
                 }
                 $retries = $task['retries'] ?? null;
                 $out[] = new UndecodableTask(

@@ -257,6 +257,68 @@ final class ClientIntegrationTest extends TestCase
         self::assertSame(['Short', 7], [$vars['smallOut']['type'], $vars['smallOut']['value']]);
     }
 
+    public function testSetVariablesWritesProcessVariablesAndSetVariablesLocalWritesTheTasksExecution(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->start('php-client-it-scope', ['topic' => ['value' => $topic, 'type' => 'String']]);
+        $client = $this->client();
+        $client->subscribe($topic, static function (ExternalTask $task, TaskService $service): array {
+            $service->setVariables(['shared' => 'p-value', 'n' => 7]);
+            $service->setVariables(['mine' => 'l-value', 'flag' => true], local: true);
+
+            return ['done' => 1];
+        });
+
+        self::assertSame(1, $client->runOnce());
+
+        $vars = self::$engine->variables($id);
+        self::assertSame('p-value', $vars['shared']['value']);
+        self::assertSame('String', $vars['shared']['type']);
+        self::assertSame(7, $vars['n']['value']);
+        self::assertSame('Integer', $vars['n']['type']);
+        self::assertArrayNotHasKey('mine', $vars, 'a local variable is not a process variable');
+        self::assertArrayNotHasKey('flag', $vars);
+        self::assertArrayHasKey('done', $vars, 'complete() variables are process variables');
+    }
+
+    public function testSetVariablesLocalIsReadableOnTheTasksExecutionWhileTheTaskIsLocked(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->start('php-client-it-scope', ['topic' => ['value' => $topic, 'type' => 'String']]);
+        $client = $this->client();
+        $local = null;
+        $client->subscribe($topic, static function (ExternalTask $task, TaskService $service) use (&$local): void {
+            $service->setVariables(['mine' => 'l-value'], local: true);
+            $local = self::$engine->call('GET', '/execution/' . $task->executionId . '/localVariables/mine');
+            $service->unlock();
+        });
+
+        $client->runOnce();
+
+        self::assertIsArray($local);
+        self::assertSame('l-value', $local['value']);
+        self::assertArrayNotHasKey('mine', self::$engine->variables($id));
+    }
+
+    public function testSetRetriesIsStoredByTheEngineWithoutFailingTheTask(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $client = $this->client();
+        $client->subscribe($topic, static function (ExternalTask $task, TaskService $service): void {
+            $service->setRetries(5);
+            $service->unlock();
+        });
+
+        $client->runOnce();
+
+        $task = self::$engine->externalTask($id);
+        self::assertNotNull($task);
+        self::assertSame(5, $task['retries']);
+        self::assertNull($task['errorMessage'] ?? null, 'setRetries does not fail the task');
+        self::assertSame([], self::$engine->incidents($id));
+    }
+
     public function testHandleFailureStoresRetriesRetryTimeoutMessageAndDetails(): void
     {
         $topic = self::$engine->uniqueTopic();

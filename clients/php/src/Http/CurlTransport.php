@@ -68,10 +68,10 @@ final class CurlTransport implements Transport
         $body = curl_exec($handle);
         if ($body === false || !is_string($body)) {
             $errno = curl_errno($handle);
-            // certainly not sent: the connection was never established (unresolvable host or proxy, refused
-            // connection, failed TLS handshake, or a timeout before the connection was up)
-            $notSent = in_array($errno, [CURLE_COULDNT_RESOLVE_PROXY, CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_CONNECT, CURLE_SSL_CONNECT_ERROR], true)
-                || ($errno === CURLE_OPERATION_TIMEDOUT && curl_getinfo($handle, CURLINFO_CONNECT_TIME_T) === 0);
+            // certainly not sent: only the connect-phase errors (unresolvable host or proxy, refused connection,
+            // failed TLS handshake). A timeout never counts: on a reused keep-alive connection there is no
+            // connect phase, so nothing tells whether the engine received the request.
+            $notSent = in_array($errno, [CURLE_COULDNT_RESOLVE_PROXY, CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_CONNECT, CURLE_SSL_CONNECT_ERROR], true);
             throw new EngineUnavailableException(sprintf('%s: curl error %d: %s', $request, $errno, curl_error($handle)), $notSent);
         }
 

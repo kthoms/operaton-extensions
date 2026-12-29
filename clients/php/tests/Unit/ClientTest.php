@@ -253,6 +253,50 @@ final class ClientTest extends TestCase
         self::assertCount(1, array_filter($this->logger->messages('error'), static fn (string $m): bool => str_contains($m, 't2') && str_contains($m, 'its variables cannot be decoded')));
     }
 
+    public function testATaskWithoutIdIsLoggedLoudlyAndTheRestOfTheBatchIsHandled(): void
+    {
+        $completed = [];
+        $client = $this->client();
+        $client->subscribe('demo', static function (ExternalTask $t) use (&$completed): null {
+            $completed[] = $t->id;
+
+            return null;
+        });
+        $noId = Tasks::rest('x', 'demo');
+        unset($noId['id']);
+        $this->fetch([Tasks::rest('t1'), $noId, Tasks::rest('t3')]);
+
+        self::assertSame(2, $client->runOnce());
+
+        self::assertSame(['t1', 't3'], $completed);
+        self::assertSame(
+            ['POST /external-task/fetchAndLock', 'POST /external-task/t1/complete', 'POST /external-task/t3/complete'],
+            $this->engine->calls(),
+            'nothing is sent for the entry without an id',
+        );
+        $errors = array_filter($this->logger->messages('error'), static fn (string $m): bool => str_contains($m, 'missing id') && str_contains($m, 'lock expires by itself'));
+        self::assertCount(1, $errors);
+    }
+
+    public function testATaskFailureIsNotAnOperatonExceptionSoACatchOfTheBaseClassCannotSwallowIt(): void
+    {
+        self::assertNotInstanceOf(OperatonException::class, new TaskFailure('x'));
+
+        $client = $this->client();
+        $client->subscribe('demo', static function (): null {
+            try {
+                throw new TaskFailure('partner down', null, 1, 5);
+            } catch (OperatonException) {
+                return null; // would complete the task if TaskFailure were one
+            }
+        });
+        $this->fetch([Tasks::rest()]);
+        $client->runOnce();
+
+        self::assertSame('POST /external-task/t1/failure', $this->engine->calls()[1]);
+        self::assertSame(1, $this->engine->body(1)['retries']);
+    }
+
     public function testAWrongReturnTypeFailsTheTaskLoudly(): void
     {
         $client = $this->client();
@@ -486,14 +530,19 @@ final class ClientTest extends TestCase
         }
     }
 
-    public function testATaskWithoutIdIsRefused(): void
+    public function testAFetchedEntryWithoutIdOrTopicIsLoggedWithWhatIsMissingAndNothingIsReported(): void
     {
         $client = $this->client();
         $client->subscribe('demo', static fn (): null => null);
-        $this->fetch([['topicName' => 'demo']]);
+        $this->fetch([['topicName' => 'demo'], ['id' => 't9']]);
 
-        $this->expectException(OperatonException::class);
-        $client->runOnce();
+        self::assertSame(0, $client->runOnce());
+
+        self::assertSame(['POST /external-task/fetchAndLock'], $this->engine->calls());
+        $errors = $this->logger->messages('error');
+        self::assertCount(2, $errors);
+        self::assertStringContainsString('missing id:', $errors[0]);
+        self::assertStringContainsString('missing topicName:', $errors[1]);
     }
 
     public function testSubscriptionsCanBeAddedAndRemovedAndTopicsAreUnique(): void

@@ -30,5 +30,34 @@
     <bpmn:sequenceFlow id="toAfterTask" sourceRef="work" targetRef="afterTask"/>
     <bpmn:sequenceFlow id="toAfterError" sourceRef="errorBoundary" targetRef="afterError"/>
   </bpmn:process>
+  <!-- The external task runs in an embedded subprocess: its execution is a child scope, so a local
+       variable of the task is not a process variable. -->
+  <bpmn:process id="php-client-it-scope" name="PHP client integration test (scope)" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="sStart">
+      <bpmn:outgoing>sToSub</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="sub">
+      <bpmn:incoming>sToSub</bpmn:incoming>
+      <bpmn:outgoing>sToAfter</bpmn:outgoing>
+      <bpmn:startEvent id="subStart">
+        <bpmn:outgoing>subToWork</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="scopedWork" name="Scoped work" operaton:type="external" operaton:topic="${topic}">
+        <bpmn:incoming>subToWork</bpmn:incoming>
+        <bpmn:outgoing>subToEnd</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="subEnd">
+        <bpmn:incoming>subToEnd</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="subToWork" sourceRef="subStart" targetRef="scopedWork"/>
+      <bpmn:sequenceFlow id="subToEnd" sourceRef="scopedWork" targetRef="subEnd"/>
+    </bpmn:subProcess>
+    <bpmn:userTask id="sAfter" name="After subprocess">
+      <bpmn:incoming>sToAfter</bpmn:incoming>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="sToSub" sourceRef="sStart" targetRef="sub"/>
+    <bpmn:sequenceFlow id="sToAfter" sourceRef="sub" targetRef="sAfter"/>
+  </bpmn:process>
   <bpmn:error id="Error_it" name="IT error" errorCode="IT_ERROR"/>
 </bpmn:definitions>

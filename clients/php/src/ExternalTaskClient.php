@@ -10,6 +10,7 @@ namespace Kthoms\Operaton\ExternalTaskClient;
 use Kthoms\Operaton\ExternalTaskClient\Http\CurlTransport;
 use Kthoms\Operaton\ExternalTaskClient\Http\Transport;
 use Kthoms\Operaton\ExternalTaskClient\Internal\EngineApi;
+use Kthoms\Operaton\ExternalTaskClient\Internal\MalformedTask;
 use Kthoms\Operaton\ExternalTaskClient\Internal\StderrLogger;
 use Kthoms\Operaton\ExternalTaskClient\Internal\UndecodableTask;
 use Psr\Log\LoggerInterface;
@@ -232,6 +233,12 @@ final class ExternalTaskClient
         $tasks = $this->api->fetchAndLock($subscriptions, $this->config->maxTasks);
         $handled = 0;
         foreach ($tasks as $task) {
+            if ($task instanceof MalformedTask) {
+                $this->logger->error('a fetched task cannot be handled and cannot be reported to the engine, it has no id or topic name ({problem}); its lock expires by itself and it is fetched again then', [
+                    'problem' => $task->problem,
+                ]);
+                continue;
+            }
             if ($task instanceof UndecodableTask) {
                 $this->failUndecodable($task);
                 ++$handled;
