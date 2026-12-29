@@ -40,7 +40,7 @@ Start `incoming-invoice` with the supplier's invoice as a file variable (the RES
 ```bash
 curl -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/incoming-invoice/start \
-  -d "{\"variables\": {\"invoiceDocument\": {\"type\": \"File\", \"value\": \"$(base64 < example/src/test/resources/supplier-invoice.xml | tr -d '\n')\", \"valueInfo\": {\"filename\": \"invoice.xml\", \"mimetype\": \"application/xml\"}}}}"
+  -d "{\"variables\": {\"invoiceDocument\": {\"type\": \"File\", \"value\": \"$(base64 < example/src/test/resources/supplier-invoice.xml | tr -d '\n')\", \"valueInfo\": {\"filename\": \"invoice.xml\", \"mimeType\": \"application/xml\"}}}}"
 ```
 
 The instance waits at `Approve invoice` for the group `accounting`. Remove the `BuyerReference` element and start again: the XRechnung rule `BR-DE-15` fails, `valid` is `false` and the instance waits at `Return invoice to supplier`; `findings` lists the rule and where it applies. Make the quantity 80 (and the amounts ten times higher): the gross total is above 5000.00 and the task goes to the group `management`.

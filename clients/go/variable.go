@@ -167,7 +167,7 @@ func File(name, mimeType string, content []byte) Variable {
 	v := newVariable(TypeFile, base64.StdEncoding.EncodeToString(content))
 	v.ValueInfo = map[string]any{"filename": name}
 	if mimeType != "" {
-		v.ValueInfo["mimetype"] = mimeType
+		v.ValueInfo["mimeType"] = mimeType
 	}
 	return v
 }
@@ -283,7 +283,7 @@ func (v Variable) FileName() string {
 
 // MimeType returns the MIME type of a File variable.
 func (v Variable) MimeType() string {
-	s, _ := v.ValueInfo["mimetype"].(string)
+	s, _ := v.ValueInfo["mimeType"].(string)
 	return s
 }
 

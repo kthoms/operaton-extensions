@@ -39,7 +39,7 @@ Happy path: start the process with a document. `example/samples/` holds an invoi
 ```bash
 curl -u demo:demo -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/document-intake/start \
-  -d "{\"variables\":{\"document\":{\"type\":\"File\",\"value\":\"$(base64 < example/samples/invoice-4711.eml | tr -d '\n')\",\"valueInfo\":{\"filename\":\"invoice-4711.eml\",\"mimetype\":\"message/rfc822\"}}}}"
+  -d "{\"variables\":{\"document\":{\"type\":\"File\",\"value\":\"$(base64 < example/samples/invoice-4711.eml | tr -d '\n')\",\"valueInfo\":{\"filename\":\"invoice-4711.eml\",\"mimeType\":\"message/rfc822\"}}}}"
 ```
 
 The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.

@@ -43,7 +43,7 @@ func TestVariableWireFormat(t *testing.T) {
 		{"object", Object(`{"x":1}`, "com.acme.X", "application/json"),
 			`{"type":"Object","value":"{\"x\":1}","valueInfo":{"objectTypeName":"com.acme.X","serializationDataFormat":"application/json"}}`},
 		{"file", File("a.txt", "text/plain", []byte("abc")),
-			`{"type":"File","value":"YWJj","valueInfo":{"filename":"a.txt","mimetype":"text/plain"}}`},
+			`{"type":"File","value":"YWJj","valueInfo":{"filename":"a.txt","mimeType":"text/plain"}}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -150,5 +150,20 @@ func TestVariableDecodesEngineResponse(t *testing.T) {
 	}
 	if _, err := task.RequireVariable("missing"); err == nil {
 		t.Fatal("RequireVariable must fail for a missing variable")
+	}
+}
+
+// The engine's File valueInfo keys are filename, mimeType and encoding (FileValueTypeImpl); a
+// differently spelled key is dropped by the engine without an error.
+func TestFileValueInfoUsesEngineKeys(t *testing.T) {
+	allowed := map[string]bool{"filename": true, "mimeType": true, "encoding": true}
+	f := File("a.txt", "text/plain", []byte("abc"))
+	for k := range f.ValueInfo {
+		if !allowed[k] {
+			t.Errorf("File valueInfo key %q is not one of filename, mimeType, encoding", k)
+		}
+	}
+	if f.ValueInfo["filename"] != "a.txt" || f.ValueInfo["mimeType"] != "text/plain" || len(f.ValueInfo) != 2 {
+		t.Errorf("File valueInfo = %v", f.ValueInfo)
 	}
 }

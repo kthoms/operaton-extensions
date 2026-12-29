@@ -138,7 +138,7 @@ public sealed partial class Variable
         var info = new JsonObject { ["filename"] = fileName };
         if (!string.IsNullOrEmpty(mimeType))
         {
-            info["mimetype"] = mimeType;
+            info["mimeType"] = mimeType;
         }
 
         return new(VariableType.File, "File", (byte[])content.Clone(), valueInfo: info);
@@ -192,7 +192,7 @@ public sealed partial class Variable
 
     /// <summary>The MIME type of a File variable, or <c>null</c> when it has none.</summary>
     public string? MimeType => Type == VariableType.File
-        ? valueInfo?["mimetype"] is JsonValue m && m.TryGetValue<string>(out var s) ? s : null
+        ? valueInfo?["mimeType"] is JsonValue m && m.TryGetValue<string>(out var s) ? s : null
         : throw new VariableException($"the variable is {TypeName}, not File");
 
     public override string ToString() =>

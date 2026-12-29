@@ -43,8 +43,19 @@ describe("type inference on set", () => {
     expect(Variables.from({ f: file }).getDirtyVariables().f).toEqual({
       type: "File",
       value: "aGVsbG8=",
-      valueInfo: { filename: "a.txt", mimetype: "text/plain" },
+      valueInfo: { filename: "a.txt", mimeType: "text/plain" },
     });
+  });
+
+  it("file valueInfo uses exactly the engine keys filename, mimeType and encoding", () => {
+    const file = OperatonFile.fromBuffer("hello", {
+      filename: "a.txt",
+      mimeType: "text/plain",
+      encoding: "UTF-8",
+    });
+    const info = (Variables.from({ f: file }).getDirtyVariables().f as { valueInfo: object })
+      .valueInfo;
+    expect(Object.keys(info).sort()).toEqual(["encoding", "filename", "mimeType"]);
   });
 
   it("rejects undefined, NaN and unsafe integers loudly", () => {
@@ -129,7 +140,7 @@ describe("reading what the engine sent", () => {
     },
     n: { type: "Null", value: null, valueInfo: {} },
     by: { type: "Bytes", value: "AQID", valueInfo: {} },
-    f: { type: "File", value: null, valueInfo: { filename: "r.txt", mimetype: "text/plain" } },
+    f: { type: "File", value: null, valueInfo: { filename: "r.txt", mimeType: "text/plain" } },
     unknown: { type: "Future", value: { a: 1 }, valueInfo: {} },
   };
 
