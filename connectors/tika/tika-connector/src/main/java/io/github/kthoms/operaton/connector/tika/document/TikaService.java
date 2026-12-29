@@ -50,6 +50,8 @@ import org.apache.tika.parser.PasswordProvider;
 import org.apache.tika.parser.html.HtmlEncodingDetector;
 import org.apache.tika.renderer.CompositeRenderer;
 import org.apache.tika.sax.BodyContentHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
@@ -62,6 +64,8 @@ import org.xml.sax.helpers.DefaultHandler;
  * {@link #close()} stops the parse threads and is idempotent.
  */
 public final class TikaService implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TikaService.class);
 
     /** The most zip entries, in all the zip based documents of one call (the document and what is embedded in it). */
     public static final int MAX_ZIP_ENTRIES = 10_000;
@@ -236,6 +240,8 @@ public final class TikaService implements AutoCloseable {
     private final Map<MediaType, Parser> supported;
     private final Semaphore permits;
     private final ExecutorService executor;
+    private final AtomicBoolean closeStarted = new AtomicBoolean();
+    private volatile boolean closed;
 
     /** A service with the parsers and detectors on the class path of this class. */
     public TikaService(Settings settings) {
@@ -258,7 +264,7 @@ public final class TikaService implements AutoCloseable {
         this.executor = Objects.requireNonNull(executor, "executor");
     }
 
-    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    /** Daemon threads without a core: pooled threads that the semaphore keeps from running more parses than there are slots (it bounds the running parses, not the thread count); an idle one ends after 30 seconds. */
     private static ExecutorService parseThreads() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
@@ -311,6 +317,7 @@ public final class TikaService implements AutoCloseable {
      * @throws TikaOperationException for an empty document or when the detection fails
      */
     public String detect(byte[] document, String fileName) {
+        requireOpen();
         requireContent(document);
         return run("detection", () -> {
             try {
@@ -340,6 +347,7 @@ public final class TikaService implements AutoCloseable {
      */
     public ExtractedText extractText(
             byte[] document, String fileName, String password, Integer maxChars, boolean truncate) {
+        requireOpen();
         int limit = textLimit(maxChars);
         requireContent(document);
         return run("text extraction", () -> {
@@ -362,6 +370,7 @@ public final class TikaService implements AutoCloseable {
      *     value longer than {@code maxMetadataValueLength} or metadata that Tika had to truncate
      */
     public ExtractedMetadata extractMetadata(byte[] document, String fileName, String password) {
+        requireOpen();
         requireContent(document);
         return run("metadata extraction", () -> {
             Parsed parsed = parse(document, fileName, password, new Discard());
@@ -376,6 +385,7 @@ public final class TikaService implements AutoCloseable {
      *     no language can be determined
      */
     public Language detectLanguage(String text) {
+        requireOpen();
         Objects.requireNonNull(text, "text");
         if (text.isBlank()) {
             return undetermined();
@@ -391,6 +401,7 @@ public final class TikaService implements AutoCloseable {
      * @throws TikaOperationException as {@link #extractText}
      */
     public Language detectLanguage(byte[] document, String fileName, String password) {
+        requireOpen();
         requireContent(document);
         return run("language detection", () -> {
             TextCollector collector = new TextCollector(LANGUAGE_SAMPLE_CHARS);
@@ -402,7 +413,13 @@ public final class TikaService implements AutoCloseable {
 
     @Override
     public void close() {
+        if (!closeStarted.compareAndSet(false, true)) {
+            return;
+        }
+        closed = true;
         executor.shutdownNow();
+        // wakes the callers that wait for a slot: they acquire a permit, see the closed flag and fail at once
+        permits.release(1_000_000);
     }
 
     // ---- internals
@@ -416,6 +433,12 @@ public final class TikaService implements AutoCloseable {
                     .formatted(settings.maxTextLength(), maxChars));
         }
         return maxChars;
+    }
+
+    private void requireOpen() {
+        if (closed) {
+            throw new TikaOperationException("The Tika service is closed");
+        }
     }
 
     private static void requireContent(byte[] document) {
@@ -731,17 +754,22 @@ public final class TikaService implements AutoCloseable {
     /** Runs the work on a parse thread under the parse timeout and the concurrency bound. */
     private <T> T run(String what, Callable<T> work) {
         long timeout = settings.parseTimeoutMillis();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeout);
+        // the time left is computed from the elapsed time: "nanoTime() + timeout" overflows for a huge timeout
+        long start = System.nanoTime();
         try {
             if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
                 throw new TikaOperationException(
-                        ("No parse slot became free within the parse timeout of %d ms: %d parses are running"
-                                        + " (max-concurrent-parses)")
+                        "No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)"
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new TikaOperationException("Waiting for a parse slot was interrupted", e);
+        }
+        if (closed) {
+            permits.release();
+            throw new TikaOperationException("The Tika service is closed");
         }
         // The permit is released exactly once: by the task when it ends (a parse that ignores the cancellation keeps
         // its slot until then), or here when the call gives up before the task started, in which case the task never
@@ -759,19 +787,28 @@ public final class TikaService implements AutoCloseable {
                     permits.release();
                 }
             });
-        } catch (RejectedExecutionException e) {
-            permits.release();
-            throw new TikaOperationException("The Tika service is closed", e);
+        } catch (Throwable t) {
+            // the task never runs, so the slot is ours: released through the claim flag
+            if (claimed.compareAndSet(false, true)) {
+                permits.release();
+            }
+            if (t instanceof RejectedExecutionException) {
+                throw new TikaOperationException("The Tika service is closed", t);
+            }
+            // anything else (an OutOfMemoryError "unable to create native thread") is rethrown unchanged
+            throw t;
         }
         try {
-            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            long remaining = timeoutNanos - (System.nanoTime() - start);
+            return future.get(Math.max(1, remaining), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            giveUp(future, claimed);
+            giveUp(future, claimed, what, timeout);
             throw new TikaOperationException(
-                    ("The %s of 'document' took longer than the parse timeout of %d ms" + " (parse-timeout)")
+                    ("The %s of 'document' took longer than the parse timeout of %d ms, waiting for a slot included"
+                                    + " (parse-timeout)")
                             .formatted(what, timeout));
         } catch (InterruptedException e) {
-            giveUp(future, claimed);
+            giveUp(future, claimed, what, timeout);
             Thread.currentThread().interrupt();
             throw new TikaOperationException("The %s was interrupted".formatted(what), e);
         } catch (ExecutionException e) {
@@ -780,10 +817,27 @@ public final class TikaService implements AutoCloseable {
     }
 
     /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(Future<?> future, AtomicBoolean claimed) {
-        future.cancel(true);
+    private void giveUp(Future<?> future, AtomicBoolean claimed, String what, long timeout) {
+        // cancel() is true only when the task had not completed: a started parse that is still running
+        boolean cancelled = future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
+        } else if (cancelled) {
+            if (closed) {
+                LOG.warn(
+                        "The {} gave up after {} ms but its parse had already started and keeps its parse slot until"
+                                + " it ends: the service is closing",
+                        what,
+                        timeout);
+            } else {
+                LOG.warn(
+                        "The {} gave up after {} ms but its parse had already started and keeps its parse slot until"
+                                + " it ends: {} of {} parse slots are free (max-concurrent-parses)",
+                        what,
+                        timeout,
+                        permits.availablePermits(),
+                        settings.maxConcurrentParses());
+            }
         }
     }
 
@@ -821,7 +875,8 @@ public final class TikaService implements AutoCloseable {
 
         final void checkInterrupted() throws SAXException {
             if (Thread.currentThread().isInterrupted()) {
-                throw new SAXException("The parse was cancelled");
+                throw new SAXException(
+                        "The parse was cancelled (parse-timeout elapsed, the call was interrupted or the service was closed)");
             }
         }
 
