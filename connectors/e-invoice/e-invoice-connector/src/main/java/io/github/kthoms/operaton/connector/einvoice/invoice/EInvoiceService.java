@@ -11,19 +11,70 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.w3c.dom.Document;
 
 /**
- * Reads, creates and validates electronic invoices. Holds the {@link Settings} only, so it is immutable and
- * thread-safe; one instance serves every thread of an engine. A document is a PDF (ZUGFeRD, Factur-X, XRechnung in a
- * PDF/A-3) or XML (CII or UBL); creation writes CII.
+ * Reads, creates and validates electronic invoices. A document is a PDF (ZUGFeRD, Factur-X, XRechnung in a PDF/A-3) or
+ * XML (CII or UBL); creation writes CII. Reading and validating parse untrusted documents, and so does embedding the
+ * invoice in a caller's base PDF: each runs on a separate daemon thread under a deadline (the parse timeout, the wait
+ * for a free slot included) and a bounded number of concurrent parses, and the parse checks for cancellation between
+ * the elements and objects it reads. Thread-safe; one instance serves every thread of an engine. {@link #close()}
+ * stops the parse threads and is idempotent.
  */
-public final class EInvoiceService {
+public final class EInvoiceService implements AutoCloseable {
 
     private final Settings settings;
+    private final Semaphore permits;
+    private final ExecutorService executor;
+    private final Runnable parseProbe;
 
     public EInvoiceService(Settings settings) {
+        this(settings, parseThreads(), () -> {});
+    }
+
+    /**
+     * A service with the given executor of the parse threads, and a probe that every parse runs first on its parse
+     * thread; for tests.
+     */
+    EInvoiceService(Settings settings, ExecutorService executor, Runnable parseProbe) {
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.permits = new Semaphore(settings.maxConcurrentParses());
+        this.executor = Objects.requireNonNull(executor, "executor");
+        this.parseProbe = Objects.requireNonNull(parseProbe, "parseProbe");
+    }
+
+    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    private static ExecutorService parseThreads() {
+        AtomicInteger counter = new AtomicInteger();
+        return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
+            Thread thread = new Thread(r, "einvoice-parse-" + counter.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /** The parse slots that are free right now; for tests. */
+    int availableParseSlots() {
+        return permits.availablePermits();
+    }
+
+    /** Stops the parse threads; idempotent. Later reads, validations and embeddings fail. */
+    @Override
+    public void close() {
+        executor.shutdownNow();
     }
 
     public static EInvoiceService withDefaults() {
@@ -50,8 +101,13 @@ public final class EInvoiceService {
      * Reads an invoice from a ZUGFeRD / Factur-X PDF, an XRechnung XML (CII or UBL) or another CII or UBL XML.
      *
      * @throws EInvoiceDataException when the document is neither, is hostile, over a limit, or holds no readable invoice
+     * @throws EInvoiceOperationException when the parse takes longer than the parse timeout
      */
     public Parsed parse(byte[] document) {
+        return run("read", () -> parseDocument(document));
+    }
+
+    private Parsed parseDocument(byte[] document) {
         byte[] xml;
         String format;
         boolean pdfA3 = false;
@@ -108,12 +164,17 @@ public final class EInvoiceService {
     /**
      * Validates a document against the rules of EN 16931 (see {@link InvoiceRules}). A document that cannot be read at
      * all (not an invoice, not well-formed, hostile, over a limit) is a result with one {@code SYNTAX-1} error, not an
-     * exception: that it is no valid invoice is the answer.
+     * exception: that it is no valid invoice is the answer. A parse that takes longer than the parse timeout is an
+     * {@link EInvoiceOperationException}, not a finding: the document was not judged.
      */
     public Validation validate(byte[] document) {
+        return run("validation", () -> validateDocument(document));
+    }
+
+    private Validation validateDocument(byte[] document) {
         Parsed parsed;
         try {
-            parsed = parse(document);
+            parsed = parseDocument(document);
         } catch (EInvoiceDataException e) {
             String format = PdfSupport.isPdf(document) ? "PDF" : "XML";
             return new Validation(
@@ -188,8 +249,104 @@ public final class EInvoiceService {
         if (base == null) {
             base = PdfSupport.render(created.xml(), language);
         }
-        byte[] pdf = PdfSupport.embed(base, created.xml(), profile, settings);
+        byte[] given = base;
+        byte[] pdf = run("embedding", () -> PdfSupport.embed(given, created.xml(), profile, settings));
         return new Created(created.xml(), pdf, created.invoice(), profile, created.findings());
+    }
+
+    // ---- bounded parsing
+
+    /**
+     * Runs a parse on a parse thread under the parse timeout and a parse slot. The permit is released exactly once:
+     * by the task when it ends (a parse that ignores the cancellation keeps its slot until then), or here when the
+     * call gives up before the task started, in which case the task never runs. Whoever wins the claim releases.
+     */
+    private <T> T run(String what, Supplier<T> work) {
+        long timeout = settings.parseTimeoutMillis();
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        try {
+            if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
+                throw new EInvoiceOperationException(
+                        ("No parse slot became free within the parse timeout of %d ms: %d parses are running"
+                                        + " (max-concurrent-parses)")
+                                .formatted(timeout, settings.maxConcurrentParses()));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new EInvoiceOperationException("Waiting for a parse slot was interrupted", e);
+        }
+        AtomicBoolean claimed = new AtomicBoolean();
+        Future<T> future;
+        try {
+            future = executor.submit(() -> {
+                if (!claimed.compareAndSet(false, true)) {
+                    throw new CancellationException("The call gave up before the parse started");
+                }
+                try {
+                    parseProbe.run();
+                    return work.get();
+                } finally {
+                    permits.release();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            permits.release();
+            throw new EInvoiceOperationException("The E-Invoice service is closed", e);
+        }
+        try {
+            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            giveUp(future, claimed);
+            throw new EInvoiceOperationException(
+                    "The %s of the document took longer than the parse timeout of %d ms (parse-timeout)"
+                            .formatted(what, timeout));
+        } catch (InterruptedException e) {
+            giveUp(future, claimed);
+            Thread.currentThread().interrupt();
+            throw new EInvoiceOperationException("The %s was interrupted".formatted(what), e);
+        } catch (ExecutionException e) {
+            throw failed(what, e.getCause());
+        }
+    }
+
+    /** Cancels the task and, when it never started, gives its permit back. */
+    private void giveUp(Future<?> future, AtomicBoolean claimed) {
+        future.cancel(true);
+        if (claimed.compareAndSet(false, true)) {
+            permits.release();
+        }
+    }
+
+    /**
+     * The exception for a task that failed. A {@code StackOverflowError} or an {@code OutOfMemoryError} is what a
+     * hostile document does to a parser: the parse thread has unwound, so it fails this call like any other limit.
+     * Any other {@link Error} says the JVM or the installation is unsound and is rethrown as it is.
+     */
+    private static RuntimeException failed(String what, Throwable cause) {
+        if (cause instanceof RuntimeException runtime) {
+            return runtime;
+        }
+        if (cause instanceof StackOverflowError || cause instanceof OutOfMemoryError) {
+            String reason = cause instanceof StackOverflowError ? "ran out of stack" : "ran out of heap";
+            return new EInvoiceOperationException(
+                    ("The %s of the document %s (a hostile or oversized document): lower max-document-size or"
+                                    + " max-concurrent-parses")
+                            .formatted(what, reason),
+                    new EInvoiceOperationException.LibraryFailure(cause));
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return new EInvoiceOperationException(
+                "The %s failed (%s)".formatted(what, cause.getClass().getSimpleName()),
+                new EInvoiceOperationException.LibraryFailure(cause));
+    }
+
+    /** Stops a parse whose thread was interrupted (the parse timeout elapsed). */
+    static void checkInterrupted() {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new EInvoiceOperationException("The parse was cancelled");
+        }
     }
 
     private static void checkCreatable(Profile profile) {

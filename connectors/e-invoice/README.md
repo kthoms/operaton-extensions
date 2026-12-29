@@ -147,7 +147,7 @@ Outputs: `PARSE`: `invoice`, `format`, `syntax`, `profile`, `lineCount`, `xml`. 
 
 ## Configuration
 
-Spring Boot properties under `operaton.extensions.connector.e-invoice`; the plugin has a setter of the same meaning for each (`setMaxDocumentBytes`, `setMaxXmlDepth`, `setMaxXmlElements`, `setMaxLines`) in `EInvoiceConnectorPlugin`, which also has `setRegisterDelegateBean` (default `true`: register the delegate as bean `einvoice`; the starter registers the bean itself). The plugin validates its configuration when the engine starts (an invalid value fails the startup naming the limit) and is frozen from then on. Memory is bounded by the document size: a document is held in memory several times (bytes, DOM, model).
+Spring Boot properties under `operaton.extensions.connector.e-invoice`; the plugin has a setter of the same meaning for each (`setMaxDocumentBytes`, `setMaxXmlDepth`, `setMaxXmlElements`, `setMaxLines`, `setParseTimeoutMillis`, `setMaxConcurrentParses`) in `EInvoiceConnectorPlugin`, which also has `setRegisterDelegateBean` (default `true`: register the delegate as bean `einvoice`; the starter registers the bean itself). The plugin validates its configuration when the engine starts (an invalid value fails the startup naming the limit) and is frozen from then on. Memory is bounded by the document size: a document is held in memory several times (bytes, DOM, model).
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -156,6 +156,8 @@ Spring Boot properties under `operaton.extensions.connector.e-invoice`; the plug
 | `max-xml-depth` | integer | `32` | The deepest element nesting accepted; 4 to 1000 (`setMaxXmlDepth`). |
 | `max-xml-elements` | integer | `1000000` | The largest number of elements in an invoice XML; at least 1 (`setMaxXmlElements`). |
 | `max-lines` | integer | `10000` | The largest number of invoice lines read or written; at least 1 (`setMaxLines`). |
+| `parse-timeout` | duration | `30s` | The longest a read, a validation or the embedding in a base PDF may take, waiting for a free parse slot included; longer fails the call and cancels the parse. Minimum 1 ms (plugin: `setParseTimeoutMillis`, in milliseconds). |
+| `max-concurrent-parses` | integer | `4` | Largest number of such parses that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. A parse that ignores the cancellation keeps its slot until it ends. Minimum 1 (`setMaxConcurrentParses`). |
 
 ## Compatibility
 
@@ -194,6 +196,7 @@ Tests: reading CII (written by the connector) and UBL (a made-up fixture), the r
 - **Mustang is used for writing only**; the generated XML is read back, compared with the input and checked, so a Mustang quirk (it formats dates with `SimpleDateFormat` in the JVM's default zone and locale, and writes a "Please remit until" sentence when there is a due date but no terms) cannot silently change the invoice. Dates are handed over as midnight of the default zone, the payment terms text is always set explicitly.
 - **Create writes CII only**; UBL creation is not offered. It would need the helger CII to UBL conversion, which is not part of what ZUGFeRD or XRechnung-CII users need; UBL invoices can still be read and validated.
 - **A parsed invoice cannot be fed back into create**: computed keys are rejected loudly instead of being ignored, so a stale total never overrides the computed one.
+- **Parse timeout and slots.** `PARSE` and `VALIDATE` (PDF and XML) and the embedding of an invoice in a caller's base PDF (`CREATE_PDF` with a base PDF) read untrusted documents, so each runs on a daemon thread (`einvoice-parse-N`) instead of the engine's job thread, under `parse-timeout` and at most `max-concurrent-parses` at a time. On timeout the thread is interrupted and the parse stops at the next XML element, PDF object or chunk of decompressed data; a timeout fails the task with an `EInvoiceOperationException` that names `parse-timeout` (no BPMN error: the document was not judged, so `VALIDATE` does not turn it into a `SYNTAX-1` finding; the job retries and ends in an incident). PDFBox and the JDK XML parser cannot be interrupted inside one object or one DOM build, so a parse that never reaches a check keeps its slot until it ends: a hostile document can occupy at most `max-concurrent-parses` threads, never more. A call that gives up (timeout, interrupt) before its parse started returns its slot itself and the parse never runs; a slot is returned exactly once on every path. A retried job parses again, which has no side effect outside the engine. The plugin's `close()` stops the parse threads (the starter calls it when the context closes).
 - **`VALIDATE` returns findings, `CREATE_*` fails**: a received invoice that is wrong is a normal business case; a created one that is wrong is a bug in the process data.
 - **Top-level outputs are bounded strings**, nested maps and lists are object variables; no `LongText` helper and no string variable limit handling is needed.
 - **Profiles**: creation supports `BASIC`, `EN16931`, `EXTENDED`, `XRECHNUNG`; the delegate bean is `einvoice` because `${e-invoice}` would be read as a subtraction.

@@ -60,16 +60,20 @@ class EInvoiceConnectorAutoConfigurationTest {
                         PREFIX + "max-document-size=2MB",
                         PREFIX + "max-xml-depth=12",
                         PREFIX + "max-xml-elements=345",
-                        PREFIX + "max-lines=67")
+                        PREFIX + "max-lines=67",
+                        PREFIX + "parse-timeout=7s",
+                        PREFIX + "max-concurrent-parses=3")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(EInvoiceService.class).settings())
-                            .isEqualTo(new Settings(2L * 1024 * 1024, 12, 345, 67));
+                            .isEqualTo(new Settings(2L * 1024 * 1024, 12, 345, 67, 7000, 3));
                     EInvoiceConnectorProperties properties = context.getBean(EInvoiceConnectorProperties.class);
                     assertThat(properties.getMaxDocumentSize()).isEqualTo(DataSize.ofMegabytes(2));
                     assertThat(properties.getMaxXmlDepth()).isEqualTo(12);
                     assertThat(properties.getMaxXmlElements()).isEqualTo(345);
                     assertThat(properties.getMaxLines()).isEqualTo(67);
+                    assertThat(properties.getParseTimeout()).isEqualTo(java.time.Duration.ofSeconds(7));
+                    assertThat(properties.getMaxConcurrentParses()).isEqualTo(3);
                 });
     }
 
@@ -79,6 +83,36 @@ class EInvoiceConnectorAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxLines"));
         runner.withPropertyValues(PREFIX + "max-xml-depth=2")
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxXmlDepth"));
+    }
+
+    @Test
+    void aParseTimeoutOrCapBelowOneStopsTheStartupAndNamesTheLimit() {
+        String[][] invalid = {
+            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
+            {"parse-timeout=-1s", "parseTimeoutMillis must be positive"},
+            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"},
+            {"max-concurrent-parses=-1", "maxConcurrentParses must be positive"}
+        };
+        for (String[] property : invalid) {
+            runner.withPropertyValues(PREFIX + property[0])
+                    .run(context -> assertThat(context)
+                            .as(property[0])
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(property[1]));
+        }
+    }
+
+    @Test
+    void closingTheContextClosesThePluginAndItsServiceAndASecondCloseIsHarmless() {
+        runner.run(context -> {
+            EInvoiceConnectorPlugin plugin = context.getBean(EInvoiceConnectorPlugin.class);
+            EInvoiceService service = plugin.getService();
+            context.close();
+            plugin.close();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(new byte[] {'<', 'a', '/', '>'}))
+                    .hasMessage("The E-Invoice service is closed");
+        });
     }
 
     @Test
