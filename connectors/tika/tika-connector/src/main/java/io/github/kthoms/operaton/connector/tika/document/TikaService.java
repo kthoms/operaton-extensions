@@ -50,6 +50,8 @@ import org.apache.tika.parser.PasswordProvider;
 import org.apache.tika.parser.html.HtmlEncodingDetector;
 import org.apache.tika.renderer.CompositeRenderer;
 import org.apache.tika.sax.BodyContentHandler;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
@@ -62,6 +64,8 @@ import org.xml.sax.helpers.DefaultHandler;
  * {@link #close()} stops the parse threads and is idempotent.
  */
 public final class TikaService implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TikaService.class);
 
     /** The most zip entries, in all the zip based documents of one call (the document and what is embedded in it). */
     public static final int MAX_ZIP_ENTRIES = 10_000;
@@ -731,12 +735,13 @@ public final class TikaService implements AutoCloseable {
     /** Runs the work on a parse thread under the parse timeout and the concurrency bound. */
     private <T> T run(String what, Callable<T> work) {
         long timeout = settings.parseTimeoutMillis();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeout);
+        // the time left is computed from the elapsed time: "nanoTime() + timeout" overflows for a huge timeout
+        long start = System.nanoTime();
         try {
             if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
                 throw new TikaOperationException(
-                        ("No parse slot became free within the parse timeout of %d ms: %d parses are running"
-                                        + " (max-concurrent-parses)")
+                        "No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)"
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
         } catch (InterruptedException e) {
@@ -762,16 +767,23 @@ public final class TikaService implements AutoCloseable {
         } catch (RejectedExecutionException e) {
             permits.release();
             throw new TikaOperationException("The Tika service is closed", e);
+        } catch (Throwable t) {
+            // e.g. an OutOfMemoryError "unable to create native thread": the task never runs, so the slot is ours
+            if (claimed.compareAndSet(false, true)) {
+                permits.release();
+            }
+            throw t;
         }
         try {
-            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            long remaining = timeoutNanos - (System.nanoTime() - start);
+            return future.get(Math.max(1, remaining), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            giveUp(future, claimed);
+            giveUp(future, claimed, what, timeout);
             throw new TikaOperationException(
                     ("The %s of 'document' took longer than the parse timeout of %d ms" + " (parse-timeout)")
                             .formatted(what, timeout));
         } catch (InterruptedException e) {
-            giveUp(future, claimed);
+            giveUp(future, claimed, what, timeout);
             Thread.currentThread().interrupt();
             throw new TikaOperationException("The %s was interrupted".formatted(what), e);
         } catch (ExecutionException e) {
@@ -780,10 +792,18 @@ public final class TikaService implements AutoCloseable {
     }
 
     /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(Future<?> future, AtomicBoolean claimed) {
+    private void giveUp(Future<?> future, AtomicBoolean claimed, String what, long timeout) {
         future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
+        } else {
+            LOG.warn(
+                    "The {} gave up after {} ms but its parse had already started and keeps its parse slot until it"
+                            + " ends: {} of {} parse slots are free (max-concurrent-parses)",
+                    what,
+                    timeout,
+                    permits.availablePermits(),
+                    settings.maxConcurrentParses());
         }
     }
 
@@ -821,7 +841,7 @@ public final class TikaService implements AutoCloseable {
 
         final void checkInterrupted() throws SAXException {
             if (Thread.currentThread().isInterrupted()) {
-                throw new SAXException("The parse was cancelled");
+                throw new SAXException("The parse was cancelled (parse-timeout elapsed or the service was closed)");
             }
         }
 

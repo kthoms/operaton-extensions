@@ -112,6 +112,21 @@ class TikaConnectorAutoConfigurationTest {
     }
 
     @Test
+    void theServiceBeanIsNotClosedBySpringButByThePlugin() {
+        runner.run(context -> {
+            var definition = context.getBeanFactory().getBeanDefinition("tikaService");
+            assertThat(definition.getDestroyMethodName()).isEmpty();
+            TikaService service = context.getBean(TikaService.class);
+            // Spring's own destruction of the bean does not close the service; the plugin does
+            context.getBeanFactory().destroyBean("tikaService", service);
+            assertThat(service.detect(new byte[] {1, 2, 3}, null)).isNotNull();
+            context.getBean(TikaConnectorPlugin.class).close();
+            assertThatThrownBy(() -> service.detect(new byte[] {1, 2, 3}, null))
+                    .hasMessage("The Tika service is closed");
+        });
+    }
+
+    @Test
     void closingTheContextStopsTheParseThreadsOfTheService() {
         AtomicReference<TikaService> service = new AtomicReference<>();
         runner.run(context -> service.set(context.getBean(TikaService.class)));

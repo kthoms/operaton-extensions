@@ -67,6 +67,7 @@ class ParseSlotTest {
                 case "stack-overflow" -> throw new StackOverflowError(MARKER);
                 case "linkage-error" -> throw new LinkageError(MARKER);
                 case "assertion-error" -> throw new AssertionError(MARKER);
+                case "illegal-state" -> throw new IllegalStateException(MARKER);
                 case "counted" -> {
                     int now = IN_FLIGHT.incrementAndGet();
                     MAX_IN_FLIGHT.accumulateAndGet(now, Math::max);
@@ -260,6 +261,117 @@ class ParseSlotTest {
                     .isInstanceOf(AssertionError.class)
                     .hasMessage(MARKER);
             assertSlotsFree(service, 1);
+        }
+    }
+
+    /** The error mapping of a failed parse, for every kind of throwable a parser can end with. */
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> errorMappings() {
+        return java.util.stream.Stream.of(
+                org.junit.jupiter.params.provider.Arguments.of(
+                        "stack-overflow",
+                        "TikaOperationException",
+                        "'document' is nested too deeply for the Tika parser"),
+                org.junit.jupiter.params.provider.Arguments.of(
+                        "out-of-memory", "TikaOperationException", "'document' needs more memory than the JVM has"),
+                org.junit.jupiter.params.provider.Arguments.of(
+                        "illegal-state", "TikaOperationException", "'document' cannot be parsed"),
+                org.junit.jupiter.params.provider.Arguments.of("assertion-error", "AssertionError", "n/a"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.MethodSource("errorMappings")
+    void theErrorMappingTable(String mode, String type, String message) {
+        try (TikaService service = service(2000, 1, null)) {
+            var thrown = assertThatThrownBy(() -> service.extractText(doc(mode), null, null, null, false));
+            if (type.equals("AssertionError")) {
+                thrown.isInstanceOf(AssertionError.class).hasMessage(MARKER);
+            } else {
+                thrown.isInstanceOf(TikaOperationException.class)
+                        .hasMessageContaining(message)
+                        .hasMessageNotContaining(MARKER);
+            }
+            assertSlotsFree(service, 1);
+        }
+    }
+
+    /** An executor whose submit fails with an Error, as a thread pool does when no native thread can be created. */
+    static final class FailingExecutor extends AbstractExecutorService {
+        @Override
+        public void execute(Runnable command) {
+            throw new OutOfMemoryError("unable to create native thread");
+        }
+
+        @Override
+        public void shutdown() {}
+
+        @Override
+        public List<Runnable> shutdownNow() {
+            return List.of();
+        }
+
+        @Override
+        public boolean isShutdown() {
+            return false;
+        }
+
+        @Override
+        public boolean isTerminated() {
+            return false;
+        }
+
+        @Override
+        public boolean awaitTermination(long timeout, TimeUnit unit) {
+            return false;
+        }
+    }
+
+    @Test
+    void anErrorFromSubmitGivesTheSlotBackAndIsRethrown() {
+        try (TikaService service = service(2000, 1, new FailingExecutor())) {
+            for (int i = 0; i < 3; i++) {
+                assertThatThrownBy(() -> service.extractText(doc("fine"), null, null, null, false))
+                        .isInstanceOf(OutOfMemoryError.class)
+                        .hasMessage("unable to create native thread");
+                assertThat(service.availableParseSlots()).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
+    void aHugeParseTimeoutDoesNotOverflowTheDeadline() {
+        try (TikaService service = service(Long.MAX_VALUE / 1_000_000 + 1, 1, null)) {
+            assertThat(service.extractText(doc("fine"), null, null, null, false).text())
+                    .isEqualTo("fine");
+        }
+        try (TikaService service = service(Long.MAX_VALUE, 1, null)) {
+            assertThat(service.extractText(doc("fine"), null, null, null, false).text())
+                    .isEqualTo("fine");
+        }
+    }
+
+    @Test
+    void aParseThatLosesTheClaimLogsAWarningWithoutDocumentContent() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(TikaService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try (TikaService service = service(200, 1, null)) {
+            Scripted.together = new CountDownLatch(2);
+            assertThatThrownBy(() -> service.extractText(doc("counted"), null, null, null, false))
+                    .hasMessageContaining("parse-timeout");
+            assertThat(appender.list)
+                    .anyMatch(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN
+                            && e.getFormattedMessage().contains("text extraction")
+                            && e.getFormattedMessage().contains("200 ms")
+                            && e.getFormattedMessage().contains("of 1 parse slots")
+                            && !e.getFormattedMessage().contains("counted"));
+            Scripted.together.countDown();
+            Scripted.together.countDown();
+            assertSlotsFree(service, 1);
+        } finally {
+            logger.detachAppender(appender);
         }
     }
 

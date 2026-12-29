@@ -49,7 +49,8 @@ public class TikaConnectorAutoConfiguration {
         return plugin.getDelegate();
     }
 
-    @Bean
+    // the plugin owns close(): Spring must not close the service before the engine and its job executor have stopped
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
     TikaService tikaService(TikaConnectorPlugin plugin) {
         return plugin.getService();
