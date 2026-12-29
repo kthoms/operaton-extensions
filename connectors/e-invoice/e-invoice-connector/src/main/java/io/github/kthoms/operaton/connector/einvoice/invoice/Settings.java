@@ -12,8 +12,23 @@ package io.github.kthoms.operaton.connector.einvoice.invoice;
  * @param maxXmlDepth the deepest element nesting accepted when parsing (a valid invoice nests about 8 levels)
  * @param maxXmlElements the largest number of elements accepted when parsing
  * @param maxLines the largest number of invoice lines read from a document or written to one
+ * @param parseTimeoutMillis the longest a parse of an untrusted document (read, validate, the base PDF of a created
+ *     PDF) may take, waiting for a free parse slot included, at least 1
+ * @param maxConcurrentParses the largest number of such parses that run at the same time, at least 1
  */
-public record Settings(long maxDocumentBytes, int maxXmlDepth, int maxXmlElements, int maxLines) {
+public record Settings(
+        long maxDocumentBytes,
+        int maxXmlDepth,
+        int maxXmlElements,
+        int maxLines,
+        long parseTimeoutMillis,
+        int maxConcurrentParses) {
+
+    /** Default of {@code parseTimeoutMillis}: 30 seconds. */
+    public static final long DEFAULT_PARSE_TIMEOUT_MILLIS = 30_000;
+
+    /** Default of {@code maxConcurrentParses}. */
+    public static final int DEFAULT_MAX_CONCURRENT_PARSES = 4;
 
     public static final long DEFAULT_MAX_DOCUMENT_BYTES = 20L * 1024 * 1024;
     public static final int DEFAULT_MAX_XML_DEPTH = 32;
@@ -37,10 +52,32 @@ public record Settings(long maxDocumentBytes, int maxXmlDepth, int maxXmlElement
         if (maxLines < 1) {
             throw new IllegalArgumentException("maxLines must be at least 1, got %d".formatted(maxLines));
         }
+        if (parseTimeoutMillis < 1) {
+            throw new IllegalArgumentException("parseTimeoutMillis must be positive, got " + parseTimeoutMillis);
+        }
+        if (maxConcurrentParses < 1) {
+            throw new IllegalArgumentException("maxConcurrentParses must be positive, got " + maxConcurrentParses);
+        }
+    }
+
+    /** Settings with the documented defaults of the parse timeout and the concurrent parses. */
+    public Settings(long maxDocumentBytes, int maxXmlDepth, int maxXmlElements, int maxLines) {
+        this(
+                maxDocumentBytes,
+                maxXmlDepth,
+                maxXmlElements,
+                maxLines,
+                DEFAULT_PARSE_TIMEOUT_MILLIS,
+                DEFAULT_MAX_CONCURRENT_PARSES);
     }
 
     public static Settings defaults() {
         return new Settings(
-                DEFAULT_MAX_DOCUMENT_BYTES, DEFAULT_MAX_XML_DEPTH, DEFAULT_MAX_XML_ELEMENTS, DEFAULT_MAX_LINES);
+                DEFAULT_MAX_DOCUMENT_BYTES,
+                DEFAULT_MAX_XML_DEPTH,
+                DEFAULT_MAX_XML_ELEMENTS,
+                DEFAULT_MAX_LINES,
+                DEFAULT_PARSE_TIMEOUT_MILLIS,
+                DEFAULT_MAX_CONCURRENT_PARSES);
     }
 }

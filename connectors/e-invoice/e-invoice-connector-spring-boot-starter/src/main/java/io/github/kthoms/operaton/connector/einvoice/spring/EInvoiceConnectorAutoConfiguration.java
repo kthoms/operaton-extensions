@@ -55,9 +55,10 @@ public class EInvoiceConnectorAutoConfiguration {
      * The service, for application code that reads, creates and validates invoices directly.
      *
      * @param plugin the plugin that holds the configuration
-     * @return the service
+     * @return the service; the plugin owns it and closes it, so Spring does not infer {@code close()} as destroy method
+     *     (that would stop the parse threads before the engine and its job executor stop)
      */
-    @Bean
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
     public EInvoiceService einvoiceService(EInvoiceConnectorPlugin plugin) {
         return plugin.getService();
