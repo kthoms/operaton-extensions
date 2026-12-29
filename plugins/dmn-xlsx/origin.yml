@@ -7,5 +7,5 @@ repo: camunda-community-hub/camunda-dmn-xlsx
 license: Apache-2.0
 track: commits
 ported: 78ea0651b04630ad40b0188ef2884b5b9f10f08b
-reviewed: 78ea0651b04630ad40b0188ef2884b5b9f10f08b
+reviewed: 618f4d14bdb1fd6deb7b92bf3121b71519803b60
 archived: false
