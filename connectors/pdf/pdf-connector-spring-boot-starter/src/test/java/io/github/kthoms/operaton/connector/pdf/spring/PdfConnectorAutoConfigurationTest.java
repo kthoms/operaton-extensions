@@ -159,6 +159,13 @@ class PdfConnectorAutoConfigurationTest {
                 .hasMessage("parse-timeout must be set");
         assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofNanos(999_999)))
                 .hasMessageStartingWith("parse-timeout must be at least 1 ms");
+        for (java.time.Duration negative : new java.time.Duration[] {
+            java.time.Duration.ofSeconds(Long.MIN_VALUE / 2), java.time.Duration.ofSeconds(Long.MIN_VALUE)
+        }) {
+            assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(negative))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("parse-timeout must be at least 1 ms, got " + negative);
+        }
         assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofMillis(1)))
                 .isEqualTo(1);
         assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofDays(1)))

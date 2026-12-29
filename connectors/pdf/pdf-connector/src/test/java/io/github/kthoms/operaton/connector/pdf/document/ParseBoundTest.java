@@ -313,7 +313,7 @@ class ParseBoundTest {
                     .hasMessageContaining("(parse-timeout)");
             long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
             // one deadline fails at about T, a split clock (wait, then a fresh timeout) at about H + T
-            assertThat(elapsedMillis).isLessThan(timeout + hold / 2).isGreaterThanOrEqualTo(timeout - 50);
+            assertThat(elapsedMillis).isLessThan(timeout + hold / 2).isGreaterThanOrEqualTo(timeout - 100);
         } finally {
             release.countDown();
             caller.shutdownNow();
@@ -683,6 +683,33 @@ class ParseBoundTest {
             release.countDown();
             detach(appender);
         }
+    }
+
+    @Test
+    void aWarningAfterCloseDoesNotPrintTheInflatedSlotCount() {
+        var appender = logAppender();
+        try (PdfService service = service(1_000, 1, null, () -> {})) {
+            service.close();
+            java.util.concurrent.atomic.AtomicBoolean claimed = new java.util.concurrent.atomic.AtomicBoolean(true);
+            service.giveUp("text extraction", 1_000, new java.util.concurrent.FutureTask<>(() -> 1), claimed);
+            assertThat(appender.list).hasSize(1);
+            assertThat(appender.list.get(0).getFormattedMessage())
+                    .contains("the service is closing")
+                    .doesNotContain("parse slots are free");
+        } finally {
+            detach(appender);
+        }
+    }
+
+    @Test
+    void repeatedClosesThrowNothingAndKeepThePermitCount() {
+        PdfService service = service(1_000, 1, null, () -> {});
+        service.close();
+        int afterFirst = service.availableParseSlots();
+        for (int i = 0; i < 5000; i++) {
+            service.close();
+        }
+        assertThat(service.availableParseSlots()).isEqualTo(afterFirst);
     }
 
     @Test

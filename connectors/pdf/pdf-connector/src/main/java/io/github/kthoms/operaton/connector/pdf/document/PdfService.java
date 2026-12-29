@@ -493,6 +493,13 @@ public final class PdfService implements AutoCloseable {
         boolean stillRunning = future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
+        } else if (stillRunning && closed) {
+            // after close() the permit count is inflated by the wake-up permits: do not print it
+            LOG.warn(
+                    "The {} gave up after {} ms but its parse had already started and keeps running: the service is"
+                            + " closing",
+                    what,
+                    timeout);
         } else if (stillRunning) {
             LOG.warn(
                     "The {} gave up after {} ms but its parse had already started and keeps its slot until it ends:"

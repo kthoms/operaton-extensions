@@ -59,6 +59,10 @@ public class PdfConnectorAutoConfiguration {
         if (timeout == null) {
             throw new IllegalArgumentException("parse-timeout must be set");
         }
+        // the sign first: a hugely negative Duration must not saturate to "no timeout"
+        if (timeout.isNegative() || timeout.isZero()) {
+            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, got " + timeout);
+        }
         long millis;
         try {
             millis = timeout.toMillis();
