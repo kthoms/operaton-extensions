@@ -78,7 +78,6 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin implements A
 
     private PdfService service;
     private PdfDelegate delegate;
-    private boolean wired;
 
     /** Named templates: name to {@code classpath:<resource>} or a file path; compiled at startup. */
     public synchronized void setTemplates(Map<String, String> templates) {
@@ -280,9 +279,6 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin implements A
         // after every preInit: the connect plugin (re)loads the connectors in its preInit
         if (ConnectorWiring.available()) {
             ConnectorWiring.wire(getService());
-            synchronized (this) {
-                wired = true;
-            }
         } else {
             LOG.info("Operaton Connect is not on the class path: the {} connector is not available", PdfConnector.ID);
         }
@@ -292,10 +288,6 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin implements A
     @Override
     public synchronized void close() {
         if (service != null) {
-            if (wired) {
-                ConnectorWiring.unwire(service);
-                wired = false;
-            }
             service.close();
         }
     }

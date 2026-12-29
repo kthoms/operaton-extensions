@@ -5,10 +5,12 @@
 package io.github.kthoms.operaton.connector.pdf.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.pdf.PdfConnectorPlugin;
 import io.github.kthoms.operaton.connector.pdf.connector.PdfDelegate;
 import io.github.kthoms.operaton.connector.pdf.document.PageSize;
+import io.github.kthoms.operaton.connector.pdf.document.PdfOperationException;
 import io.github.kthoms.operaton.connector.pdf.document.PdfService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -150,13 +152,38 @@ class PdfConnectorAutoConfigurationTest {
     }
 
     @Test
-    void closingTheContextClosesThePlugin() {
+    void closingTheContextClosesThePluginAndWithItTheService() {
         runner.run(context -> {
             PdfConnectorPlugin plugin = context.getBean(PdfConnectorPlugin.class);
-            plugin.getService();
+            PdfService service = plugin.getService();
+            byte[] document = service.generate("<p>x</p>", null, java.util.Map.of(), null, null, null, null)
+                    .bytes();
+            assertThat(service.extractText(document, null, null, null, false).text())
+                    .contains("x");
             context.close();
+            assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
+                    .isInstanceOf(PdfOperationException.class)
+                    .hasMessage("The PDF service is closed");
             // a second close (the plugin is idempotent) must not fail
             plugin.close();
+        });
+    }
+
+    @Test
+    void theServiceBeanHasNoDestroyMethodSoThePluginClosesItAfterTheEngine() {
+        runner.run(context -> {
+            assertThat(context.getBean(PdfService.class))
+                    .isSameAs(context.getBean(PdfConnectorPlugin.class).getService());
+            assertThat(context.getBeanFactory().getBeanDefinition("pdfService").getDestroyMethodName())
+                    .isEmpty();
+            // the context never closes the service on its own: it is still usable until the plugin is closed
+            PdfService service = context.getBean(PdfService.class);
+            ((org.springframework.beans.factory.support.DefaultSingletonBeanRegistry) context.getBeanFactory())
+                    .destroySingleton("pdfService");
+            byte[] document = service.generate("<p>y</p>", null, java.util.Map.of(), null, null, null, null)
+                    .bytes();
+            assertThat(service.extractText(document, null, null, null, false).text())
+                    .contains("y");
         });
     }
 

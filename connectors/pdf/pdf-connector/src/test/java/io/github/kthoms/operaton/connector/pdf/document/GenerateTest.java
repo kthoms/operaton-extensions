@@ -404,4 +404,22 @@ class GenerateTest {
                     .hasMessageContaining("<tr> has no <td> or <th> cells");
         }
     }
+
+    @Test
+    void markupNestedDeeperThanTheLimitFailsLoudlyInsteadOfOverflowingTheStack() {
+        int limit = HtmlPdfRenderer.MAX_NESTING_DEPTH;
+        // far deeper than any stack could take: the check runs before the recursive layout
+        String deep = "<div>".repeat(20_000) + "x" + "</div>".repeat(20_000);
+        assertThatThrownBy(() -> generate(deep, Map.of()))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessage("The document nests elements deeper than the limit of %d levels (maximum nesting depth)"
+                        .formatted(limit));
+    }
+
+    @Test
+    void markupNestedWithinTheLimitStillRenders() {
+        // html and body take two levels; 50 divs are well inside the limit
+        String nested = "<div>".repeat(50) + "deep text" + "</div>".repeat(50);
+        assertThat(text(generate(nested, Map.of()).bytes())).contains("deep text");
+    }
 }

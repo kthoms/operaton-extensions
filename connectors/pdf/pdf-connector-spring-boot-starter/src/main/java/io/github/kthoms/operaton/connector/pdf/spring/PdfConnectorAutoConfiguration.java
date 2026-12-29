@@ -59,7 +59,8 @@ public class PdfConnectorAutoConfiguration {
         return plugin.getDelegate();
     }
 
-    @Bean
+    // destroyMethod "": the plugin owns close() and runs it after the engine stopped; Spring must not infer it
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
     PdfService pdfService(PdfConnectorPlugin plugin) {
         return plugin.getService();

@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -81,18 +82,12 @@ class ParseBoundTest {
         };
     }
 
-    private static void await(BooleanSupplier condition) throws InterruptedException {
-        long end = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > end) {
-                throw new AssertionError("condition not met within 10 seconds");
-            }
-            Thread.sleep(10);
-        }
+    private static void await(BooleanSupplier condition) {
+        Awaitility.await().atMost(Duration.ofSeconds(10)).until(condition::getAsBoolean);
     }
 
     /** An executor that holds every task until the test runs it. */
-    static final class HeldExecutor extends AbstractExecutorService {
+    static class HeldExecutor extends AbstractExecutorService {
         final List<Runnable> held = new ArrayList<>();
         private boolean shutdown;
 
@@ -173,24 +168,198 @@ class ParseBoundTest {
         try (PdfService service = service(30_000, 1, null, cancelled)) {
             assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The parse was cancelled");
+                    .hasMessage(
+                            "The parse was cancelled because the parse timeout of 30000 ms elapsed (parse-timeout)");
             assertThatThrownBy(() -> service.merge(List.of(document, document)))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The parse was cancelled");
+                    .hasMessage(
+                            "The parse was cancelled because the parse timeout of 30000 ms elapsed (parse-timeout)");
             await(() -> service.availableParseSlots() == 1);
         }
     }
 
     @Test
-    void theCheckThrowsWhenTheThreadIsInterrupted() {
+    void theCheckNamesTheCauseOfTheCancellation() {
+        PdfService service = service(1_000, 1, null, () -> {});
         Thread.currentThread().interrupt();
         try {
-            assertThatThrownBy(PdfService::checkInterrupted)
+            assertThatThrownBy(service::checkInterrupted)
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The parse was cancelled");
+                    .hasMessage("The parse was cancelled because the parse timeout of 1000 ms elapsed (parse-timeout)");
+            service.close();
+            assertThatThrownBy(service::checkInterrupted)
+                    .isInstanceOf(PdfOperationException.class)
+                    .hasMessage("The parse was cancelled because the PDF service was closed");
         } finally {
             // clear the flag again so that it does not leak into other tests
             Thread.interrupted();
+        }
+    }
+
+    // ---- every cooperative check pinned on its own: deleting any single one turns one of these red
+
+    private static byte[] blankPage() throws java.io.IOException {
+        try (org.apache.pdfbox.pdmodel.PDDocument document = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            org.apache.pdfbox.pdmodel.PDPage page = new org.apache.pdfbox.pdmodel.PDPage();
+            document.addPage(page);
+            // a content stream without any text: the stripper only visits pages that have contents
+            new org.apache.pdfbox.pdmodel.PDPageContentStream(document, page).close();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void thePageCheckOfTheExtractionStopsABlankDocumentThatWritesNoText() throws Exception {
+        byte[] blank = blankPage();
+        try (PdfService service = service(1_000, 1, null, () -> {})) {
+            assertThat(service.extractText(blank, null, null, null, false).pages())
+                    .isEqualTo(1);
+            Thread.currentThread().interrupt();
+            try {
+                // no text is written, so only the per-page check can stop it
+                assertThatThrownBy(() -> service.extract(blank, null, null, null, false))
+                        .isInstanceOf(PdfOperationException.class)
+                        .hasMessageContaining("The parse was cancelled");
+            } finally {
+                Thread.interrupted();
+            }
+        }
+    }
+
+    @Test
+    void theTextWriterChecksTheCancellationOnEveryWrite() {
+        try (PdfService service = service(1_000, 1, null, () -> {})) {
+            PdfService.BoundedTextWriter writer = service.new BoundedTextWriter(100);
+            writer.write(new char[] {'a'}, 0, 1);
+            Thread.currentThread().interrupt();
+            try {
+                assertThatThrownBy(() -> writer.write(new char[] {'b'}, 0, 1))
+                        .isInstanceOf(PdfOperationException.class)
+                        .hasMessageContaining("The parse was cancelled");
+            } finally {
+                Thread.interrupted();
+            }
+            assertThat(writer.toString()).isEqualTo("a");
+        }
+    }
+
+    @Test
+    void theMergeChecksTheCancellationBeforeEachDocumentAndBeforeTheMergeStep() {
+        try (PdfService service = service(1_000, 1, null, () -> {})) {
+            Thread.currentThread().interrupt();
+            try {
+                // an unreadable first document: without the per-document check it would fail as unreadable instead
+                assertThatThrownBy(() -> service.mergeAll(List.of(new byte[] {1, 2, 3})))
+                        .isInstanceOf(PdfOperationException.class)
+                        .hasMessageContaining("The parse was cancelled");
+                // no document: only the check before the merge step is left
+                assertThatThrownBy(() -> service.mergeAll(List.of()))
+                        .isInstanceOf(PdfOperationException.class)
+                        .hasMessageContaining("The parse was cancelled");
+            } finally {
+                Thread.interrupted();
+            }
+        }
+    }
+
+    // ---- one deadline
+
+    @Test
+    void theWaitForASlotAndTheParseShareOneDeadline() throws Exception {
+        byte[] document = pdf();
+        long timeout = 1_000;
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        Runnable probe = () -> {
+            if (calls.incrementAndGet() == 1) {
+                started.countDown();
+                while (true) {
+                    try {
+                        release.await();
+                        throw new IllegalStateException("holder done");
+                    } catch (InterruptedException ignored) {
+                        // keeps the slot like a parse that ignores the cancellation
+                    }
+                }
+            }
+            try {
+                Thread.sleep(60_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try (PdfService service = service(timeout, 1, null, probe)) {
+            caller.submit(() -> service.extractText(document, null, null, null, false));
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+            // the slot comes free after 60 % of the timeout
+            Thread releaser = new Thread(() -> {
+                try {
+                    Thread.sleep(timeout * 6 / 10);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                release.countDown();
+            });
+            long start = System.nanoTime();
+            releaser.start();
+            assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
+                    .isInstanceOf(PdfOperationException.class)
+                    .hasMessageContaining("(parse-timeout)");
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            // a clock that restarted after the slot wait would take about 1.6 times the timeout
+            assertThat(elapsedMillis).isLessThan(timeout * 3 / 2);
+        } finally {
+            release.countDown();
+            caller.shutdownNow();
+        }
+    }
+
+    // ---- the error mapping
+
+    @Test
+    void theErrorMappingNamesTheSubjectAndRethrowsOtherErrors() {
+        assertThat(PdfService.failed("merge", "documents", new OutOfMemoryError("SENSITIVE-MARKER")))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessageStartingWith("The merge of 'documents' ran out of heap")
+                .hasMessageNotContaining("SENSITIVE-MARKER");
+        assertThat(PdfService.failed("text extraction", "document", new StackOverflowError()))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessageStartingWith("The text extraction of 'document' ran out of stack");
+        AssertionError unsound = new AssertionError("unsound");
+        assertThatThrownBy(() -> PdfService.failed("merge", "documents", unsound))
+                .isSameAs(unsound);
+        PdfOperationException own = new PdfOperationException("own");
+        assertThat(PdfService.failed("merge", "documents", own)).isSameAs(own);
+        // a library RuntimeException is wrapped without its message
+        assertThat(PdfService.failed("merge", "documents", new IllegalStateException("SENSITIVE-MARKER")))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessage("The merge failed (IllegalStateException)")
+                .hasMessageNotContaining("SENSITIVE-MARKER");
+    }
+
+    // ---- the submit
+
+    @Test
+    void anExecutorThatFailsToStartAThreadDoesNotLeakTheSlot() {
+        ExecutorService broken = new HeldExecutor() {
+            @Override
+            public void execute(Runnable command) {
+                throw new OutOfMemoryError("unable to create native thread");
+            }
+        };
+        byte[] document = pdf();
+        try (PdfService service = service(1_000, 2, broken, () -> {})) {
+            for (int i = 0; i < 5; i++) {
+                assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
+                        .isInstanceOf(PdfOperationException.class)
+                        .hasMessage("The parse thread for the text extraction could not be started")
+                        .hasRootCauseInstanceOf(OutOfMemoryError.class);
+            }
+            assertThat(service.availableParseSlots()).isEqualTo(2);
         }
     }
 
@@ -220,7 +389,7 @@ class ParseBoundTest {
 
             assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessageContaining("No parse slot became free within the parse timeout of 150 ms")
+                    .hasMessageContaining("No parse slot became free within 150 ms: 1 parses are running")
                     .hasMessageContaining("(max-concurrent-parses)");
             // the first call timed out as well, but its parse ignores the cancellation and still holds the slot
             assertThatThrownBy(() -> first.get(10, TimeUnit.SECONDS))
@@ -416,6 +585,19 @@ class ParseBoundTest {
     }
 
     // ---- settings
+
+    @Test
+    void aHugeTimeoutLetsANormalParseSucceedInsteadOfTimingOutAtOnce() {
+        byte[] document = pdf();
+        for (long timeout : new long[] {Long.MAX_VALUE, Long.MAX_VALUE / 1_000_000 + 1}) {
+            try (PdfService service = service(timeout, 1, null, () -> {})) {
+                assertThat(service.extractText(document, null, null, null, false)
+                                .text())
+                        .contains("bounded");
+                assertThat(service.merge(List.of(document, document)).pages()).isEqualTo(2);
+            }
+        }
+    }
 
     @Test
     void theDefaultsAreThirtySecondsAndFourParses() {

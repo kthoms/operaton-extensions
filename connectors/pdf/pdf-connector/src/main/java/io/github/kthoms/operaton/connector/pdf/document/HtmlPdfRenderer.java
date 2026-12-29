@@ -61,6 +61,9 @@ public final class HtmlPdfRenderer {
     /** The rendered document. */
     public record Rendered(byte[] bytes, int pages) {}
 
+    /** The deepest element nesting accepted; the layout recurses per level, so deeper input would overflow the stack. */
+    static final int MAX_NESTING_DEPTH = 100;
+
     private static final float POINTS_PER_MM = 72f / 25.4f;
     private static final float BASE_SIZE = 11f;
     private static final float CELL_SIZE = 10f;
@@ -111,6 +114,13 @@ public final class HtmlPdfRenderer {
     }
 
     private static void validate(Document document) {
+        document.traverse((node, depth) -> {
+            if (depth > MAX_NESTING_DEPTH) {
+                throw new PdfOperationException(
+                        "The document nests elements deeper than the limit of %d levels (maximum nesting depth)"
+                                .formatted(MAX_NESTING_DEPTH));
+            }
+        });
         for (Element element : document.getAllElements()) {
             String tag = element.tagName();
             if (!(DOCUMENT.contains(tag) || BLOCKS.contains(tag) || STRUCTURE.contains(tag) || INLINE.contains(tag))

@@ -32,6 +32,8 @@ import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The PDF operations: generate a document from a template, extract its text, merge documents. Every call works on its
@@ -190,12 +192,15 @@ public final class PdfService implements AutoCloseable {
     /** Extracted text. */
     public record ExtractedText(String text, int pages) {}
 
+    private static final Logger LOG = LoggerFactory.getLogger(PdfService.class);
+
     private final Settings settings;
     private final TemplateRegistry templates;
     private final HtmlPdfRenderer renderer = new HtmlPdfRenderer();
     private final Semaphore permits;
     private final ExecutorService executor;
     private final Runnable parseProbe;
+    private volatile boolean closed;
 
     public PdfService(Settings settings, TemplateRegistry templates) {
         this(settings, templates, parseThreads(), () -> {});
@@ -231,6 +236,7 @@ public final class PdfService implements AutoCloseable {
     /** Stops the parse threads; idempotent. Later extractions and merges fail. */
     @Override
     public void close() {
+        closed = true;
         executor.shutdownNow();
     }
 
@@ -306,8 +312,7 @@ public final class PdfService implements AutoCloseable {
         return run("text extraction", "document", () -> extract(pdf, password, startPage, endPage, sortByPosition));
     }
 
-    private ExtractedText extract(
-            byte[] pdf, String password, Integer startPage, Integer endPage, boolean sortByPosition) {
+    ExtractedText extract(byte[] pdf, String password, Integer startPage, Integer endPage, boolean sortByPosition) {
         try (PDDocument document = Loader.loadPDF(pdf, password == null ? "" : password)) {
             int pages = document.getNumberOfPages();
             int first = startPage == null ? 1 : startPage;
@@ -363,7 +368,7 @@ public final class PdfService implements AutoCloseable {
         return run("merge", "documents", () -> mergeAll(copy));
     }
 
-    private Document mergeAll(List<byte[]> documents) {
+    Document mergeAll(List<byte[]> documents) {
         int pages = 0;
         for (int i = 0; i < documents.size(); i++) {
             checkInterrupted();
@@ -403,12 +408,13 @@ public final class PdfService implements AutoCloseable {
      */
     private <T> T run(String what, String subject, Supplier<T> work) {
         long timeout = settings.parseTimeoutMillis();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        // toNanos saturates; the remaining wait is budget - elapsed, so no sum can overflow
+        long start = System.nanoTime();
+        long budget = TimeUnit.MILLISECONDS.toNanos(timeout);
         try {
             if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
                 throw new PdfOperationException(
-                        ("No parse slot became free within the parse timeout of %d ms: %d parses are running"
-                                        + " (max-concurrent-parses)")
+                        ("No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)")
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
         } catch (InterruptedException e) {
@@ -430,30 +436,47 @@ public final class PdfService implements AutoCloseable {
                 }
             });
         } catch (RejectedExecutionException e) {
-            permits.release();
+            releaseUnlessStarted(claimed);
             throw new PdfOperationException("The PDF service is closed", e);
+        } catch (Throwable e) {
+            // e.g. an OutOfMemoryError "unable to create native thread": the permit must not leak
+            releaseUnlessStarted(claimed);
+            throw new PdfOperationException("The parse thread for the %s could not be started".formatted(what), e);
         }
         try {
-            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            return future.get(Math.max(1, budget - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            giveUp(future, claimed);
-            throw new PdfOperationException(
-                    ("The %s of '%s' took longer than the parse timeout of %d ms" + " (parse-timeout)")
-                            .formatted(what, subject, timeout));
+            giveUp(what, timeout, future, claimed);
+            throw new PdfOperationException("The %s of '%s' took longer than the parse timeout of %d ms (parse-timeout)"
+                    .formatted(what, subject, timeout));
         } catch (InterruptedException e) {
-            giveUp(future, claimed);
+            giveUp(what, timeout, future, claimed);
             Thread.currentThread().interrupt();
             throw new PdfOperationException("The %s was interrupted".formatted(what), e);
         } catch (ExecutionException e) {
-            throw failed(what, e.getCause());
+            throw failed(what, subject, e.getCause());
+        }
+    }
+
+    private void releaseUnlessStarted(AtomicBoolean claimed) {
+        if (claimed.compareAndSet(false, true)) {
+            permits.release();
         }
     }
 
     /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(Future<?> future, AtomicBoolean claimed) {
+    private void giveUp(String what, long timeout, Future<?> future, AtomicBoolean claimed) {
         future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
+        } else {
+            LOG.warn(
+                    "The {} gave up after {} ms but its parse had already started and keeps its slot until it ends:"
+                            + " {} of {} parse slots are free (max-concurrent-parses)",
+                    what,
+                    timeout,
+                    permits.availablePermits(),
+                    settings.maxConcurrentParses());
         }
     }
 
@@ -462,16 +485,16 @@ public final class PdfService implements AutoCloseable {
      * hostile document does to a parser: the parse thread has unwound, so it fails this call like any other limit.
      * Any other {@link Error} says the JVM or the installation is unsound and is rethrown as it is.
      */
-    private static RuntimeException failed(String what, Throwable cause) {
+    static RuntimeException failed(String what, String subject, Throwable cause) {
         if (cause instanceof PdfOperationException operation) {
             return operation;
         }
         if (cause instanceof StackOverflowError || cause instanceof OutOfMemoryError) {
             String reason = cause instanceof StackOverflowError ? "ran out of stack" : "ran out of heap";
             return new PdfOperationException(
-                    ("The %s of 'document' %s (a hostile or oversized document): lower max-document-size or"
+                    ("The %s of '%s' %s (a hostile or oversized document): lower max-document-size or"
                                     + " max-concurrent-parses")
-                            .formatted(what, reason),
+                            .formatted(what, subject, reason),
                     new PdfOperationException.LibraryFailure(cause));
         }
         if (cause instanceof Error error) {
@@ -481,9 +504,13 @@ public final class PdfService implements AutoCloseable {
     }
 
     /** Stops a parse whose thread was interrupted (the parse timeout elapsed). */
-    static void checkInterrupted() {
+    void checkInterrupted() {
         if (Thread.currentThread().isInterrupted()) {
-            throw new PdfOperationException("The parse was cancelled");
+            throw new PdfOperationException(
+                    closed
+                            ? "The parse was cancelled because the PDF service was closed"
+                            : "The parse was cancelled because the parse timeout of %d ms elapsed (parse-timeout)"
+                                    .formatted(settings.parseTimeoutMillis()));
         }
     }
 
@@ -520,7 +547,7 @@ public final class PdfService implements AutoCloseable {
     }
 
     /** Collects extracted text and fails once it is longer than the limit instead of truncating it. */
-    private static final class BoundedTextWriter extends Writer {
+    final class BoundedTextWriter extends Writer {
         private final StringBuilder text = new StringBuilder();
         private final int limit;
 
