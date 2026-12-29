@@ -236,7 +236,7 @@ class ConcurrencyTest {
                             + " waiting for a slot included (parse-timeout)");
             // one deadline fails at about T; a split clock (wait, then a full timeout) would fail at H + T
             long elapsed = Duration.ofNanos(System.nanoTime() - start).toMillis();
-            assertThat(elapsed).isBetween(timeout - 200, timeout + held / 2);
+            assertThat(elapsed).isBetween(timeout - 100, timeout + held / 2);
         } finally {
             parser.hold.countDown();
             pool.shutdownNow();

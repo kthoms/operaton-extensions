@@ -81,8 +81,8 @@ class TikaConnectorAutoConfigurationTest {
         String[][] invalid = {
             {"max-document-size=0B", "maxDocumentBytes must be positive"},
             {"max-text-length=0", "maxTextLength must be positive"},
-            {"parse-timeout=0s", "parse-timeout must be at least 1 ms, was PT0S"},
-            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1, was 0"},
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms, got PT0S"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1, got 0"},
             {"max-metadata-entries=0", "maxMetadataEntries must be positive"},
             {"max-metadata-value-length=0", "maxMetadataValueLength must be positive"},
             {"max-metadata-values=0", "maxMetadataValues must be positive"},
@@ -125,6 +125,14 @@ class TikaConnectorAutoConfigurationTest {
         assertThatThrownBy(() -> TikaConnectorAutoConfiguration.parseTimeoutMillis(null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("parse-timeout must be set");
+    }
+
+    @Test
+    void aHugelyNegativeParseTimeoutFailsInsteadOfSaturating() {
+        assertThatThrownBy(() -> TikaConnectorAutoConfiguration.parseTimeoutMillis(
+                        java.time.Duration.ofSeconds(Long.MIN_VALUE / 2)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("parse-timeout must be at least 1 ms, got");
     }
 
     @Test

@@ -375,6 +375,53 @@ class ParseSlotTest {
         }
     }
 
+    @Test
+    void closeIsOnceOnlyAndEveryOperationFailsAfterIt() {
+        TikaService service = service(2000, 2, null);
+        service.close();
+        int permits = service.availableParseSlots();
+        for (int i = 0; i < 5000; i++) {
+            service.close();
+        }
+        assertThat(service.availableParseSlots()).isEqualTo(permits);
+        // the operations that never reach a parse fail too
+        assertThatThrownBy(() -> service.detectLanguage("   "))
+                .isInstanceOf(TikaOperationException.class)
+                .hasMessage("The Tika service is closed");
+        assertThatThrownBy(() -> service.detectLanguage("some text")).hasMessage("The Tika service is closed");
+        assertThatThrownBy(() -> service.detect(doc("x"), null)).hasMessage("The Tika service is closed");
+    }
+
+    @Test
+    void noWarnWhenTheClaimIsLostButTheParseAlreadyEnded() throws Exception {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(TikaService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try (TikaService service = service(1000, 1, null)) {
+            java.lang.reflect.Method giveUp = TikaService.class.getDeclaredMethod(
+                    "giveUp", Future.class, AtomicBoolean.class, String.class, long.class);
+            giveUp.setAccessible(true);
+            java.util.concurrent.CompletableFuture<String> done =
+                    java.util.concurrent.CompletableFuture.completedFuture("x");
+            // claim lost (the parse started) and the future already completed: cancel returns false, no WARN
+            giveUp.invoke(service, done, new AtomicBoolean(true), "text extraction", 1000L);
+            assertThat(appender.list).isEmpty();
+            // claim lost and still running: WARN
+            giveUp.invoke(
+                    service,
+                    new java.util.concurrent.CompletableFuture<String>(),
+                    new AtomicBoolean(true),
+                    "text extraction",
+                    1000L);
+            assertThat(appender.list).hasSize(1);
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     private static void assertSlotsFree(TikaService service, int expected) {
         // the slot is released when the parse thread ends, which is just after the caller was told
         Awaitility.await()

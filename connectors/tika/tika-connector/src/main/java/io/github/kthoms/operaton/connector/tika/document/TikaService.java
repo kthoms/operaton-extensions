@@ -240,6 +240,7 @@ public final class TikaService implements AutoCloseable {
     private final Map<MediaType, Parser> supported;
     private final Semaphore permits;
     private final ExecutorService executor;
+    private final AtomicBoolean closeStarted = new AtomicBoolean();
     private volatile boolean closed;
 
     /** A service with the parsers and detectors on the class path of this class. */
@@ -316,6 +317,7 @@ public final class TikaService implements AutoCloseable {
      * @throws TikaOperationException for an empty document or when the detection fails
      */
     public String detect(byte[] document, String fileName) {
+        requireOpen();
         requireContent(document);
         return run("detection", () -> {
             try {
@@ -345,6 +347,7 @@ public final class TikaService implements AutoCloseable {
      */
     public ExtractedText extractText(
             byte[] document, String fileName, String password, Integer maxChars, boolean truncate) {
+        requireOpen();
         int limit = textLimit(maxChars);
         requireContent(document);
         return run("text extraction", () -> {
@@ -367,6 +370,7 @@ public final class TikaService implements AutoCloseable {
      *     value longer than {@code maxMetadataValueLength} or metadata that Tika had to truncate
      */
     public ExtractedMetadata extractMetadata(byte[] document, String fileName, String password) {
+        requireOpen();
         requireContent(document);
         return run("metadata extraction", () -> {
             Parsed parsed = parse(document, fileName, password, new Discard());
@@ -381,6 +385,7 @@ public final class TikaService implements AutoCloseable {
      *     no language can be determined
      */
     public Language detectLanguage(String text) {
+        requireOpen();
         Objects.requireNonNull(text, "text");
         if (text.isBlank()) {
             return undetermined();
@@ -396,6 +401,7 @@ public final class TikaService implements AutoCloseable {
      * @throws TikaOperationException as {@link #extractText}
      */
     public Language detectLanguage(byte[] document, String fileName, String password) {
+        requireOpen();
         requireContent(document);
         return run("language detection", () -> {
             TextCollector collector = new TextCollector(LANGUAGE_SAMPLE_CHARS);
@@ -407,6 +413,9 @@ public final class TikaService implements AutoCloseable {
 
     @Override
     public void close() {
+        if (!closeStarted.compareAndSet(false, true)) {
+            return;
+        }
         closed = true;
         executor.shutdownNow();
         // wakes the callers that wait for a slot: they acquire a permit, see the closed flag and fail at once
@@ -424,6 +433,12 @@ public final class TikaService implements AutoCloseable {
                     .formatted(settings.maxTextLength(), maxChars));
         }
         return maxChars;
+    }
+
+    private void requireOpen() {
+        if (closed) {
+            throw new TikaOperationException("The Tika service is closed");
+        }
     }
 
     private static void requireContent(byte[] document) {
@@ -803,19 +818,26 @@ public final class TikaService implements AutoCloseable {
 
     /** Cancels the task and, when it never started, gives its permit back. */
     private void giveUp(Future<?> future, AtomicBoolean claimed, String what, long timeout) {
-        // asked before the cancel: cancel() marks the future done whatever the task does
-        boolean finished = future.isDone();
-        future.cancel(true);
+        // cancel() is true only when the task had not completed: a started parse that is still running
+        boolean cancelled = future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
-        } else if (!finished) {
-            LOG.warn(
-                    "The {} gave up after {} ms but its parse had already started and keeps its parse slot until it"
-                            + " ends: {} of {} parse slots are free (max-concurrent-parses)",
-                    what,
-                    timeout,
-                    permits.availablePermits(),
-                    settings.maxConcurrentParses());
+        } else if (cancelled) {
+            if (closed) {
+                LOG.warn(
+                        "The {} gave up after {} ms but its parse had already started and keeps its parse slot until"
+                                + " it ends: the service is closing",
+                        what,
+                        timeout);
+            } else {
+                LOG.warn(
+                        "The {} gave up after {} ms but its parse had already started and keeps its parse slot until"
+                                + " it ends: {} of {} parse slots are free (max-concurrent-parses)",
+                        what,
+                        timeout,
+                        permits.availablePermits(),
+                        settings.maxConcurrentParses());
+            }
         }
     }
 

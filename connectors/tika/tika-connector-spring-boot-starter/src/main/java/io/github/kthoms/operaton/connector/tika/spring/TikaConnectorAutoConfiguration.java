@@ -47,10 +47,10 @@ public class TikaConnectorAutoConfiguration {
     /** The parse timeout in milliseconds: at least 1 ms; a Duration too large for a long saturates. */
     static long parseTimeoutMillis(Duration parseTimeout) {
         if (parseTimeout == null) {
-            throw new IllegalArgumentException("parse-timeout must be set (for example 30s), was empty");
+            throw new IllegalArgumentException("parse-timeout must be set");
         }
         if (parseTimeout.compareTo(Duration.ofMillis(1)) < 0) {
-            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, was " + parseTimeout);
+            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, got " + parseTimeout);
         }
         try {
             return parseTimeout.toMillis();
@@ -61,7 +61,7 @@ public class TikaConnectorAutoConfiguration {
 
     static int maxConcurrentParses(int maxConcurrentParses) {
         if (maxConcurrentParses < 1) {
-            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, was " + maxConcurrentParses);
+            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, got " + maxConcurrentParses);
         }
         return maxConcurrentParses;
     }
