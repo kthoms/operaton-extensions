@@ -31,8 +31,8 @@
 #     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
 #   clients/java-rest, the Java client of the REST API, follows these rules with <kind> = client
 # Other clients (external task clients clients/<language>, REST API clients clients/<language>-rest;
-# build: npm | python | go | cargo | dotnet | bash):
-#   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml | *.sln | operaton-etc.sh)
+# build: npm | python | go | cargo | dotnet | bash | ruby):
+#   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml | *.sln | operaton-etc.sh | *.gemspec)
 #   - tests (the language's usual test location)
 #   - a REST API client: openapi/spec.properties and openapi/config.yaml (tools/rest-client/generate.sh)
 set -uo pipefail
@@ -242,7 +242,8 @@ check_client() {
     rust | rust-rest) expected_build=cargo ;;
     dotnet | dotnet-rest) expected_build=dotnet ;;
     bash) expected_build=bash ;;
-    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet, bash; a REST API client: java-rest, js-rest, python-rest, rust-rest, dotnet-rest)" ;;
+    ruby) expected_build=ruby ;;
+    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet, bash, ruby; a REST API client: java-rest, js-rest, python-rest, rust-rest, dotnet-rest)" ;;
   esac
   [ -z "$expected_build" ] || [ "$BUILD" = "$expected_build" ] || err "extension.yml: build '$BUILD', expected '$expected_build' for clients/$NAME"
   case "$BUILD" in
@@ -252,6 +253,7 @@ check_client() {
     cargo) native=Cargo.toml ;;
     dotnet) native='*.sln' ;;
     bash) native=operaton-etc.sh ;;
+    ruby) native='*.gemspec' ;;
     *) return ;;
   esac
   if [ -n "$(find "$EXT" -maxdepth 1 -name "$native" -print | head -1)" ]; then ok "$native"; else err "$native is missing (build: $BUILD)"; fi
@@ -276,6 +278,8 @@ check_client() {
       [ -n "$(find "$EXT" -path "$EXT/example" -prune -o -type f -name '*Tests.cs' -print | head -1)" ] && tests=1 ;;
     bash)
       [ -n "$(find "$EXT/tests" -type f -name '*.bats' -print 2>/dev/null | head -1)" ] && tests=1 ;;
+    ruby)
+      [ -n "$(find "$EXT/test" -type f -name '*_test.rb' -print 2>/dev/null | head -1)" ] && tests=1 ;;
   esac
   if [ "$tests" -eq 1 ]; then ok "tests"; else err "no tests found (the language's usual test location)"; fi
   case "$NAME" in

@@ -6,7 +6,8 @@
 #                  write the changelog, commit on a detached HEAD, tag, push the tag;
 #                  Java: JReleaser full-release (GitHub release + Maven Central, signed)
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
-#                  publishing), crates.io, NuGet (trusted publishing); Go: tag only
+#                  publishing), crates.io, NuGet (trusted publishing), RubyGems (trusted
+#                  publishing); Go and Bash: tag only
 #   github-release clients: JReleaser creates the GitHub release
 #   released       a real release only: marks it as such (publish-npm.yml checks this job) and,
 #                  for npm, names the values for the Publish npm workflow
@@ -133,7 +134,7 @@ jobs:
             maven) SECRETS_OK=$([ "$HAS_GPG" = true ] && [ "$HAS_MAVENCENTRAL" = true ] && echo true || echo false) ;;
             cargo) SECRETS_OK="$HAS_CARGO" ;;
             dotnet) SECRETS_OK="$HAS_NUGET" ;;
-            *) SECRETS_OK=true ;; # npm: published by publish-npm.yml, python: trusted publishing, go: tag only
+            *) SECRETS_OK=true ;; # npm: published by publish-npm.yml, python and ruby: trusted publishing, go and bash: tag only
           esac
           DRY_RUN="$INPUT_DRY_RUN"
           if [ "$SECRETS_OK" != true ] && [ "$DRY_RUN" != true ]; then
@@ -193,6 +194,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '8.0.x'
+      - name: Set up Ruby
+        if: steps.plan.outputs.build == 'ruby'
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
 
       - name: Set the release version and write the changelog
         env:
@@ -505,6 +512,80 @@ jobs:
         run: |
           dotnet nuget push nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+  # Builds the gem in a job without id-token: a gemspec is Ruby code, and a check run builds the
+  # PR's code, so the job that can mint an OIDC token must never run it.
+  pack-rubygems:
+    name: "Pack ${{ inputs.extension }} for RubyGems"
+    needs: release
+    if: needs.release.outputs.build == 'ruby'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: release
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
+      - name: Pack
+        env:
+          EXT: ${{ inputs.extension }}
+        run: |
+          mkdir src && tar -xzf release/source.tar.gz -C src
+          cd "src/$EXT"
+          gemspec="$(find . -maxdepth 1 -name '*.gemspec' | head -n 1)"
+          [ -n "$gemspec" ] || { echo "::error::no *.gemspec in $EXT"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/gem"
+          gem build "$gemspec" --output "$RUNNER_TEMP/gem/$(basename "$gemspec" .gemspec).gem"
+          ls -l "$RUNNER_TEMP/gem"
+      - name: Upload the gem
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gem-${{ needs.release.outputs.artifact }}
+          path: ${{ runner.temp }}/gem/*.gem
+          if-no-files-found: error
+
+  # Real releases only (like publish-nuget): the only job with id-token that runs here, and it runs no
+  # repository code, only `gem push` of the packed gem.
+  publish-rubygems:
+    name: "Publish ${{ inputs.extension }} to RubyGems"
+    needs:
+      - release
+      - pack-rubygems
+    if: needs.release.outputs.build == 'ruby' && needs.release.outputs.dry_run != 'true'
+    environment: release # the trusted publisher policy on rubygems.org is bound to this environment
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # RubyGems trusted publishing: the OIDC token is exchanged for a short-lived API key
+    steps:
+      - name: Download the gem
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gem-${{ needs.release.outputs.artifact }}
+          path: gem
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
+      # trusted publishing is the action's default without api-token or role-to-assume; owner (the id
+      # of the rubygems.org account) is needed only for the first release, which creates the gem
+      # through a pending trusted publisher: set the repository variable RUBYGEMS_OWNER for it
+      - name: Configure RubyGems credentials (trusted publishing)
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          owner: ${{ vars.RUBYGEMS_OWNER }}
+      - name: Publish
+        run: |
+          shopt -s failglob
+          for gemfile in gem/*.gem; do gem push "$gemfile"; done
+
   github-release:
     name: "GitHub release of ${{ inputs.extension }}"
     needs:
@@ -514,6 +595,8 @@ jobs:
       - publish-cargo
       - pack-nuget
       - publish-nuget
+      - pack-rubygems
+      - publish-rubygems
     if: >-
       always() && needs.release.result == 'success' && needs.release.outputs.build != 'maven'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

@@ -1,0 +1,19 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gemspec
+
+group :development, :test do
+  gem "minitest", "~> 5.25"
+  gem "rake", "~> 13.0"
+  gem "webrick", "~> 1.9" # the local HTTP stub of the unit tests
+end
+
+# lint only: rubocop pulls in gems with native extensions, which the minimal Ruby 3.2 image of the
+# floor check (BUNDLE_WITHOUT=lint) cannot compile
+group :lint do
+  gem "rubocop", "~> 1.75", require: false
+end

@@ -7,12 +7,12 @@
 # Usage: release-info.sh <command> [args]
 #
 #   version <ext>                       version held by the extension's build file
-#                                       (pom.xml, package.json, pyproject.toml, Cargo.toml, Directory.Build.props, operaton-etc.sh; empty for go)
-#   release-version <version>           drop the development suffix: 1.3.0-SNAPSHOT -> 1.3.0, 1.3.0.dev0 -> 1.3.0
+#                                       (pom.xml, package.json, pyproject.toml, Cargo.toml, Directory.Build.props, operaton-etc.sh, version.rb; empty for go)
+#   release-version <version>           drop the development suffix: 1.3.0-SNAPSHOT -> 1.3.0, 1.3.0.dev0 -> 1.3.0, 1.3.0.pre -> 1.3.0
 #   next-patch <version>                1.3.0 -> 1.3.1
 #   next-minor <version>                1.3.2 -> 1.4.0
 #   dev-version <ext> <version>         development form for the extension's build:
-#                                       maven/npm/cargo/dotnet/bash 1.4.0-SNAPSHOT, python 1.4.0.dev0, go (none)
+#                                       maven/npm/cargo/dotnet/bash 1.4.0-SNAPSHOT, python 1.4.0.dev0, ruby 1.4.0.pre, go (none)
 #   tag <ext> <version>                 connectors/kafka/v1.3.0
 #   line <ext> [<ref>]                  the patch line (major.minor) of <ext> at <ref> (default HEAD):
 #                                       that of the version in its build file; Go: that of its
@@ -50,13 +50,13 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 GO_INITIAL_VERSION="${GO_INITIAL_VERSION:-0.1.0}"
-VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh)$'
+VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh|version\.rb|Gemfile\.lock)$'
 
 release_version() {
   local v="$1"
   v="${v%-SNAPSHOT}"
-  v="$(echo "$v" | sed -E 's/\.dev[0-9]*$//')"
-  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$1' is not a SemVer version (x.y.z with an optional -SNAPSHOT/.devN suffix)"
+  v="$(echo "$v" | sed -E 's/\.(dev[0-9]*|pre)$//')"
+  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$1' is not a SemVer version (x.y.z with an optional -SNAPSHOT/.devN/.pre suffix)"
   echo "$v"
 }
 
@@ -79,6 +79,7 @@ dev_version() {
   case "$build" in
     maven | npm | cargo | dotnet | bash) echo "$v-SNAPSHOT" ;;
     python) echo "$v.dev0" ;;
+    ruby) echo "$v.pre" ;;
     go) echo "" ;;
     *) die "$ext: unknown build '$build'" ;;
   esac
@@ -203,8 +204,8 @@ extensions_to_release() {
 # release). A release whose update of `release` failed or has not run leaves the extension as it
 # was before (for example carried from main at the pre-release version), and a patch "of <tag>"
 # built from that state would release other code than the tag's line. The check:
-#   maven, npm, cargo, dotnet, bash, python: the build file holds the next patch development version of <tag>
-#     (connectors/s3/v0.1.0 -> 0.1.1-SNAPSHOT, python 0.1.1.dev0);
+#   maven, npm, cargo, dotnet, bash, ruby, python: the build file holds the next patch development version of <tag>
+#     (connectors/s3/v0.1.0 -> 0.1.1-SNAPSHOT, python 0.1.1.dev0, ruby 0.1.1.pre);
 #   go (no version file): its CHANGELOG.md is the one of <tag> (sync takes the folder from the
 #     tag, bump takes the changelog from it, and every release commit adds a section to it).
 # Exit 0 when it is, 2 with the reason on stdout when it is not; dies when it cannot tell.

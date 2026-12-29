@@ -14,6 +14,7 @@
 #   cargo   Cargo.toml [package].version (+ Cargo.lock)
 #   dotnet  Directory.Build.props <Version>
 #   bash    operaton-etc.sh, the line ETC_VERSION="<version>"
+#   ruby    lib/operaton/external_task_client/version.rb, the line  VERSION = "<version>"  (+ the gem's own line in Gemfile.lock and example/Gemfile.lock)
 #   go      nothing: the tag is the version
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -25,9 +26,9 @@ cd_repo_root
 
 BUILD="$(manifest_get "$EXT" buildSystem)" || die "$EXT: extension.yml has no 'buildSystem'"
 case "$BUILD" in
-  maven | npm | python | cargo | dotnet | bash)
+  maven | npm | python | cargo | dotnet | bash | ruby)
     ext_py set-version "$EXT" "$VERSION"
-    git ls-files --modified -- "$EXT" | grep -E '(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh)$' || true ;;
+    git ls-files --modified -- "$EXT" | grep -E '(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh|version\.rb|Gemfile\.lock)$' || true ;;
   go) ;;
   *) die "$EXT: unknown build '$BUILD'" ;;
 esac

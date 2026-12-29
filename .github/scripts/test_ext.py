@@ -452,6 +452,64 @@ class BashVersionTest(unittest.TestCase):
         self.assertIn('ETC_VERSION="0.1.0-SNAPSHOT"', (dest / "operaton-etc.sh").read_text(encoding="utf-8"))
 
 
+class RubyVersionTest(unittest.TestCase):
+    """The ruby build keeps its version in the line  VERSION = "<version>"  (module-indented) of
+    lib/operaton/external_task_client/version.rb; set-version rewrites exactly that line and
+    project_version and set-version fail loudly when there is not exactly one."""
+
+    LIB = ('# frozen_string_literal: true\n\n# VERSION = "9.9.9" in a comment is not the version line\n'
+           'module Operaton\n  module ExternalTaskClient\n    VERSION = "0.1.0.pre"\n  end\nend\n')
+
+    def make(self, lib):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        dest = tmp / "clients" / "ruby"
+        (dest / "lib" / "operaton" / "external_task_client").mkdir(parents=True)
+        shutil.copy(ROOT / "clients" / "ruby" / "extension.yml", dest / "extension.yml")
+        (dest / "lib" / "operaton" / "external_task_client" / "version.rb").write_text(lib, encoding="utf-8")
+        return dest
+
+    def version_file(self, dest):
+        return dest / "lib" / "operaton" / "external_task_client" / "version.rb"
+
+    def test_set_version_rewrites_only_the_version_line(self):
+        dest = self.make(self.LIB)
+        self.assertEqual(ext.project_version(dest), "0.1.0.pre")
+        ext.set_version(dest, "0.1.0")
+        text = self.version_file(dest).read_text(encoding="utf-8")
+        self.assertIn('\n    VERSION = "0.1.0"\n', text)
+        self.assertIn('# VERSION = "9.9.9" in a comment', text)
+        self.assertEqual(ext.project_version(dest), "0.1.0")
+
+    def test_missing_version_line_fails_loudly(self):
+        dest = self.make("module Operaton\nend\n")
+        with self.assertRaises(SystemExit):
+            ext.project_version(dest)
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+
+    def test_two_version_lines_fail_loudly(self):
+        dest = self.make('module A\n  VERSION = "0.1.0.pre"\n  VERSION = "0.2.0"\nend\n')
+        with self.assertRaises(SystemExit):
+            ext.project_version(dest)
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+        self.assertIn('VERSION = "0.1.0.pre"', self.version_file(dest).read_text(encoding="utf-8"))
+
+    def test_set_version_rewrites_the_gem_line_of_the_lock_files(self):
+        dest = self.make(self.LIB)
+        (dest / "example").mkdir()
+        lock = ("PATH\n  remote: .\n  specs:\n    operaton-external-task-client (0.1.0.pre)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n"
+                "    other-gem (0.1.0.pre)\n\nBUNDLED WITH\n   2.6.9\n")
+        (dest / "Gemfile.lock").write_text(lock, encoding="utf-8")
+        (dest / "example" / "Gemfile.lock").write_text(lock.replace("remote: .\n", "remote: ..\n"), encoding="utf-8")
+        ext.set_version(dest, "0.1.0")
+        for path in (dest / "Gemfile.lock", dest / "example" / "Gemfile.lock"):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("    operaton-external-task-client (0.1.0)\n", text)
+            self.assertIn("    other-gem (0.1.0.pre)\n", text)
+
+
 class MvnRetryTest(unittest.TestCase):
     """mvn-retry.sh retries a failed download of the Maven distribution (the wrapper's own fetch),
     and its mirror attempts point the wrapper at the mirror too."""

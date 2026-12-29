@@ -1,0 +1,52 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+AllCops:
+  TargetRubyVersion: 3.2
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "vendor/**/*"
+    - "pkg/**/*"
+
+Layout/LineLength:
+  Max: 200
+Metrics/ClassLength:
+  Max: 400
+  Exclude: ["test/**/*"]
+Metrics/MethodLength:
+  Max: 40
+  Exclude: ["test/**/*"]
+Metrics/CyclomaticComplexity:
+  Max: 15
+Metrics/ParameterLists:
+  Max: 25
+  MaxOptionalParameters: 25
+Metrics/BlockLength:
+  Exclude:
+    - "test/**/*"
+    - "*.gemspec"
+Style/Documentation:
+  Enabled: false
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+Naming/PredicateMethod:
+  Enabled: false
+Naming/AccessorMethodName:
+  Enabled: false
+Naming/PredicatePrefix:
+  Enabled: false
+Lint/StructNewOverride:
+  Enabled: false # Request#method is the HTTP method, on purpose
+Naming/VariableNumber:
+  Enabled: false
+Naming/MethodParameterName:
+  AllowedNames: [tv, id, io, e]
+Style/CaseEquality:
+  Exclude: ["test/**/*"]
+Metrics/AbcSize:
+  Max: 40
+  Exclude: ["test/**/*"]
+Metrics/PerceivedComplexity:
+  Max: 25
+Naming/FileName:
+  Exclude: ["lib/operaton-external-task-client.rb"] # the file Bundler's auto-require looks for

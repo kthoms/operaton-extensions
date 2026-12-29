@@ -19,6 +19,7 @@ extensions:
   - include: clients/js-rest/extension.yml
   - include: clients/python/extension.yml
   - include: clients/python-rest/extension.yml
+  - include: clients/ruby/extension.yml
   - include: clients/rust/extension.yml
   - include: clients/rust-rest/extension.yml
   - include: connectors/a2a/extension.yml

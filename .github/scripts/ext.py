@@ -60,10 +60,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 KINDS = {"plugins": "plugin", "connectors": "connector", "clients": "client-sdk"}
-BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash"}
+BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash", "ruby"}
 CLIENT_BUILDS = BUILDS - {"maven"}  # and maven for the Java REST API client, clients/java-rest
 # the coordinate type each build publishes (operaton-starter's coordinate types)
-COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download"}
+COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download", "ruby": "rubygems"}
 STATUSES = {"incubating", "stable", "deprecated"}
 MINOR_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -258,7 +258,7 @@ def manifest_errors(ext):
     elif build and kind in ("plugin", "connector") and build != "maven":
         errors.append(f"{path}: a {kind} is built with maven, not '{build}'")
     elif build and kind == "client-sdk" and build not in (CLIENT_BUILDS if folder != "java-rest" else {"maven"}):
-        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet or bash"
+        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet, bash or ruby"
         errors.append(f"{path}: the client {folder} is built with {expected}, not '{build}'")
     compat = data.get("compatibility")
     if compat not in (None, "", []):
@@ -684,6 +684,11 @@ def _toml_section_set_version(text, section, version):
 _DOTNET_VERSION_RE = re.compile(r"(<Version>)\s*([^<\s]+)\s*(</Version>)")
 # bash: the whole line ETC_VERSION="<version>" at column 0 of operaton-etc.sh
 _BASH_VERSION_RE = re.compile(r'^(ETC_VERSION=")([^"\n]*)(")[ \t]*$', re.M)
+# ruby: the whole line  VERSION = "<version>"  (module-indented) of lib/operaton/external_task_client/version.rb
+_RUBY_VERSION_RE = re.compile(r'^(\s*VERSION = ")([^"\n]*)(")[ \t]*$', re.M)
+_RUBY_VERSION_FILE = "lib/operaton/external_task_client/version.rb"
+# ruby: the line of the gem itself in a Gemfile.lock, "    operaton-external-task-client (0.1.0.pre)"
+_RUBY_LOCK_RE = re.compile(r"^(    operaton-external-task-client \()[^)\n]*(\))$", re.M)
 
 
 def build_of(ext):
@@ -711,6 +716,11 @@ def project_version(ext):
     if build == "bash":
         m = _BASH_VERSION_RE.search((ext / "operaton-etc.sh").read_text(encoding="utf-8"))
         return m.group(2) if m else None
+    if build == "ruby":
+        ms = _RUBY_VERSION_RE.findall((ext / _RUBY_VERSION_FILE).read_text(encoding="utf-8"))
+        if len(ms) != 1:
+            fail(f'{ext / _RUBY_VERSION_FILE}: expected exactly one VERSION = "..." line, found {len(ms)}', 2)
+        return ms[0][1]
     return ""  # go: the version is the tag
 
 
@@ -730,6 +740,10 @@ def project_version_at(ext, ref):
             content = show(rel)
             if content is not None:
                 (target / rel).write_bytes(content)
+        content = show(_RUBY_VERSION_FILE)
+        if content is not None:
+            (target / _RUBY_VERSION_FILE).parent.mkdir(parents=True, exist_ok=True)
+            (target / _RUBY_VERSION_FILE).write_bytes(content)
         if not (target / "extension.yml").is_file():
             return None
         import os
@@ -845,6 +859,16 @@ def set_version(ext, version):
         if n != 1:
             fail(f'{f}: expected exactly one ETC_VERSION="..." line, found {n}', 2)
         f.write_text(text, encoding="utf-8")
+    elif build == "ruby":
+        f = ext / _RUBY_VERSION_FILE
+        text, n = _RUBY_VERSION_RE.subn(lambda m: f'{m.group(1)}{version}{m.group(3)}', f.read_text(encoding="utf-8"))
+        if n != 1:
+            fail(f'{f}: expected exactly one VERSION = "..." line, found {n}', 2)
+        f.write_text(text, encoding="utf-8")
+        # the gem's own entry in its lock files (the PATH section Bundler writes for `gemspec` / `path:`)
+        for lock in (ext / "Gemfile.lock", ext / "example" / "Gemfile.lock"):
+            if lock.is_file():
+                lock.write_text(_RUBY_LOCK_RE.sub(lambda m: f"{m.group(1)}{version}{m.group(2)}", lock.read_text(encoding="utf-8")), encoding="utf-8")
     elif build == "go":
         pass  # nothing to write: the tag is the version
     else:

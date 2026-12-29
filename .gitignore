@@ -28,6 +28,9 @@ clients/dotnet-rest/**/bin/
 clients/dotnet-rest/**/obj/
 clients/dotnet-rest/artifacts/
 clients/bash/.bats/
+clients/ruby/pkg/
+clients/ruby/vendor/
+clients/ruby/.bundle/
 # Local env
 .env
 .env.local
