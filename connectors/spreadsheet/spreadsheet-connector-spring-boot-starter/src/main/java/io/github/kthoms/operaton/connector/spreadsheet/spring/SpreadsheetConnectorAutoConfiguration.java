@@ -36,6 +36,8 @@ public class SpreadsheetConnectorAutoConfiguration {
         plugin.setMaxUncompressedBytes(properties.getMaxUncompressedSize().toBytes());
         plugin.setMaxZipEntries(properties.getMaxZipEntries());
         plugin.setMaxCells(properties.getMaxCells());
+        plugin.setParseTimeoutMillis(properties.getParseTimeout().toMillis());
+        plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
         // Spring resolves ${spreadsheet} from the context
         plugin.setRegisterDelegateBean(false);
         return plugin;

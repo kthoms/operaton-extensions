@@ -27,10 +27,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Reads CSV and XLSX documents into lists of maps and writes lists of maps as documents. Immutable and thread-safe: it
- * holds only the {@link Settings}.
+ * Reads CSV and XLSX documents into lists of maps and writes lists of maps as documents. Thread-safe: it holds the
+ * {@link Settings} and, for the reads, a bounded pool of daemon parse threads. Every read runs on one of those threads
+ * under a deadline (the parse timeout) and a bound on concurrent reads (the parse slots), so a hostile or pathological
+ * document can neither hold the calling engine thread for longer than the timeout nor occupy more than
+ * {@code maxConcurrentParses} threads. {@link #close()} stops the threads.
  *
  * <p>Reading: the first non-blank row is the header row (unless the request says otherwise), blank rows are skipped,
  * empty cells and fields are {@code null}, a row may be shorter than the header but a value beyond the header fails.
@@ -38,14 +54,49 @@ import java.util.Set;
  * column type, an unknown header named in a mapping or a limit that is exceeded fails with a
  * {@link SpreadsheetOperationException} that names row and column, never the cell value.
  */
-public final class SpreadsheetService {
+public final class SpreadsheetService implements AutoCloseable {
 
     private static final String ESCAPE_NOTE = " once the apostrophe of escapeFormulas is added";
 
     private final Settings settings;
+    private final Semaphore permits;
+    private final ExecutorService executor;
+    private final Runnable parseStep;
 
     public SpreadsheetService(Settings settings) {
+        this(settings, parseThreads(), () -> {});
+    }
+
+    /**
+     * A service with the given executor of the parse threads and a step that runs on the parse thread before every
+     * read; for tests.
+     */
+    SpreadsheetService(Settings settings, ExecutorService executor, Runnable parseStep) {
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.permits = new Semaphore(settings.maxConcurrentParses());
+        this.executor = Objects.requireNonNull(executor, "executor");
+        this.parseStep = Objects.requireNonNull(parseStep, "parseStep");
+    }
+
+    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    private static ExecutorService parseThreads() {
+        AtomicInteger counter = new AtomicInteger();
+        return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
+            Thread thread = new Thread(r, "spreadsheet-parse-" + counter.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /** The parse slots that are free right now; for tests. */
+    int availableParseSlots() {
+        return permits.availablePermits();
+    }
+
+    /** Stops the parse threads: a read after this fails; idempotent. */
+    @Override
+    public void close() {
+        executor.shutdownNow();
     }
 
     public static SpreadsheetService withDefaults() {
@@ -174,7 +225,8 @@ public final class SpreadsheetService {
      * Reads a document.
      *
      * @throws SpreadsheetOperationException for an unreadable document, a mapping or column type that does not match
-     *     the header, a cell that does not fit its type or an exceeded limit
+     *     the header, a cell that does not fit its type, an exceeded limit, a read that takes longer than the parse
+     *     timeout or no free parse slot within the parse timeout
      */
     public ReadResult read(byte[] bytes, ReadRequest request) {
         Objects.requireNonNull(bytes, "bytes");
@@ -183,6 +235,13 @@ public final class SpreadsheetService {
                     "The document is larger than the limit of %d bytes (maxDocumentBytes)"
                             .formatted(settings.maxDocumentBytes()));
         }
+        return run(() -> {
+            parseStep.run();
+            return parse(bytes, request);
+        });
+    }
+
+    private ReadResult parse(byte[] bytes, ReadRequest request) {
         List<RawRow> raw;
         Optional<String> sheet = Optional.empty();
         switch (request.format()) {
@@ -195,6 +254,92 @@ public final class SpreadsheetService {
             default -> throw new IllegalStateException("unhandled format " + request.format());
         }
         return assemble(raw, request, sheet);
+    }
+
+    /** Runs the read on a parse thread under the parse timeout and the concurrency bound. */
+    private <T> T run(Callable<T> work) {
+        long timeout = settings.parseTimeoutMillis();
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        try {
+            if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
+                throw new SpreadsheetOperationException(
+                        ("No parse slot became free within the parse timeout of %d ms: %d reads are running"
+                                        + " (max-concurrent-parses)")
+                                .formatted(timeout, settings.maxConcurrentParses()));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SpreadsheetOperationException("Waiting for a parse slot was interrupted", e);
+        }
+        // The permit is released exactly once: by the task when it ends (a read that ignores the cancellation keeps
+        // its slot until then), or here when the call gives up before the task started, in which case the task never
+        // runs. Whoever wins the claim does the release.
+        AtomicBoolean claimed = new AtomicBoolean();
+        Future<T> future;
+        try {
+            future = executor.submit(() -> {
+                if (!claimed.compareAndSet(false, true)) {
+                    throw new CancellationException("The call gave up before the read started");
+                }
+                try {
+                    return work.call();
+                } finally {
+                    permits.release();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            permits.release();
+            throw new SpreadsheetOperationException("The spreadsheet service is closed", e);
+        }
+        try {
+            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            giveUp(future, claimed);
+            throw new SpreadsheetOperationException(
+                    "The read of 'document' took longer than the parse timeout of %d ms (parse-timeout)"
+                            .formatted(timeout));
+        } catch (InterruptedException e) {
+            giveUp(future, claimed);
+            Thread.currentThread().interrupt();
+            throw new SpreadsheetOperationException("The read was interrupted", e);
+        } catch (ExecutionException e) {
+            throw failed(e.getCause());
+        }
+    }
+
+    /** Cancels the task and, when it never started, gives its permit back. */
+    private void giveUp(Future<?> future, AtomicBoolean claimed) {
+        future.cancel(true);
+        if (claimed.compareAndSet(false, true)) {
+            permits.release();
+        }
+    }
+
+    /**
+     * The exception for a task that failed. A {@code StackOverflowError} or an {@code OutOfMemoryError} is what a
+     * hostile workbook does to a parser: the parse thread has unwound and released what it held, so it fails this call
+     * like any other limit, with the error as the cause (class name and frames only). Any other {@link Error} says the
+     * JVM or the installation is unsound and is rethrown as it is, and so is a {@link RuntimeException}.
+     */
+    private static RuntimeException failed(Throwable cause) {
+        if (cause instanceof RuntimeException runtime) {
+            return runtime;
+        }
+        if (cause instanceof StackOverflowError) {
+            return new SpreadsheetOperationException(
+                    "The document is nested too deeply to be read (the read ran out of stack)",
+                    new SpreadsheetOperationException.LibraryFailure(cause));
+        }
+        if (cause instanceof OutOfMemoryError) {
+            return new SpreadsheetOperationException(
+                    "The document needs more memory than the JVM has (the read ran out of heap): lower"
+                            + " max-uncompressed-size, max-cells or max-concurrent-parses",
+                    new SpreadsheetOperationException.LibraryFailure(cause));
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return SpreadsheetOperationException.libraryFailure("The read failed", cause);
     }
 
     private ReadResult assemble(List<RawRow> raw, ReadRequest request, Optional<String> sheet) {
@@ -271,6 +416,7 @@ public final class SpreadsheetService {
                 new CellConverter(dateFormat(request.dateFormat(), request.locale()), request.decimalSeparator());
         List<Map<String, Object>> rows = new ArrayList<>(raw.size() - first);
         for (RawRow row : raw.subList(first, raw.size())) {
+            Cancellation.check();
             Map<String, Object> map = new LinkedHashMap<>();
             List<Object> cells = row.cells();
             for (int c = 0; c < source.size(); c++) {
