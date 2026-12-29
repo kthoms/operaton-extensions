@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.kthoms.operaton.connector.einvoice.EInvoiceConnectorPlugin;
 import io.github.kthoms.operaton.connector.einvoice.connector.EInvoiceDelegate;
+import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceOperationException;
 import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceService;
 import io.github.kthoms.operaton.connector.einvoice.invoice.Profile;
 import io.github.kthoms.operaton.connector.einvoice.invoice.Settings;
@@ -108,10 +109,31 @@ class EInvoiceConnectorAutoConfigurationTest {
         runner.run(context -> {
             EInvoiceConnectorPlugin plugin = context.getBean(EInvoiceConnectorPlugin.class);
             EInvoiceService service = plugin.getService();
+            byte[] xml = {'<', 'a', '/', '>'};
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(xml))
+                    .hasMessageNotContaining("service is closed");
             context.close();
-            plugin.close();
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(new byte[] {'<', 'a', '/', '>'}))
+            // the first close closed the service
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(xml))
+                    .isInstanceOf(EInvoiceOperationException.class)
                     .hasMessage("The E-Invoice service is closed");
+            plugin.close();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(xml))
+                    .hasMessage("The E-Invoice service is closed");
+        });
+    }
+
+    @Test
+    void theServiceBeanHasNoDestroyMethodBecauseThePluginOwnsAndClosesIt() {
+        runner.run(context -> {
+            assertThat(context.getBeanFactory()
+                            .getBeanDefinition("einvoiceService")
+                            .getDestroyMethodName())
+                    .isEmpty();
+            // the plugin bean keeps the inferred close(), which closes the service when the context closes
+            EInvoiceService service = context.getBean(EInvoiceService.class);
+            assertThat(service)
+                    .isSameAs(context.getBean(EInvoiceConnectorPlugin.class).getService());
         });
     }
 

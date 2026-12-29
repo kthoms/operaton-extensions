@@ -66,17 +66,11 @@ class ParseBoundTest {
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
-        long end = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > end) {
-                throw new AssertionError("condition not met within 10 seconds");
-            }
-            Thread.sleep(10);
-        }
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).until(condition::getAsBoolean);
     }
 
     /** An executor that holds every task until the test runs it. */
-    static final class HeldExecutor extends AbstractExecutorService {
+    static class HeldExecutor extends AbstractExecutorService {
         final List<Runnable> held = new ArrayList<>();
         private boolean shutdown;
 
@@ -172,14 +166,14 @@ class ParseBoundTest {
             for (byte[] document : List.of(PDF, XML)) {
                 assertThatThrownBy(() -> service.parse(document))
                         .isInstanceOf(EInvoiceOperationException.class)
-                        .hasMessage("The parse was cancelled");
+                        .hasMessageStartingWith("The parse was cancelled (");
                 assertThatThrownBy(() -> service.validate(document))
                         .isInstanceOf(EInvoiceOperationException.class)
-                        .hasMessage("The parse was cancelled");
+                        .hasMessageStartingWith("The parse was cancelled (");
             }
             assertThatThrownBy(() -> service.createPdf(Samples.invoice(), null, Profile.EN16931, "EN", true))
                     .isInstanceOf(EInvoiceOperationException.class)
-                    .hasMessage("The parse was cancelled");
+                    .hasMessageStartingWith("The parse was cancelled (");
             await(() -> service.availableParseSlots() == 1);
         }
     }
@@ -190,7 +184,7 @@ class ParseBoundTest {
         try {
             assertThatThrownBy(EInvoiceService::checkInterrupted)
                     .isInstanceOf(EInvoiceOperationException.class)
-                    .hasMessage("The parse was cancelled");
+                    .hasMessageStartingWith("The parse was cancelled (");
         } finally {
             // clear the flag again so that it does not leak into other tests
             Thread.interrupted();
@@ -222,7 +216,7 @@ class ParseBoundTest {
 
             assertThatThrownBy(() -> service.parse(XML))
                     .isInstanceOf(EInvoiceOperationException.class)
-                    .hasMessageContaining("No parse slot became free within the parse timeout of 150 ms")
+                    .hasMessageContaining("No parse slot became free within 150 ms: 1 parses are running")
                     .hasMessageContaining("(max-concurrent-parses)");
             // the first call timed out as well, but its parse ignores the cancellation and still holds the slot
             assertThatThrownBy(() -> first.get(10, TimeUnit.SECONDS))
@@ -235,6 +229,201 @@ class ParseBoundTest {
         } finally {
             release.countDown();
             caller.shutdownNow();
+        }
+    }
+
+    @Test
+    void theSlotWaitAndTheParseShareOneDeadline() throws Exception {
+        CountDownLatch holderStarted = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        Runnable probe = () -> {
+            if (calls.incrementAndGet() == 1) {
+                holderStarted.countDown();
+                while (true) {
+                    try {
+                        release.await();
+                        return;
+                    } catch (InterruptedException ignored) {
+                        // holds the only slot, ignoring the cancellation
+                    }
+                }
+            }
+            slowUntilInterrupted().run();
+        };
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try (EInvoiceService service = service(1_000, 1, null, probe)) {
+            caller.submit(() -> service.parse(XML));
+            assertThat(holderStarted.await(10, TimeUnit.SECONDS)).isTrue();
+            // the slot comes free after 60% of the timeout; the parse that then starts has only the rest
+            Thread releaser = new Thread(() -> {
+                try {
+                    Thread.sleep(600);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                release.countDown();
+            });
+            releaser.setDaemon(true);
+            releaser.start();
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> service.parse(XML))
+                    .isInstanceOf(EInvoiceOperationException.class)
+                    .hasMessage("The read of the document took longer than the parse timeout of 1000 ms"
+                            + " (parse-timeout)");
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            assertThat(elapsedMillis).isBetween(900L, 1_800L);
+        } finally {
+            release.countDown();
+            caller.shutdownNow();
+        }
+    }
+
+    /** An executor whose submit fails with the given error, as a JVM that cannot create a thread does. */
+    private static ExecutorService failingExecutor(Throwable failure) {
+        return new HeldExecutor() {
+            @Override
+            public synchronized void execute(Runnable command) {
+                if (failure instanceof Error error) {
+                    throw error;
+                }
+                throw (RuntimeException) failure;
+            }
+        };
+    }
+
+    @Test
+    void aSubmitThatFailsWithAnythingGivesTheSlotBackAndFailsTheCallLoudly() {
+        for (Throwable failure : List.of(
+                new OutOfMemoryError("unable to create native thread"), new IllegalStateException("broken pool"))) {
+            try (EInvoiceService service = service(1_000, 1, failingExecutor(failure), () -> {})) {
+                assertThatThrownBy(() -> service.parse(XML))
+                        .isInstanceOf(EInvoiceOperationException.class)
+                        .hasMessage("The read of the document could not be started (%s)"
+                                .formatted(failure.getClass().getSimpleName()));
+                assertThat(service.availableParseSlots()).isEqualTo(1);
+                // a second call still finds the slot
+                assertThatThrownBy(() -> service.parse(XML)).hasMessageContaining("could not be started");
+            }
+        }
+    }
+
+    // ---- every cooperative check, pinned on its own
+
+    /** The check sites; the observer cancels the parse when the named site is reached, which proves it is reached. */
+    private static final List<String> CHECK_SITES = List.of(
+            "SecureXml.scan",
+            "PdfSupport.walk",
+            "BoundedStreams$Limited.check",
+            "BoundedPdfParser.parseObjectDynamically",
+            "BoundedPdfParser.loadAllObjectStreams");
+
+    private static String callerOfTheCheck() {
+        return StackWalker.getInstance()
+                .walk(frames -> frames.map(f -> {
+                            String className = f.getClassName();
+                            return className.substring(className.lastIndexOf('.') + 1) + "." + f.getMethodName();
+                        })
+                        .filter(CHECK_SITES::contains)
+                        .findFirst()
+                        .orElse("?"));
+    }
+
+    private static void assertCancelledAt(String site, java.util.function.Consumer<EInvoiceService> call) {
+        AtomicInteger reached = new AtomicInteger();
+        EInvoiceService.checkObserver = () -> {
+            if (site.equals(callerOfTheCheck())) {
+                reached.incrementAndGet();
+                Thread.currentThread().interrupt();
+            }
+        };
+        try (EInvoiceService service = service(30_000, 1, null, () -> {})) {
+            assertThatThrownBy(() -> call.accept(service))
+                    .as("a parse cancelled at %s", site)
+                    .isInstanceOf(EInvoiceOperationException.class)
+                    .hasMessageStartingWith("The parse was cancelled (");
+        } finally {
+            EInvoiceService.checkObserver = null;
+        }
+        assertThat(reached.get()).as("the check at %s was reached", site).isPositive();
+    }
+
+    /** A one page PDF saved with object streams and a compressed cross reference, and no invoice. */
+    private static byte[] compressedBasePdf() {
+        try (org.apache.pdfbox.pdmodel.PDDocument document = new org.apache.pdfbox.pdmodel.PDDocument();
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            document.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            document.save(out, org.apache.pdfbox.pdfwriter.compress.CompressParameters.DEFAULT_COMPRESSION);
+            return out.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void theXmlScanChecksForCancellationBetweenEvents() {
+        assertCancelledAt("SecureXml.scan", service -> service.parse(XML));
+    }
+
+    @Test
+    void theEmbeddedFileTreeWalkChecksForCancellationAtEveryNode() {
+        assertCancelledAt("PdfSupport.walk", service -> service.parse(PDF));
+    }
+
+    @Test
+    void everyObjectTheParserLoadsChecksForCancellation() {
+        assertCancelledAt("BoundedPdfParser.parseObjectDynamically", service -> service.parse(PDF));
+    }
+
+    @Test
+    void everyChunkOfADecodedStreamChecksForCancellation() {
+        byte[] flateAttachment = TestPdfs.withAttachment("factur-x.xml", XML);
+        assertCancelledAt("BoundedStreams$Limited.check", service -> service.parse(flateAttachment));
+    }
+
+    @Test
+    void everyObjectStreamLoadedForAnEmbeddingChecksForCancellation() {
+        byte[] compressedBase = compressedBasePdf();
+        assertCancelledAt(
+                "BoundedPdfParser.loadAllObjectStreams",
+                service -> service.createPdf(Samples.invoice(), compressedBase, Profile.EN16931, "EN", true));
+    }
+
+    // ---- the error mapping of a failed parse
+
+    @Test
+    void theErrorMappingOfAFailedParse() {
+        record Row(Throwable failure, Class<?> expected, String message) {}
+        List<Row> rows = List.of(
+                new Row(
+                        new StackOverflowError(),
+                        EInvoiceOperationException.class,
+                        "The read of the document ran out of stack (a hostile or oversized document): lower"
+                                + " max-document-size or max-concurrent-parses"),
+                new Row(
+                        new OutOfMemoryError(),
+                        EInvoiceOperationException.class,
+                        "The read of the document ran out of heap (a hostile or oversized document): lower"
+                                + " max-document-size or max-concurrent-parses"),
+                new Row(new AssertionError("jvm"), AssertionError.class, "jvm"),
+                new Row(new IllegalStateException("as is"), IllegalStateException.class, "as is"));
+        for (Row row : rows) {
+            Runnable explode = () -> {
+                if (row.failure() instanceof Error error) {
+                    throw error;
+                }
+                throw (RuntimeException) row.failure();
+            };
+            try (EInvoiceService service = service(5_000, 1, null, explode)) {
+                var thrown = assertThatThrownBy(() -> service.parse(XML))
+                        .isInstanceOf(row.expected())
+                        .hasMessage(row.message());
+                if (!(row.failure() instanceof StackOverflowError) && !(row.failure() instanceof OutOfMemoryError)) {
+                    // rethrown as it is, not wrapped
+                    thrown.isSameAs(row.failure());
+                }
+                assertThat(service.availableParseSlots()).isEqualTo(1);
+            }
         }
     }
 
@@ -428,6 +617,16 @@ class ParseBoundTest {
     void theDefaultsAreThirtySecondsAndFourParses() {
         assertThat(Settings.defaults().parseTimeoutMillis()).isEqualTo(30_000);
         assertThat(Settings.defaults().maxConcurrentParses()).isEqualTo(4);
+    }
+
+    @Test
+    void aHugeTimeoutDoesNotOverflowTheDeadline() {
+        for (long timeout : new long[] {Long.MAX_VALUE, Long.MAX_VALUE / 1_000_000 + 1}) {
+            try (EInvoiceService service = service(timeout, 1, null, () -> {})) {
+                assertThat(service.parse(XML).invoice().number()).isNotBlank();
+                assertThat(service.validate(XML).format()).isEqualTo("XML");
+            }
+        }
     }
 
     @Test

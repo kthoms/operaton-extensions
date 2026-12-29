@@ -24,6 +24,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 
 /**
@@ -35,6 +37,14 @@ import org.w3c.dom.Document;
  * stops the parse threads and is idempotent.
  */
 public final class EInvoiceService implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(EInvoiceService.class);
+
+    /**
+     * Called by every {@link #checkInterrupted()} before it checks; {@code null} in production. A test seam that lets
+     * a test cancel the parse at one named check and see that the check was reached.
+     */
+    static volatile Runnable checkObserver;
 
     private final Settings settings;
     private final Semaphore permits;
@@ -263,12 +273,14 @@ public final class EInvoiceService implements AutoCloseable {
      */
     private <T> T run(String what, Supplier<T> work) {
         long timeout = settings.parseTimeoutMillis();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        // saturating: toNanos caps at Long.MAX_VALUE, and the remaining time is budget minus elapsed, never nanoTime()
+        // + timeout
+        long start = System.nanoTime();
+        long budget = TimeUnit.MILLISECONDS.toNanos(timeout);
         try {
             if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
                 throw new EInvoiceOperationException(
-                        ("No parse slot became free within the parse timeout of %d ms: %d parses are running"
-                                        + " (max-concurrent-parses)")
+                        "No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)"
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
         } catch (InterruptedException e) {
@@ -290,18 +302,25 @@ public final class EInvoiceService implements AutoCloseable {
                 }
             });
         } catch (RejectedExecutionException e) {
-            permits.release();
+            releaseUnlessClaimed(claimed);
             throw new EInvoiceOperationException("The E-Invoice service is closed", e);
+        } catch (Throwable t) {
+            // e.g. an OutOfMemoryError "unable to create native thread": the task never ran, so the slot comes back
+            releaseUnlessClaimed(claimed);
+            throw new EInvoiceOperationException(
+                    "The %s of the document could not be started (%s)"
+                            .formatted(what, t.getClass().getSimpleName()),
+                    new EInvoiceOperationException.LibraryFailure(t));
         }
         try {
-            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            return future.get(Math.max(1, budget - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            giveUp(future, claimed);
+            giveUp(what, timeout, future, claimed);
             throw new EInvoiceOperationException(
                     "The %s of the document took longer than the parse timeout of %d ms (parse-timeout)"
                             .formatted(what, timeout));
         } catch (InterruptedException e) {
-            giveUp(future, claimed);
+            giveUp(what, timeout, future, claimed);
             Thread.currentThread().interrupt();
             throw new EInvoiceOperationException("The %s was interrupted".formatted(what), e);
         } catch (ExecutionException e) {
@@ -310,11 +329,26 @@ public final class EInvoiceService implements AutoCloseable {
     }
 
     /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(Future<?> future, AtomicBoolean claimed) {
+    private void giveUp(String what, long timeout, Future<?> future, AtomicBoolean claimed) {
         future.cancel(true);
+        if (!releaseUnlessClaimed(claimed)) {
+            LOG.warn(
+                    "A {} that timed out or was interrupted keeps its parse slot until it ends (parse-timeout {} ms,"
+                            + " {} of {} parse slots free)",
+                    what,
+                    timeout,
+                    permits.availablePermits(),
+                    settings.maxConcurrentParses());
+        }
+    }
+
+    /** Gives the permit back unless the task started and so releases it itself; whether this call released it. */
+    private boolean releaseUnlessClaimed(AtomicBoolean claimed) {
         if (claimed.compareAndSet(false, true)) {
             permits.release();
+            return true;
         }
+        return false;
     }
 
     /**
@@ -344,8 +378,13 @@ public final class EInvoiceService implements AutoCloseable {
 
     /** Stops a parse whose thread was interrupted (the parse timeout elapsed). */
     static void checkInterrupted() {
+        Runnable observer = checkObserver;
+        if (observer != null) {
+            observer.run();
+        }
         if (Thread.currentThread().isInterrupted()) {
-            throw new EInvoiceOperationException("The parse was cancelled");
+            throw new EInvoiceOperationException(
+                    "The parse was cancelled (the parse timeout elapsed or the service was closed)");
         }
     }
 
