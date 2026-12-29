@@ -528,36 +528,67 @@ jobs:
         with:
           name: ${{ needs.release.outputs.artifact }}
           path: release
-      - name: Commit and push the split repository
+      - name: Unpack the release tree
         env:
-          COMPOSER_SPLIT_TOKEN: ${{ secrets.COMPOSER_SPLIT_TOKEN }}
-          DRY_RUN: ${{ needs.release.outputs.dry_run }}
           EXT: ${{ inputs.extension }}
-          VERSION: ${{ needs.release.outputs.version }}
-          SPLIT_REPO: kthoms/operaton-external-task-client-php
         run: |
           set -euo pipefail
-          mkdir src && tar -xzf release/source.tar.gz -C src
-          if [ "$DRY_RUN" = true ]; then
-            # nothing is fetched or pushed: an empty repository stands in for the split repository
-            git init -q -b main split
-          else
-            AUTH="$(printf 'x-access-token:%s' "$COMPOSER_SPLIT_TOKEN" | base64 | tr -d '\n')"
-            echo "::add-mask::$AUTH"
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone -q "https://github.com/$SPLIT_REPO.git" split
-          fi
+          mkdir src tree && tar -xzf release/source.tar.gz -C src
+          [ -f "src/$EXT/composer.json" ] || { echo "::error::$EXT has no composer.json"; exit 1; }
+          cp -R "src/$EXT/." tree
+      # a dry run or a release check touches no remote and never sees COMPOSER_SPLIT_TOKEN: an empty
+      # repository stands in for the split repository
+      - name: Build the split commit locally (dry run)
+        if: needs.release.outputs.dry_run == 'true'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          git init -q -b main split
           cd split
-          git checkout -q -B main
-          # the tree of the release commit replaces the contents of the split repository (a snapshot per release)
-          find . -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
-          cp -R "../src/$EXT/." .
-          [ -f composer.json ] || { echo "::error::$EXT has no composer.json"; exit 1; }
+          cp -R ../tree/. .
           git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -q -m "Release $VERSION"
           git tag "v$VERSION"
           git log --stat --oneline -1 | tail -5
-          if [ "$DRY_RUN" = true ]; then exit 0; fi
+      # a real release: the tree of the release commit replaces the contents of the split repository (a snapshot per
+      # release). A rerun is idempotent: the tag of this version with the same tree is a success, a tag with a
+      # different tree fails, and a tree equal to the branch head needs no commit
+      - name: Commit and push the split repository
+        if: needs.release.outputs.dry_run != 'true'
+        env:
+          COMPOSER_SPLIT_TOKEN: ${{ secrets.COMPOSER_SPLIT_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+          SPLIT_REPO: kthoms/operaton-external-task-client-php
+        run: |
+          set -euo pipefail
+          AUTH="$(printf 'x-access-token:%s' "$COMPOSER_SPLIT_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone -q "https://github.com/$SPLIT_REPO.git" split
+          cd split
+          git checkout -q -B main
+          find . -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
+          cp -R ../tree/. .
+          git add -A
+          new_tree="$(git write-tree)"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            tag_tree="$(git rev-parse "refs/tags/v$VERSION^{tree}")"
+            if [ "$tag_tree" = "$new_tree" ]; then
+              echo "The tag v$VERSION already exists in $SPLIT_REPO with the same content: nothing to publish (a rerun)."
+              exit 0
+            fi
+            echo "::error::The tag v$VERSION already exists in $SPLIT_REPO with different content (tree $tag_tree, this release $new_tree). A published version is never replaced: release a new version."
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "The split repository already holds this tree: tagging its head v$VERSION without a new commit."
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Release $VERSION"
+          fi
+          git tag "v$VERSION"
+          git log --stat --oneline -1 | tail -5
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin main "refs/tags/v$VERSION"
 
   github-release:

@@ -34,7 +34,12 @@ function call(string $method, string $url, ?array $json = null, ?array $multipar
         $options[CURLOPT_POSTFIELDS] = $multipart;
     }
     if ($user !== '') {
-        $options[CURLOPT_USERPWD] = $user . ':' . (string) getenv('OPERATON_PASSWORD');
+        $password = getenv('OPERATON_PASSWORD');
+        if ($password === false || $password === '') {
+            fwrite(STDERR, "OPERATON_USER is set but OPERATON_PASSWORD is not: set both\n");
+            exit(2);
+        }
+        $options[CURLOPT_USERPWD] = $user . ':' . $password;
     }
     $options[CURLOPT_HTTPHEADER] = $headers;
     curl_setopt_array($curl, $options);

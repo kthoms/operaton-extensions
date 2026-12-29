@@ -15,6 +15,7 @@ use Kthoms\Operaton\ExternalTaskClient\Http\Request;
 use Kthoms\Operaton\ExternalTaskClient\Http\Response;
 use Kthoms\Operaton\ExternalTaskClient\Http\Transport;
 use Kthoms\Operaton\ExternalTaskClient\Subscription;
+use Kthoms\Operaton\ExternalTaskClient\VariableException;
 use Kthoms\Operaton\ExternalTaskClient\Version;
 use Psr\Log\LoggerInterface;
 
@@ -29,7 +30,10 @@ final class EngineApi
     /** The engine stores error messages in a 666 character column. */
     public const MAX_ERROR_MESSAGE = 666;
 
+    /** A gateway answer for a read or an idempotent write may be retried. */
     private const RETRYABLE_STATUS = [502, 503, 504];
+    /** 503 means the request was refused; 502 and 504 leave it unknown whether the engine executed a write. */
+    private const RETRYABLE_STATUS_OF_WRITES = [503];
     private const RETRY_BASE_DELAY = 0.25;
 
     /** @var \Closure(float): void */
@@ -48,7 +52,8 @@ final class EngineApi
     /**
      * @param list<Subscription> $subscriptions
      *
-     * @return list<ExternalTask>
+     * @return list<ExternalTask|UndecodableTask> a task whose answer cannot be decoded is returned as an
+     *                                            {@see UndecodableTask}, so the others of the batch are still handled
      */
     public function fetchAndLock(array $subscriptions, int $maxTasks): array
     {
@@ -70,7 +75,20 @@ final class EngineApi
             if (!is_array($task)) {
                 throw $this->unreadable($response, 'POST', '/external-task/fetchAndLock', 'a JSON array of external tasks');
             }
-            $out[] = ExternalTask::fromRest($task);
+            try {
+                $out[] = ExternalTask::fromRest($task);
+            } catch (VariableException $e) {
+                $id = $task['id'] ?? null;
+                $topic = $task['topicName'] ?? null;
+                if (!is_string($id) || $id === '' || !is_string($topic)) {
+                    throw $e; // without an id the task cannot be reported
+                }
+                $retries = $task['retries'] ?? null;
+                $out[] = new UndecodableTask(
+                    ExternalTask::fromRest(['id' => $id, 'topicName' => $topic, 'retries' => is_int($retries) ? $retries : null]),
+                    new VariableException("task $id cannot be decoded: " . $e->getMessage(), 0, $e),
+                );
+            }
         }
 
         return $out;
@@ -108,6 +126,10 @@ final class EngineApi
         }
         $timeout ??= (float) $this->config->requestTimeout;
 
+        // GET and PUT can be repeated; a POST (complete, failure, bpmnError, ...) is not safe to repeat when the first
+        // one may have been executed, so it is retried only if it certainly never left this process
+        $repeatable = $method === 'GET' || $method === 'PUT';
+        $retryableStatus = $repeatable ? self::RETRYABLE_STATUS : self::RETRYABLE_STATUS_OF_WRITES;
         $attempts = ($retry ? $this->config->serviceRetries : 0) + 1;
         for ($attempt = 1; $attempt <= $attempts; ++$attempt) {
             // the credentials are read per attempt: a token provider may refresh them
@@ -118,14 +140,14 @@ final class EngineApi
             try {
                 $response = $this->transport->send(new Request($method, $url, $h, $json, $timeout));
             } catch (EngineUnavailableException $e) {
-                if ($attempt < $attempts) {
+                if ($attempt < $attempts && ($repeatable || $e->requestNotSent)) {
                     $this->logger->warning('{method} {url} failed ({error}), retrying', ['method' => $method, 'url' => $url, 'error' => $e->getMessage()]);
                     ($this->sleeper)(self::RETRY_BASE_DELAY * (2 ** ($attempt - 1)));
                     continue;
                 }
                 throw $e;
             }
-            if (in_array($response->status, self::RETRYABLE_STATUS, true) && $attempt < $attempts) {
+            if (in_array($response->status, $retryableStatus, true) && $attempt < $attempts) {
                 ($this->sleeper)(self::RETRY_BASE_DELAY * (2 ** ($attempt - 1)));
                 continue;
             }

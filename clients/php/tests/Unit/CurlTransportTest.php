@@ -122,17 +122,42 @@ final class CurlTransportTest extends TestCase
             (new CurlTransport())->send($request);
             self::fail('expected a timeout');
         } catch (EngineUnavailableException $e) {
+            self::assertFalse($e->requestNotSent, 'after a timeout the engine may have executed the request');
             self::assertStringContainsString('curl error', $e->getMessage());
             self::assertStringContainsString('GET http://127.0.0.1:' . self::$port . '/slow', $e->getMessage());
             self::assertStringNotContainsString('s3cret-token', $e->getMessage());
         }
     }
 
-    public function testAClosedPortIsAnEngineUnavailableError(): void
+    public function testAClosedPortIsAnEngineUnavailableErrorThatCertainlyWasNotSent(): void
     {
-        $this->expectException(EngineUnavailableException::class);
+        try {
+            (new CurlTransport(connectTimeout: 1.0))->send(new Request('GET', 'http://127.0.0.1:1/x'));
+            self::fail('expected a connection error');
+        } catch (EngineUnavailableException $e) {
+            self::assertTrue($e->requestNotSent);
+        }
+    }
 
-        (new CurlTransport(connectTimeout: 1.0))->send(new Request('GET', 'http://127.0.0.1:1/x'));
+    public function testSwitchingTlsVerificationOffIsLoggedOnce(): void
+    {
+        $logger = new ArrayLogger();
+
+        new CurlTransport(false, null, 10.0, $logger);
+        new CurlTransport(true, null, 10.0, $logger);
+
+        self::assertCount(1, $logger->messages('warning'));
+        self::assertStringContainsString('tlsVerify=false', $logger->messages('warning')[0]);
+    }
+
+    public function testTheClientWarnsAtConstructionWhenTlsVerificationIsOff(): void
+    {
+        $logger = new ArrayLogger();
+
+        new ExternalTaskClient(new ClientConfig(baseUrl: self::url('/engine-rest'), tlsVerify: false), null, $logger);
+        new ExternalTaskClient(new ClientConfig(baseUrl: self::url('/engine-rest')), null, $logger);
+
+        self::assertCount(1, $logger->messages('warning'));
     }
 
     public function testOnlyHttpAndHttpsAreSpoken(): void

@@ -28,8 +28,10 @@ namespace Kthoms\Operaton\ExternalTaskClient;
  * - `headers`: extra headers sent with every request.
  * - `requestTimeout`: timeout of ordinary requests (the long poll gets `asyncResponseTimeout` plus this value).
  * - `tlsVerify`, `caBundle`: TLS verification and an optional CA bundle file.
- * - `serviceRetries`: how often task service calls are retried on connection errors, timeouts and 502/503/504;
- *   `0` disables.
+ * - `serviceRetries`: how often task service calls are retried; `0` disables. A write (complete, failure,
+ *   BPMN error, extend lock, unlock) is retried only when the request certainly never reached the engine (the
+ *   connection could not be established) or on a 503 answer, never after a timeout: its outcome is then
+ *   unknown. Reads and `setRetries` are also retried on timeouts and 502/503/504.
  */
 final class ClientConfig
 {
@@ -53,7 +55,7 @@ final class ClientConfig
         public readonly BackOff $backOff = new BackOff(),
         public readonly int|float $idleInterval = 1,
         public readonly ?Auth $auth = null,
-        public readonly array $headers = [],
+        #[\SensitiveParameter] public readonly array $headers = [],
         public readonly int|float $requestTimeout = 30,
         public readonly bool $tlsVerify = true,
         public readonly ?string $caBundle = null,

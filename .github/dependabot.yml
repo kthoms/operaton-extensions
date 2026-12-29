@@ -221,7 +221,9 @@ updates:
           - "*"
 
   - package-ecosystem: "composer"
-    directory: "/clients/php"
+    directories:
+      - "/clients/php"
+      - "/clients/php/example"
     target-branch: "main"
     schedule:
       interval: "weekly"
@@ -446,7 +448,9 @@ updates:
           - "*"
 
   - package-ecosystem: "composer"
-    directory: "/clients/php"
+    directories:
+      - "/clients/php"
+      - "/clients/php/example"
     target-branch: "release"
     schedule:
       interval: "weekly"

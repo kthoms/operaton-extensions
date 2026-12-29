@@ -6,8 +6,10 @@ the catalog Status column (tools/generate-catalog.py), of the REST API client ge
 
 Run from the repository root: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 """
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -483,6 +485,16 @@ class PhpVersionTest(unittest.TestCase):
         self.assertIsNone(ext.project_version(dest))
         with self.assertRaises(SystemExit):
             ext.set_version(dest, "0.1.0")
+
+    def test_missing_version_file_fails_loudly_naming_the_file(self):
+        dest = self.make(self.SRC)
+        (dest / "src" / "Version.php").unlink()
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+            ext.project_version(dest)
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("Version.php", stderr.getvalue())
+        self.assertIn("not found", stderr.getvalue())
 
     def test_two_version_lines_fail_loudly(self):
         dest = self.make("    public const VERSION = '0.1.0-SNAPSHOT';\n    public const VERSION = '0.2.0';\n")

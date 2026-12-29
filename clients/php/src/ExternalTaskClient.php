@@ -11,6 +11,7 @@ use Kthoms\Operaton\ExternalTaskClient\Http\CurlTransport;
 use Kthoms\Operaton\ExternalTaskClient\Http\Transport;
 use Kthoms\Operaton\ExternalTaskClient\Internal\EngineApi;
 use Kthoms\Operaton\ExternalTaskClient\Internal\StderrLogger;
+use Kthoms\Operaton\ExternalTaskClient\Internal\UndecodableTask;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -60,7 +61,7 @@ final class ExternalTaskClient
                 usleep((int) round($seconds * 1_000_000));
             }
         };
-        $transport ??= new CurlTransport($this->config->tlsVerify, $this->config->caBundle);
+        $transport ??= new CurlTransport($this->config->tlsVerify, $this->config->caBundle, logger: $this->logger);
         $this->api = new EngineApi($this->config, $transport, $this->logger, $this->sleeper);
     }
 
@@ -231,6 +232,11 @@ final class ExternalTaskClient
         $tasks = $this->api->fetchAndLock($subscriptions, $this->config->maxTasks);
         $handled = 0;
         foreach ($tasks as $task) {
+            if ($task instanceof UndecodableTask) {
+                $this->failUndecodable($task);
+                ++$handled;
+                continue;
+            }
             $subscription = $this->subscriptions[$task->topicName] ?? null;
             if ($this->stopRequested || $subscription === null) {
                 $this->logger->warning('unlocking task {task} ({topic}): {reason}', [
@@ -246,6 +252,16 @@ final class ExternalTaskClient
         }
 
         return $handled;
+    }
+
+    /** The engine locked the task, but its variables cannot be decoded: fail it (as a throwing handler would) and go on. */
+    private function failUndecodable(UndecodableTask $undecodable): void
+    {
+        $this->logger->error('task {task}: its variables cannot be decoded, failing it: {error}', [
+            'task' => $undecodable->task->id,
+            'error' => $undecodable->cause->getMessage(),
+        ]);
+        $this->report($undecodable->task, new TaskService($this->api, $undecodable->task, $this->config), $undecodable->cause);
     }
 
     private function process(ExternalTask $task, Subscription $subscription): void

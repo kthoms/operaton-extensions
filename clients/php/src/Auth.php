@@ -19,12 +19,12 @@ final class Auth implements \Stringable
     private function __construct(
         private readonly string $scheme,
         private readonly ?string $user,
-        private readonly \Closure|string $secret,
+        #[\SensitiveParameter] private readonly \Closure|string $secret,
     ) {
     }
 
     /** HTTP basic authentication. A user without a password is refused, not sent as no authentication. */
-    public static function basic(string $user, string $password): self
+    public static function basic(string $user, #[\SensitiveParameter] string $password): self
     {
         if ($user === '' || str_contains($user, ':')) {
             throw new ConfigurationException('basic authentication needs a user name without a colon');
@@ -43,7 +43,7 @@ final class Auth implements \Stringable
      *
      * @param \Closure(): string|string $token
      */
-    public static function bearer(\Closure|string $token): self
+    public static function bearer(#[\SensitiveParameter] \Closure|string $token): self
     {
         if (is_string($token)) {
             self::checkToken($token);
@@ -75,7 +75,7 @@ final class Auth implements \Stringable
         return ['auth' => (string) $this];
     }
 
-    private static function checkToken(string $token): void
+    private static function checkToken(#[\SensitiveParameter] string $token): void
     {
         if ($token === '') {
             throw new ConfigurationException('the bearer token is empty');

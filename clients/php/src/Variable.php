@@ -186,7 +186,11 @@ final class Variable
             if (!is_array($variable)) {
                 throw new VariableException("variable $name is not an object");
             }
-            $out[(string) $name] = self::fromRest($variable);
+            try {
+                $out[(string) $name] = self::fromRest($variable);
+            } catch (VariableException $e) {
+                throw new VariableException("variable $name: " . $e->getMessage(), 0, $e);
+            }
         }
 
         return $out;

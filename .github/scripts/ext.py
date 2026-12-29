@@ -714,7 +714,10 @@ def project_version(ext):
         m = _BASH_VERSION_RE.search((ext / "operaton-etc.sh").read_text(encoding="utf-8"))
         return m.group(2) if m else None
     if build == "composer":
-        m = _PHP_VERSION_RE.search((ext / "src" / "Version.php").read_text(encoding="utf-8"))
+        f = ext / "src" / "Version.php"
+        if not f.is_file():
+            fail(f"{f}: not found (the composer build keeps its version in the constant VERSION of src/Version.php)", 2)
+        m = _PHP_VERSION_RE.search(f.read_text(encoding="utf-8"))
         return m.group(2) if m else None
     return ""  # go: the version is the tag
 

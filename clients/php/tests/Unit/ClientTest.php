@@ -150,6 +150,24 @@ final class ClientTest extends TestCase
         self::assertSame(['POST /external-task/fetchAndLock', 'POST /external-task/t1/bpmnError'], $this->engine->calls());
     }
 
+    public function testBpmnErrorIsNotAnOperatonExceptionSoACatchOfTheBaseClassCannotSwallowIt(): void
+    {
+        self::assertNotInstanceOf(OperatonException::class, new BpmnError('E1'));
+
+        $client = $this->client();
+        $client->subscribe('demo', static function (): null {
+            try {
+                throw new BpmnError('E1', 'raised');
+            } catch (OperatonException) {
+                return null; // would complete the task if BpmnError were one
+            }
+        });
+        $this->fetch([Tasks::rest()]);
+        $client->runOnce();
+
+        self::assertSame('POST /external-task/t1/bpmnError', $this->engine->calls()[1]);
+    }
+
     public function testBpmnErrorThrownByTheHandlerIsReportedWithItsVariables(): void
     {
         $client = $this->client();
@@ -203,6 +221,36 @@ final class ClientTest extends TestCase
         self::assertSame(3, $this->engine->body(2)['retries'], 'default retries on the first failure');
         self::assertSame('TypeError: bad type', $this->engine->body(2)['errorMessage'], 'an Error is caught too');
         self::assertCount(2, array_filter($this->logger->messages('error'), static fn (string $m): bool => str_contains($m, 'failed')));
+    }
+
+    public function testATaskWithAnUndecodableVariableIsFailedAndTheRestOfTheBatchIsHandled(): void
+    {
+        $completed = [];
+        $client = $this->client();
+        $client->subscribe('demo', static function (ExternalTask $t) use (&$completed): null {
+            $completed[] = $t->id;
+
+            return null;
+        });
+        $bad = Tasks::rest('t2', 'demo', [
+            'retries' => 5,
+            'variables' => ['doc' => ['value' => '{not json', 'type' => 'Json', 'valueInfo' => []]],
+        ]);
+        $this->fetch([Tasks::rest('t1'), $bad, Tasks::rest('t3')]);
+
+        self::assertSame(3, $client->runOnce());
+
+        self::assertSame(['t1', 't3'], $completed);
+        self::assertSame(
+            ['POST /external-task/fetchAndLock', 'POST /external-task/t1/complete', 'POST /external-task/t2/failure', 'POST /external-task/t3/complete'],
+            $this->engine->calls(),
+        );
+        $failure = $this->engine->body(2);
+        self::assertStringContainsString('variable doc', $failure['errorMessage']);
+        self::assertStringContainsString('valid JSON', $failure['errorMessage']);
+        self::assertSame(4, $failure['retries'], 'the engine value minus one, as for a throwing handler');
+        self::assertSame(10000, $failure['retryTimeout']);
+        self::assertCount(1, array_filter($this->logger->messages('error'), static fn (string $m): bool => str_contains($m, 't2') && str_contains($m, 'its variables cannot be decoded')));
     }
 
     public function testAWrongReturnTypeFailsTheTaskLoudly(): void
@@ -481,9 +529,7 @@ final class ClientTest extends TestCase
 
     public function testRunUnderSignalsStopsGracefullyAndRestoresTheHandlers(): void
     {
-        if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
-            self::markTestSkipped('ext-pcntl and ext-posix are needed');
-        }
+        self::assertTrue(function_exists('pcntl_signal') && function_exists('posix_kill'), 'ext-pcntl and ext-posix are required: the build guarantees them');
         $before = pcntl_signal_get_handler(SIGTERM);
         $async = pcntl_async_signals();
         $client = $this->client();
@@ -508,9 +554,7 @@ final class ClientTest extends TestCase
 
     public function testSigintStopsToo(): void
     {
-        if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
-            self::markTestSkipped('ext-pcntl and ext-posix are needed');
-        }
+        self::assertTrue(function_exists('pcntl_signal') && function_exists('posix_kill'), 'ext-pcntl and ext-posix are required: the build guarantees them');
         $before = pcntl_signal_get_handler(SIGINT);
         $client = $this->client();
         $client->subscribe('demo', static function (): null {
@@ -528,9 +572,7 @@ final class ClientTest extends TestCase
 
     public function testRunLoadsNoSignalHandlerWhenToldNotTo(): void
     {
-        if (!function_exists('pcntl_signal')) {
-            self::markTestSkipped('ext-pcntl is needed');
-        }
+        self::assertTrue(function_exists('pcntl_signal'), 'ext-pcntl is required: the build guarantees it');
         $before = pcntl_signal_get_handler(SIGTERM);
         $client = $this->client();
         $client->subscribe('demo', static function (ExternalTask $t, TaskService $s) use (&$client, $before): null {

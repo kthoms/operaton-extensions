@@ -13,6 +13,8 @@ use Kthoms\Operaton\ExternalTaskClient\ClientConfig;
 use Kthoms\Operaton\ExternalTaskClient\EngineException;
 use Kthoms\Operaton\ExternalTaskClient\ExternalTask;
 use Kthoms\Operaton\ExternalTaskClient\ExternalTaskClient;
+use Kthoms\Operaton\ExternalTaskClient\Http\CurlTransport;
+use Kthoms\Operaton\ExternalTaskClient\Internal\EngineApi;
 use Kthoms\Operaton\ExternalTaskClient\TaskFailure;
 use Kthoms\Operaton\ExternalTaskClient\TaskService;
 use Kthoms\Operaton\ExternalTaskClient\Tests\Support\ArrayLogger;
@@ -213,6 +215,132 @@ final class ClientIntegrationTest extends TestCase
         self::assertSame(1, $client->runOnce(), 'and can be fetched again');
     }
 
+    public function testObjectXmlAndShortVariablesRoundTripUnchanged(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic, [
+            'items' => ['value' => '[1,2,3]', 'type' => 'Object', 'valueInfo' => ['objectTypeName' => 'java.util.ArrayList', 'serializationDataFormat' => 'application/json']],
+            'markup' => ['value' => '<order id="1"><line sku="A"/></order>', 'type' => 'Xml'],
+            'small' => ['value' => 12, 'type' => 'Short'],
+        ]);
+        $seen = [];
+        $client = $this->client();
+        $client->subscribe($topic, function (ExternalTask $task) use (&$seen): array {
+            foreach (['items', 'markup', 'small'] as $name) {
+                $variable = $task->getTypedVariable($name);
+                self::assertNotNull($variable, $name);
+                $seen[$name] = [$variable->type, $variable->value, $variable->valueInfo];
+            }
+
+            return [
+                'itemsOut' => Variable::object('[4,5]', 'java.util.ArrayList'),
+                'markupOut' => new Variable('<done/>', 'Xml'),
+                'smallOut' => new Variable(7, 'Short'),
+            ];
+        });
+
+        self::assertSame(1, $client->runOnce());
+
+        self::assertSame('Object', $seen['items'][0]);
+        self::assertSame('[1,2,3]', $seen['items'][1], 'the serialised form, not deserialised');
+        self::assertSame('java.util.ArrayList', $seen['items'][2]['objectTypeName']);
+        self::assertSame('application/json', $seen['items'][2]['serializationDataFormat']);
+        self::assertSame(['Xml', '<order id="1"><line sku="A"/></order>'], [$seen['markup'][0], $seen['markup'][1]]);
+        self::assertSame(['Short', 12], [$seen['small'][0], $seen['small'][1]]);
+
+        self::assertSame(['afterTask'], self::$engine->activities($id));
+        $vars = self::$engine->variables($id);
+        self::assertSame('Object', $vars['itemsOut']['type']);
+        self::assertSame('[4,5]', $vars['itemsOut']['value']);
+        self::assertSame('java.util.ArrayList', $vars['itemsOut']['valueInfo']['objectTypeName']);
+        self::assertSame(['Xml', '<done/>'], [$vars['markupOut']['type'], $vars['markupOut']['value']]);
+        self::assertSame(['Short', 7], [$vars['smallOut']['type'], $vars['smallOut']['value']]);
+    }
+
+    public function testHandleFailureStoresRetriesRetryTimeoutMessageAndDetails(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $client = $this->client();
+        $client->subscribe($topic, static function (ExternalTask $t, TaskService $service): void {
+            $service->handleFailure('partner unreachable', 'HTTP 503 from partner', 4, 600);
+        });
+
+        $before = time();
+        self::assertSame(1, $client->runOnce());
+        $after = time();
+
+        $task = self::$engine->externalTask($id);
+        self::assertNotNull($task);
+        self::assertSame(4, $task['retries']);
+        self::assertSame('partner unreachable', $task['errorMessage']);
+        self::assertSame('HTTP 503 from partner', self::$engine->call('GET', '/external-task/' . $task['id'] . '/errorDetails', null, null, 'text/plain'));
+        // a failed task is locked for the retry timeout: its lock expires retryTimeout (600 s) after the failure
+        $expires = Variable::parseDate((string) $task['lockExpirationTime'])->getTimestamp();
+        self::assertGreaterThanOrEqual($before + 600 - 5, $expires);
+        self::assertLessThanOrEqual($after + 600 + 5, $expires);
+        self::assertSame([], self::$engine->incidents($id), 'retries are left: no incident yet');
+    }
+
+    public function testACompleteByAnotherWorkerIsRefusedWithHttp400(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $error = null;
+        $client = $this->client();
+        $client->subscribe($topic, function (ExternalTask $task) use (&$error, $id): void {
+            $other = new ClientConfig(baseUrl: self::$engine->url, workerId: 'not-the-lock-owner', requestTimeout: 15);
+            $service = new TaskService(new EngineApi($other, new CurlTransport(), $this->logger, static function (float $s): void {
+            }), $task, $other);
+            try {
+                $service->complete();
+            } catch (EngineException $e) {
+                $error = $e;
+            }
+            self::assertNotNull(self::$engine->externalTask($id), 'the refused complete left the task open');
+        });
+
+        self::assertSame(1, $client->runOnce());
+
+        self::assertInstanceOf(EngineException::class, $error, 'the engine refused the complete');
+        self::assertSame(400, $error->status);
+        self::assertSame(400, $error->getCode());
+        self::assertStringContainsString('not-the-lock-owner', $error->engineMessage);
+        self::assertSame(['afterTask'], self::$engine->activities($id), 'the rightful owner completed it afterwards');
+    }
+
+    public function testATaskWhoseLockExpiredCanBeFetchedByAnotherWorker(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $locked = self::$engine->call('POST', '/external-task/fetchAndLock', [
+            'workerId' => 'worker-that-vanishes',
+            'maxTasks' => 1,
+            'topics' => [['topicName' => $topic, 'lockDuration' => 2000]],
+        ]);
+        self::assertIsArray($locked);
+        self::assertCount(1, $locked, 'the first worker holds the task');
+
+        $owner = null;
+        $client = $this->client();
+        $client->subscribe($topic, static function (ExternalTask $task) use (&$owner): null {
+            $owner = $task->workerId;
+
+            return null;
+        });
+        self::assertSame(0, $client->runOnce(), 'while the lock holds, another worker gets nothing');
+
+        $handled = 0;
+        self::$engine->await(static function () use ($client, &$handled): bool {
+            $handled += $client->runOnce();
+
+            return $handled > 0;
+        }, 'the lock to expire', 30.0);
+
+        self::assertSame($client->config()->workerId, $owner, 'the task now belongs to the second worker');
+        self::assertSame(['afterTask'], self::$engine->activities($id));
+    }
+
     public function testFiltersSelectByBusinessKeyProcessVariableAndDefinitionKey(): void
     {
         $topic = self::$engine->uniqueTopic();
@@ -339,10 +467,10 @@ final class ClientIntegrationTest extends TestCase
             new ClientConfig(baseUrl: 'http://127.0.0.1:1/engine-rest', backOff: new BackOff(0.2, 2, 1, 0), requestTimeout: 2),
             null,
             $this->logger,
-            static function (float $s) use (&$sleeps, &$client): void {
+            function (float $s) use (&$sleeps, &$client): void {
                 $sleeps[] = $s;
-                if (array_sum($sleeps) >= 0.55) {
-                    $client?->stop();
+                if (count($this->logger->messages('error')) >= 2) {
+                    $client?->stop(); // during the first slice of the second wait: no real waiting, no clock
                 }
             },
         );
@@ -350,10 +478,14 @@ final class ClientIntegrationTest extends TestCase
 
         $client->run(false);
 
-        self::assertGreaterThanOrEqual(2, count($this->logger->messages('error')));
-        self::assertStringContainsString('1 in a row', $this->logger->messages('error')[0]);
-        self::assertStringContainsString('2 in a row', $this->logger->messages('error')[1]);
-        self::assertEqualsWithDelta(0.6, array_sum($sleeps), 0.15, 'delays 0.2 s then 0.4 s (sliced)');
+        $errors = $this->logger->messages('error');
+        self::assertCount(2, $errors);
+        self::assertStringContainsString('1 in a row', $errors[0]);
+        self::assertStringContainsString('retrying in 0.2s', $errors[0]);
+        self::assertStringContainsString('2 in a row', $errors[1]);
+        self::assertStringContainsString('retrying in 0.4s', $errors[1], 'the delay doubled');
+        self::assertEqualsWithDelta(0.1, $sleeps[0], 1e-9, 'a wait is sliced so that a stop request ends it quickly');
+        self::assertCount(3, $sleeps, 'two slices of the first delay, one of the second before the stop');
     }
 
     public function testBadCredentialsAreRefusedBeforeAnyRequest(): void

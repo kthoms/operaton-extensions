@@ -6,7 +6,7 @@ External task client for [Operaton](https://operaton.org) in PHP: a worker that 
 
 Use it for workers written in PHP (8.2 or newer) that process Operaton external tasks (`operaton:type="external"` service tasks, and send/intermediate/end events with an external implementation) over `/engine-rest/external-task`. It needs nothing but HTTP access to the engine, so the worker runs anywhere PHP runs (a CLI process, a container, a supervised daemon) and scales independently of the engine.
 
-PHP runs one request at a time: the client is **single-threaded**, and the handlers of a fetched batch run one after another. Size `maxTasks` and the lock duration so a whole batch fits into the lock (or call `$service->extendLock()`), and start several worker processes for parallelism. Not for: Java workers (use the Operaton Spring Boot external task client), or running inside a web request (the worker is a long-running CLI process).
+PHP runs one request at a time: the client is **single-threaded**, and the handlers of a fetched batch run one after another. All tasks of a batch are locked at fetch time, so the lock duration must cover the whole batch: with the defaults (`maxTasks` 10, lock 60 s) a batch whose handlers take more than about 6 s each loses the lock of its last tasks, and another worker (or this one) handles them a second time. Size `maxTasks` and `lockDuration` accordingly (or call `$service->extendLock()`), and start several worker processes for parallelism. Not for: Java workers (use the Operaton Spring Boot external task client), or running inside a web request (the worker is a long-running CLI process).
 
 ## Installation
 
@@ -51,10 +51,12 @@ $client->subscribe(
 $client->run(); // Ctrl-C / SIGTERM: stop fetching, finish the batch, return
 ```
 
-Handler contract: any `callable(ExternalTask, TaskService): array|null` (a closure, an invokable object, a `[$object, 'method']`).
+Handler contract: any `callable(ExternalTask, TaskService): array|null` (a closure, an invokable object, a `[$object, 'method']`). The client always ends the task, a handler that returns does not leave it locked:
 
-- Returning `null` or an array completes the task with those variables (unless the handler already finished it through the service).
-- Throwing `BpmnError($code, $message, $variables)` throws a BPMN error; throwing `TaskFailure($message, $details, $retries, $retryTimeout)` fails the task with explicit retry settings; any other `Throwable` fails it with `Class: message` and the stack trace as error details. A locked task is never dropped silently. The retries default to the task's retries minus one, or `defaultRetries` on the first failure; at `0` the engine creates an incident.
+- Returning **`null` completes** the task without variables; returning an **array completes** it with those variables (name => value). Both apply unless the handler already finished the task through the service (`complete`, `handleFailure`, `handleBpmnError`, `unlock`). Any other return value fails the task with an error.
+- **Throwing** fails the task: `BpmnError($code, $message, $variables)` throws a BPMN error (it is not an `OperatonException`, so a `catch (OperatonException)` in your handler cannot swallow it); `TaskFailure($message, $details, $retries, $retryTimeout)` fails the task with explicit retry settings; any other `Throwable` fails it with `Class: message` and the stack trace as error details (the trace may contain argument values, depending on `zend.exception_ignore_args`). A locked task is never dropped silently. The retries default to the task's retries minus one, or `defaultRetries` on the first failure; at `0` the engine creates an incident.
+- A task whose variables cannot be decoded (a Json variable that is not valid JSON, an unparseable date) is failed with a message naming the variable and the cause, with the same retries and retry timeout as for a throwing handler; the other tasks of the batch are handled normally.
+- If the outcome cannot be reported (the engine is unreachable), the error is logged and the task stays locked until its lock expires.
 - `TaskService` offers `complete`, `handleFailure`, `handleBpmnError`, `extendLock`, `unlock`, `setVariables($variables, local: false)`, `setRetries` and `downloadFile`. `complete`, `handleFailure`, `handleBpmnError` and `unlock` finish the task; a second one throws `TaskServiceException`. Engine errors surface as `EngineException` (HTTP status, engine message and error type), unreachable engines as `EngineUnavailableException`.
 
 `subscribe($topic, $handler, lockDuration:, variables:, localVariables:, businessKey:, processDefinitionId(s):, processDefinitionKey(s):, processDefinitionVersionTag:, tenantId(s):, withoutTenantId:, processVariables:, includeExtensionProperties:)` returns a `Subscription` (`->unsubscribe()`). `variables: null` fetches all variables, `[]` none. A topic is subscribed once. Poll once, for tests or your own loop, with `runOnce()` (returns the number of handled tasks).
@@ -65,11 +67,11 @@ Plain PHP values map to their natural type: `bool` Boolean, `int` Integer (Long 
 
 ### Graceful shutdown
 
-`run()` installs handlers for `SIGINT` and `SIGTERM` with `ext-pcntl` (asynchronous signals, so a signal during a long poll is delivered at once), stops fetching, finishes the handler that is running, **unlocks the tasks of the batch that were not started** and returns; the previous signal handlers are restored. The long poll in flight returns within `asyncResponseTimeout` at the latest, and tasks it locked while stopping are unlocked. Without `ext-pcntl` (Windows, or a PHP build without it) `run()` throws `ConfigurationException`: use `run(installSignalHandlers: false)` and call `$client->stop()` from your own signal handler or supervisor. Lower `asyncResponseTimeout` if you need faster shutdown.
+`run()` installs handlers for `SIGINT` and `SIGTERM` with `ext-pcntl` (asynchronous signals), stops fetching, finishes the handler that is running, **unlocks the tasks of the batch that were not started** and returns; the previous signal handlers are restored. PHP runs a signal handler only when the blocking cURL call returns, so a signal that arrives **during a long poll is not acted on until the poll returns: stopping can take up to `asyncResponseTimeout`** (30 s by default). Tasks that poll locked while stopping are unlocked. Set `asyncResponseTimeout` below the stop grace period of your supervisor (Docker's default is 10 s, Kubernetes' 30 s), for example `asyncResponseTimeout: 5`. Without `ext-pcntl` (Windows, or a PHP build without it) `run()` throws `ConfigurationException`: use `run(installSignalHandlers: false)` and call `$client->stop()` from your own signal handler or supervisor.
 
 ### Authentication, TLS and logging
 
-`Auth::basic($user, $password)` and `Auth::bearer($token)` (a string, or a closure that returns the current token for every request) set the `Authorization` header; both redact the secret in `__toString()` and in dumps. TLS is verified by default; `caBundle:` names a CA file, `tlsVerify: false` turns verification off (do not use it in production). Redirects are not followed. Logging goes to any PSR-3 logger passed as second constructor argument, by default to `error_log()` for warnings and errors.
+`Auth::basic($user, $password)` and `Auth::bearer($token)` (a string, or a closure that returns the current token for every request) set the `Authorization` header; both redact the secret in `__toString()` and in dumps. TLS is verified by default; `caBundle:` names a CA file, `tlsVerify: false` turns verification off and logs a warning when the client is constructed (do not use it in production). Password and token parameters carry `#[\SensitiveParameter]`, so they stay out of stack traces. Redirects are not followed. Logging goes to any PSR-3 logger passed as second constructor argument, by default to `error_log()` for warnings and errors.
 
 ## Configuration
 
@@ -93,7 +95,11 @@ Plain PHP values map to their natural type: `bool` Boolean, `int` Integer (Long 
 | `requestTimeout` | `30` | timeout of ordinary requests (a long poll gets this plus `asyncResponseTimeout`) |
 | `tlsVerify` | `true` | verify the server certificate |
 | `caBundle` | none | path of a CA bundle file |
-| `serviceRetries` | `2` | retries of task service calls on connection errors and 502/503/504 |
+| `serviceRetries` | `2` | retries of task service calls, see below |
+
+Defaults at a glance: lock duration **60 s**, retries on a first failure **3**, retry timeout **10 s**, `maxTasks` **10**, `includeExtensionProperties` **true**, long poll **30 s**.
+
+`serviceRetries` applies to task service calls only (never to the fetch, which the loop's back-off retries). A **write** (`complete`, `handleFailure`, `handleBpmnError`, `extendLock`, `unlock`) is retried only when the request certainly never reached the engine (the connection could not be established) or the answer was 503; it is **never repeated after a timeout or a dropped connection**, because then the outcome of the write is unknown: the engine may have executed it. The error is raised (`EngineUnavailableException`) and the client logs that it could not report the outcome; check the task in the engine if it matters. Reads and `setRetries` are also retried after timeouts and on 502/503/504.
 
 Invalid values throw `ConfigurationException` at construction. Failed polls (engine down, 5xx) are retried with the back-off; a configuration or authorisation error is logged on every attempt and never ends the loop silently.
 
@@ -107,7 +113,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | `operaton/operaton` latest 2.1.x |
 | 2.2 | `operaton/operaton` latest 2.2.x |
 
-Needs PHP 8.2+ (the CI matrix runs the runner's PHP).
+Needs PHP 8.2+. The unit tests run on the runner's PHP and, as the verification of the 8.2 floor, in the pinned `php:8.2-cli` container (`client-build.sh clients/php unit`); the integration tests run on the runner's PHP.
 
 ## Example
 
@@ -128,10 +134,10 @@ CI runs the same stages through `.github/scripts/client-build.sh clients/php <st
 
 Design decisions and best guesses:
 
-- API parity with the JS client (the contract): the same operations, the same retry rule (first failure sets `defaultRetries`, later ones decrement), the same error semantics; durations are seconds (as in the Python client), names are camelCase.
-- PHP has no threads: handlers of a batch run sequentially; `maxTasks` defaults to `10` for parity, the lock must cover the batch. One process fetches for all topics in a single request.
+- The operations, the typed variables and the REST wire format follow the contract of the other external task clients (`docs/conventions/clients.md`); durations are seconds (as in the Python client), names are camelCase. **Differences from the JS client**: the lock duration defaults to 60 s (JS 50 s); a first failure sets `defaultRetries` = 3 with a 10 s retry timeout and later failures decrement the engine's value (JS: 2 retries, 5 s); a handler that returns `null` completes the task (JS unlocks a task the handler did not end); an explicit `handleFailure` without retries uses the task's retries minus one (JS: 0); there is no `sorting` option.
+- PHP has no threads: handlers of a batch run sequentially; `maxTasks` defaults to `10`, so the lock must cover the whole batch (see above). One process fetches for all topics in a single request.
 - A handler's normal return completes the task; an explicit service call still works.
 - Fetched with `deserializeValues=false`; the client decodes Json, Date and Bytes itself so engine-side Java classes are never needed.
 - `ext-curl` as transport (one reused handle, no redirects, http/https only) instead of a PSR-18 client: a long poll needs per-request timeouts and signal interruption that PSR-18 does not express. `psr/log` is the one dependency, so the worker logs to your logger.
 - The version lives in `src/Version.php` (`composer.json` has none: Packagist reads the tag).
-- Not implemented: task priority sorting options and Windows signal handling (use `stop()` from your own mechanism).
+- Not implemented: the `sorting` option of fetch-and-lock and Windows signal handling (use `stop()` from your own mechanism).

@@ -78,8 +78,9 @@ final class FakeTransport implements Transport
         return array_map(static fn (Request $r): string => $r->method . ' ' . substr($r->url, strlen('http://engine.test/engine-rest')), $this->requests);
     }
 
-    public static function unavailable(): EngineUnavailableException
+    /** @param bool $requestNotSent true: the connection failed, the request never left; false: a timeout, the outcome is unknown */
+    public static function unavailable(bool $requestNotSent = false): EngineUnavailableException
     {
-        return new EngineUnavailableException('connection refused');
+        return new EngineUnavailableException($requestNotSent ? 'connection refused' : 'timeout', $requestNotSent);
     }
 }

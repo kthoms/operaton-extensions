@@ -19,10 +19,17 @@ use Kthoms\Operaton\ExternalTaskClient\Example\StockReservation;
 require __DIR__ . '/vendor/autoload.php';
 
 $user = getenv('OPERATON_USER');
+$password = getenv('OPERATON_PASSWORD');
 $token = getenv('OPERATON_TOKEN');
+if ($token === false || $token === '') {
+    if ($user !== false && $user !== '' && ($password === false || $password === '')) {
+        fwrite(STDERR, "OPERATON_USER is set but OPERATON_PASSWORD is not: set both (basic authentication), or use OPERATON_TOKEN\n");
+        exit(2);
+    }
+}
 $auth = match (true) {
     $token !== false && $token !== '' => Auth::bearer($token),
-    $user !== false && $user !== '' => Auth::basic($user, (string) getenv('OPERATON_PASSWORD')),
+    $user !== false && $user !== '' => Auth::basic($user, (string) $password),
     default => null,
 };
 $url = getenv('OPERATON_URL');

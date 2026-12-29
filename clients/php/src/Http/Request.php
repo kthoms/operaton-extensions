@@ -17,7 +17,7 @@ final class Request
     public function __construct(
         public readonly string $method,
         public readonly string $url,
-        public readonly array $headers = [],
+        #[\SensitiveParameter] public readonly array $headers = [],
         public readonly ?string $body = null,
         public readonly float $timeout = 30.0,
     ) {

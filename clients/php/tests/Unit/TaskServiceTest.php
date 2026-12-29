@@ -334,28 +334,71 @@ final class TaskServiceTest extends TestCase
         }
     }
 
-    public function testServiceCallsAreRetriedOnGatewayErrorsAndConnectionErrors(): void
+    public function testWritesAreRetriedOnlyWhenTheRequestCertainlyWasNotSent(): void
     {
-        $this->engine = (new FakeTransport())->queue(new Response(503), FakeTransport::unavailable(), new Response(204));
+        $this->engine = (new FakeTransport())->queue(new Response(503), FakeTransport::unavailable(true), new Response(204));
 
         Tasks::service($this->engine)->complete();
 
         self::assertCount(3, $this->engine->requests);
     }
 
+    public function testAWriteIsNeverRepeatedAfterATimeoutBecauseItsOutcomeIsUnknown(): void
+    {
+        foreach (['complete', 'handleFailure', 'handleBpmnError', 'unlock'] as $call) {
+            $this->engine = (new FakeTransport())->queue(FakeTransport::unavailable(false), new Response(204));
+            $service = Tasks::service($this->engine);
+
+            try {
+                match ($call) {
+                    'complete' => $service->complete(),
+                    'handleFailure' => $service->handleFailure('x'),
+                    'handleBpmnError' => $service->handleBpmnError('E'),
+                    'unlock' => $service->unlock(),
+                };
+                self::fail("$call: expected an EngineUnavailableException");
+            } catch (EngineUnavailableException $e) {
+                self::assertFalse($e->requestNotSent);
+                self::assertCount(1, $this->engine->requests, "$call was sent again after a timeout");
+            }
+        }
+    }
+
+    public function testA502Or504AnswerToAWriteIsNotRepeated(): void
+    {
+        foreach ([502, 504] as $status) {
+            $this->engine = (new FakeTransport())->queue(new Response($status), new Response(204));
+            try {
+                Tasks::service($this->engine)->complete();
+                self::fail("expected an EngineException for $status");
+            } catch (EngineException $e) {
+                self::assertSame($status, $e->status);
+                self::assertCount(1, $this->engine->requests);
+            }
+        }
+    }
+
+    public function testReadsAreRetriedAfterATimeoutAndOnGatewayErrors(): void
+    {
+        $this->engine = (new FakeTransport())->queue(FakeTransport::unavailable(false), new Response(504), new Response(200, 'bytes'));
+
+        self::assertSame('bytes', Tasks::service($this->engine)->downloadFile('doc'));
+        self::assertCount(3, $this->engine->requests);
+    }
+
     public function testServiceRetriesAreBoundedAndTheLastErrorIsRaised(): void
     {
-        $this->engine = (new FakeTransport())->queue(new Response(502), new Response(503), new Response(504));
+        $this->engine = (new FakeTransport())->queue(new Response(503), new Response(503), new Response(503));
 
         try {
             Tasks::service($this->engine)->complete();
             self::fail('expected an EngineException');
         } catch (EngineException $e) {
-            self::assertSame(504, $e->status);
+            self::assertSame(503, $e->status);
             self::assertCount(3, $this->engine->requests);
         }
 
-        $this->engine = (new FakeTransport())->queue(FakeTransport::unavailable(), FakeTransport::unavailable(), FakeTransport::unavailable());
+        $this->engine = (new FakeTransport())->queue(FakeTransport::unavailable(true), FakeTransport::unavailable(true), FakeTransport::unavailable(true));
         $this->expectException(EngineUnavailableException::class);
         Tasks::service($this->engine)->complete();
     }

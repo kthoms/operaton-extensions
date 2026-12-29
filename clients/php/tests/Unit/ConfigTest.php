@@ -75,6 +75,32 @@ final class ConfigTest extends TestCase
         self::assertStringContainsString('password=***', (string) $config);
     }
 
+    public function testSecretsAreMissingFromStackTraces(): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        try {
+            $traces = [];
+            foreach ([
+                static fn () => Auth::basic('demo', ''),
+                static fn () => Auth::bearer('tok en-SECRET1'),
+                static fn () => Auth::bearer(static fn (): string => "bad\nSECRET2")->headerValue(),
+            ] as $attempt) {
+                try {
+                    $attempt();
+                    self::fail('expected a ConfigurationException');
+                } catch (ConfigurationException $e) {
+                    $traces[] = $e->getTraceAsString();
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', (string) $previous);
+        }
+        foreach ($traces as $trace) {
+            self::assertStringNotContainsString('SECRET', $trace);
+        }
+        self::assertCount(3, $traces);
+    }
+
     public function testBasicAuthHeader(): void
     {
         self::assertSame('Basic ' . base64_encode('demo:d3mo'), Auth::basic('demo', 'd3mo')->headerValue());
