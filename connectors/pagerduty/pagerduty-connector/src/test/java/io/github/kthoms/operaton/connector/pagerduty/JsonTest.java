@@ -163,4 +163,23 @@ class JsonTest {
                 .isInstanceOf(PagerDutyException.class)
                 .hasMessageContaining("text keys");
     }
+
+    @Test
+    void aNumberWithAHugeExponentFailsFastInsteadOfExpanding() {
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(1),
+                () -> assertThatThrownBy(() -> Json.read("{\"a\":1e500000000}"))
+                        .isInstanceOf(PagerDutyException.class)
+                        .hasMessageContaining("more than 1000 integer digits"));
+    }
+
+    @Test
+    void integersUpToTheDigitLimitStayExactIntegers() {
+        assertThat(Json.read("1e5")).isEqualTo(java.math.BigInteger.valueOf(100000));
+        assertThat(Json.read("-12")).isEqualTo(java.math.BigInteger.valueOf(-12));
+        assertThat(Json.read("1e999")).isEqualTo(java.math.BigInteger.TEN.pow(999));
+        assertThat(Json.read("9".repeat(1000))).isEqualTo(new java.math.BigInteger("9".repeat(1000)));
+        assertThatThrownBy(() -> Json.read("1e1000")).isInstanceOf(PagerDutyException.class);
+        assertThat(Json.read("1.5")).isEqualTo(new java.math.BigDecimal("1.5"));
+    }
 }
