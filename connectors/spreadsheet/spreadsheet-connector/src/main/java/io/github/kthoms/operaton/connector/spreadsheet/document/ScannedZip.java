@@ -57,7 +57,7 @@ final class ScannedZip implements ZipEntrySource {
                 ByteArrayOutputStream part = new ByteArrayOutputStream();
                 int read;
                 while ((read = in.read(buffer)) > 0) {
-                    Cancellation.check();
+                    Cancellation.check(Cancellation.ZIP_CHUNKS);
                     total += read;
                     if (total > settings.maxUncompressedBytes()) {
                         throw new SpreadsheetOperationException(

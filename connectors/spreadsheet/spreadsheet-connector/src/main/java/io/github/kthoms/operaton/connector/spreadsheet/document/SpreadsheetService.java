@@ -40,6 +40,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Reads CSV and XLSX documents into lists of maps and writes lists of maps as documents. Thread-safe: it holds the
@@ -56,12 +58,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class SpreadsheetService implements AutoCloseable {
 
+    private static final Logger LOG = LoggerFactory.getLogger(SpreadsheetService.class);
+
     private static final String ESCAPE_NOTE = " once the apostrophe of escapeFormulas is added";
 
     private final Settings settings;
     private final Semaphore permits;
     private final ExecutorService executor;
     private final Runnable parseStep;
+    private volatile boolean closed;
 
     public SpreadsheetService(Settings settings) {
         this(settings, parseThreads(), () -> {});
@@ -96,6 +101,7 @@ public final class SpreadsheetService implements AutoCloseable {
     /** Stops the parse threads: a read after this fails; idempotent. */
     @Override
     public void close() {
+        closed = true;
         executor.shutdownNow();
     }
 
@@ -259,12 +265,14 @@ public final class SpreadsheetService implements AutoCloseable {
     /** Runs the read on a parse thread under the parse timeout and the concurrency bound. */
     private <T> T run(Callable<T> work) {
         long timeout = settings.parseTimeoutMillis();
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        // One budget for the slot wait and the read together. The remaining time is computed from the elapsed time,
+        // never as nanoTime() + timeout, which overflows for a huge timeout and would time every call out at once.
+        long budget = TimeUnit.MILLISECONDS.toNanos(timeout);
+        long start = System.nanoTime();
         try {
             if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
                 throw new SpreadsheetOperationException(
-                        ("No parse slot became free within the parse timeout of %d ms: %d reads are running"
-                                        + " (max-concurrent-parses)")
+                        ("No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)")
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
         } catch (InterruptedException e) {
@@ -288,30 +296,51 @@ public final class SpreadsheetService implements AutoCloseable {
                 }
             });
         } catch (RejectedExecutionException e) {
-            permits.release();
+            releaseUnlessClaimed(claimed);
             throw new SpreadsheetOperationException("The spreadsheet service is closed", e);
+        } catch (RuntimeException | Error e) {
+            // for example "unable to create native thread": the permit must not leak, and the failure is not hidden
+            releaseUnlessClaimed(claimed);
+            throw e;
         }
         try {
-            return future.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            long remaining = Math.max(1, budget - (System.nanoTime() - start));
+            return future.get(remaining, TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            giveUp(future, claimed);
+            giveUp(future, claimed, "timeout of " + timeout + " ms");
             throw new SpreadsheetOperationException(
                     "The read of 'document' took longer than the parse timeout of %d ms (parse-timeout)"
                             .formatted(timeout));
         } catch (InterruptedException e) {
-            giveUp(future, claimed);
+            giveUp(future, claimed, "interrupt of the calling thread");
             Thread.currentThread().interrupt();
             throw new SpreadsheetOperationException("The read was interrupted", e);
         } catch (ExecutionException e) {
-            throw failed(e.getCause());
+            throw failed(e.getCause(), closed);
         }
     }
 
-    /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(Future<?> future, AtomicBoolean claimed) {
+    private void releaseUnlessClaimed(AtomicBoolean claimed) {
+        if (claimed.compareAndSet(false, true)) {
+            permits.release();
+        }
+    }
+
+    /**
+     * Cancels the task and, when it never started, gives its permit back. When the read had already started, it
+     * keeps its slot until it ends, which is logged, so that slot exhaustion can be diagnosed.
+     */
+    private void giveUp(Future<?> future, AtomicBoolean claimed, String reason) {
         future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
+        } else {
+            LOG.warn(
+                    "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
+                            + " {} of {} parse slots are free (max-concurrent-parses)",
+                    reason,
+                    permits.availablePermits(),
+                    settings.maxConcurrentParses());
         }
     }
 
@@ -319,9 +348,18 @@ public final class SpreadsheetService implements AutoCloseable {
      * The exception for a task that failed. A {@code StackOverflowError} or an {@code OutOfMemoryError} is what a
      * hostile workbook does to a parser: the parse thread has unwound and released what it held, so it fails this call
      * like any other limit, with the error as the cause (class name and frames only). Any other {@link Error} says the
-     * JVM or the installation is unsound and is rethrown as it is, and so is a {@link RuntimeException}.
+     * JVM or the installation is unsound and is rethrown as it is.
+     *
+     * <p>A {@link RuntimeException} is returned as it is, not wrapped: the codecs fail with a
+     * {@link SpreadsheetOperationException} whose message names row and column and that callers (and the stored
+     * incident) rely on, and any other runtime exception of a read propagated unwrapped before the reads ran on parse
+     * threads, so its type is kept for callers that catch it. A read that was cancelled because the service was
+     * closed says so instead of naming the parse timeout.
      */
-    private static RuntimeException failed(Throwable cause) {
+    static RuntimeException failed(Throwable cause, boolean serviceClosed) {
+        if (cause instanceof Cancellation.Cancelled && serviceClosed) {
+            return new SpreadsheetOperationException("The read was cancelled (the service was closed)", cause);
+        }
         if (cause instanceof RuntimeException runtime) {
             return runtime;
         }
@@ -416,7 +454,7 @@ public final class SpreadsheetService implements AutoCloseable {
                 new CellConverter(dateFormat(request.dateFormat(), request.locale()), request.decimalSeparator());
         List<Map<String, Object>> rows = new ArrayList<>(raw.size() - first);
         for (RawRow row : raw.subList(first, raw.size())) {
-            Cancellation.check();
+            Cancellation.check(Cancellation.ASSEMBLE_ROWS);
             Map<String, Object> map = new LinkedHashMap<>();
             List<Object> cells = row.cells();
             for (int c = 0; c < source.size(); c++) {

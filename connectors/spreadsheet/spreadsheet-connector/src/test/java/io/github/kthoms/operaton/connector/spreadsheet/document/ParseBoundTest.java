@@ -9,6 +9,10 @@ import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.utf8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 /**
  * The parse bound (parse-timeout, max-concurrent-parses): a read that takes too long fails loudly and is cancelled, N
@@ -71,7 +76,7 @@ class ParseBoundTest {
     }
 
     /** An executor that holds every task until the test runs it: the task of a call does not start by itself. */
-    static final class HeldExecutor extends AbstractExecutorService {
+    static class HeldExecutor extends AbstractExecutorService {
         final List<Runnable> held = new ArrayList<>();
         private boolean shutdown;
 
@@ -265,13 +270,16 @@ class ParseBoundTest {
 
             assertThatThrownBy(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
                     .isInstanceOf(SpreadsheetOperationException.class)
-                    .hasMessage("No parse slot became free within the parse timeout of 300 ms: 1 reads are running"
-                            + " (max-concurrent-parses)");
+                    .hasMessage(
+                            "No parse slot became free within 300 ms: 1 parses are running (max-concurrent-parses)");
             assertThat(service.availableParseSlots()).isZero();
 
             release.countDown();
             assertSlotsFree(service, 1);
-            assertThat(service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV))
+        }
+        // a real read runs under the default timeout, never under a sub-second one
+        try (SpreadsheetService real = service(Settings.DEFAULT_PARSE_TIMEOUT_MILLIS, 1, () -> {})) {
+            assertThat(real.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV))
                             .rows())
                     .hasSize(2);
         }
@@ -351,6 +359,246 @@ class ParseBoundTest {
                 .isInstanceOf(SpreadsheetOperationException.class)
                 .hasMessage("The spreadsheet service is closed");
         assertThat(service.availableParseSlots()).isEqualTo(2);
+    }
+
+    // ---- one deadline for the slot wait and the read (F13)
+
+    @Test
+    void theSlotWaitAndTheReadShareOneDeadline() throws Exception {
+        long timeout = 1500;
+        CountDownLatch holdRead = new CountDownLatch(1);
+        CountDownLatch holding = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        Runnable step = () -> {
+            if (calls.incrementAndGet() == 1) {
+                holding.countDown();
+                try {
+                    holdRead.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            } else {
+                try {
+                    Thread.sleep(60_000);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (SpreadsheetService service = service(timeout, 1, step)) {
+            Future<?> first = pool.submit(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)));
+            assertThat(holding.await(5, TimeUnit.SECONDS)).isTrue();
+            // free the only slot after ~60% of the timeout: the second call then waits for it and reads
+            Thread releaser = new Thread(() -> {
+                try {
+                    Thread.sleep(timeout * 6 / 10);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                holdRead.countDown();
+            });
+            releaser.start();
+            long begin = System.nanoTime();
+            assertThatThrownBy(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
+                    .isInstanceOf(SpreadsheetOperationException.class)
+                    .hasMessage("The read of 'document' took longer than the parse timeout of 1500 ms (parse-timeout)");
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - begin);
+            // one deadline: the call ends at about the timeout, never at the slot wait plus a second full timeout
+            assertThat(elapsed).isLessThan(Duration.ofMillis(timeout * 2 - 200));
+            assertThat(first.get(10, TimeUnit.SECONDS)).isNotNull();
+            releaser.join();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aHugeParseTimeoutDoesNotOverflowTheDeadline() {
+        try (SpreadsheetService service = service(Long.MAX_VALUE, 1, () -> {})) {
+            assertThat(service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV))
+                            .rows())
+                    .hasSize(2);
+            assertSlotsFree(service, 1);
+        }
+        try (SpreadsheetService service = service(Long.MAX_VALUE / 1_000_000 + 1, 1, () -> {})) {
+            assertThat(service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV))
+                            .rows())
+                    .hasSize(2);
+        }
+    }
+
+    // ---- a submit that fails leaks no permit (F2)
+
+    @Test
+    void aSubmitThatThrowsAnErrorGivesTheSlotBackAndTheErrorReachesTheCaller() {
+        ExecutorService failing = new HeldExecutor() {
+            @Override
+            public synchronized void execute(Runnable command) {
+                throw new InternalError("unable to create native thread");
+            }
+        };
+        try (SpreadsheetService service = new SpreadsheetService(settings(1000, 2), failing, () -> {})) {
+            for (int i = 0; i < 5; i++) {
+                assertThatThrownBy(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
+                        .isInstanceOf(InternalError.class)
+                        .hasMessage("unable to create native thread");
+            }
+            assertThat(service.availableParseSlots()).isEqualTo(2);
+        }
+    }
+
+    // ---- a read that keeps its slot is logged (F3)
+
+    @Test
+    void aGivenUpReadThatHadStartedLogsAWarningWithTheSlotCount() throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(SpreadsheetService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable stubborn = () -> {
+            while (release.getCount() > 0) {
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    // ignored on purpose: a read that cannot be stopped
+                }
+            }
+        };
+        try (SpreadsheetService service = service(200, 2, stubborn)) {
+            assertThatThrownBy(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
+                    .hasMessageContaining("parse-timeout");
+            assertThat(appender.list)
+                    .filteredOn(event -> event.getLevel() == Level.WARN)
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("timeout of 200 ms")
+                            .contains("keeps its parse slot until it ends")
+                            .contains("1 of 2 parse slots are free")
+                            .doesNotContain("bolt"));
+            release.countDown();
+            assertSlotsFree(service, 2);
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void aGivenUpReadThatNeverStartedLogsNoWarning() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SpreadsheetService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try (SpreadsheetService service = new SpreadsheetService(settings(30, 1), new HeldExecutor(), () -> {})) {
+            assertThatThrownBy(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
+                    .hasMessageContaining("parse-timeout");
+            assertThat(appender.list).isEmpty();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    // ---- the error mapping (F14)
+
+    @Test
+    void theErrorMappingOfAFailedRead() {
+        assertThat(SpreadsheetService.failed(new StackOverflowError(), false))
+                .isInstanceOf(SpreadsheetOperationException.class)
+                .hasMessage("The document is nested too deeply to be read (the read ran out of stack)")
+                .hasCauseInstanceOf(SpreadsheetOperationException.LibraryFailure.class);
+        assertThat(SpreadsheetService.failed(new OutOfMemoryError("secret content"), false))
+                .isInstanceOf(SpreadsheetOperationException.class)
+                .hasMessageContaining("the read ran out of heap")
+                .hasMessageContaining("max-concurrent-parses")
+                .hasMessageNotContaining("secret content");
+        // a RuntimeException passes through unwrapped: the codecs' messages and the types callers catch stay
+        IllegalStateException state = new IllegalStateException("kept");
+        assertThat(SpreadsheetService.failed(state, false)).isSameAs(state);
+        SpreadsheetOperationException operation = new SpreadsheetOperationException("Row 2, column A");
+        assertThat(SpreadsheetService.failed(operation, false)).isSameAs(operation);
+        // any other Error is thrown as it is
+        AssertionError unsound = new AssertionError("unsound");
+        assertThatThrownBy(() -> SpreadsheetService.failed(unsound, false)).isSameAs(unsound);
+        // a checked exception is a library failure with the original class named
+        assertThat(SpreadsheetService.failed(new java.io.IOException("document text"), false))
+                .hasMessage("The read failed (IOException)");
+    }
+
+    @Test
+    void aCancellationNamesItsCause() {
+        assertThat(SpreadsheetService.failed(new Cancellation.Cancelled(), false))
+                .hasMessage("The read was cancelled (parse-timeout)");
+        assertThat(SpreadsheetService.failed(new Cancellation.Cancelled(), true))
+                .hasMessage("The read was cancelled (the service was closed)");
+    }
+
+    @Test
+    void closingTheServiceCancelsARunningReadAndSaysSo() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        Runnable step = () -> {
+            running.countDown();
+            try {
+                Thread.sleep(60_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (SpreadsheetService service = service(30_000, 1, step)) {
+            Future<?> call = pool.submit(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)));
+            assertThat(running.await(5, TimeUnit.SECONDS)).isTrue();
+            service.close();
+            assertThatThrownBy(() -> call.get(10, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(SpreadsheetOperationException.class)
+                    .cause()
+                    .hasMessage("The read was cancelled (the service was closed)");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    // ---- every cooperative check pinned on its own (F12)
+
+    private static void assertCheckStopsTheRead(String site, Runnable read) {
+        AtomicBoolean seen = new AtomicBoolean();
+        Cancellation.observer = reached -> {
+            if (reached.equals(site)) {
+                seen.set(true);
+                // the call gave up exactly here
+                Thread.currentThread().interrupt();
+            }
+        };
+        try {
+            assertThatThrownBy(read::run)
+                    .as(site)
+                    .isInstanceOf(Cancellation.Cancelled.class)
+                    .hasMessage("The read was cancelled (parse-timeout)");
+            assertThat(seen).as(site + " reached").isTrue();
+        } finally {
+            Cancellation.observer = null;
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void everyCheckSiteStopsTheReadOnItsOwn() {
+        Settings settings = settings(30_000, 1);
+        byte[] xlsx = ordersWorkbook();
+        assertCheckStopsTheRead(
+                Cancellation.CSV_ROWS,
+                () -> CsvCodec.read(CSV, java.nio.charset.StandardCharsets.UTF_8, ',', settings));
+        assertCheckStopsTheRead(Cancellation.ZIP_CHUNKS, () -> XlsxCodec.read(xlsx, null, settings));
+        assertCheckStopsTheRead(Cancellation.XLSX_ROWS, () -> XlsxCodec.read(xlsx, null, settings));
+        // the loop that builds the maps sits behind the codecs: the interrupt arrives only once it is reached
+        try (SpreadsheetService service = service(30_000, 1, () -> {})) {
+            assertCheckStopsTheRead(
+                    Cancellation.ASSEMBLE_ROWS, () -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)));
+            assertCheckStopsTheRead(
+                    Cancellation.ASSEMBLE_ROWS,
+                    () -> service.read(xlsx, SpreadsheetService.ReadRequest.of(Format.XLSX)));
+            assertSlotsFree(service, 1);
+        }
     }
 
     // ---- the settings

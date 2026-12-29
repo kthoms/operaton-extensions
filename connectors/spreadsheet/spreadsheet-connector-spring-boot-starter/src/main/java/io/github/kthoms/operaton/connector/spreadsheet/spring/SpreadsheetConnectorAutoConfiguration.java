@@ -49,7 +49,12 @@ public class SpreadsheetConnectorAutoConfiguration {
         return plugin.getDelegate();
     }
 
-    @Bean
+    /**
+     * The plugin owns the service and closes it in {@code SpreadsheetConnectorPlugin#close()}. Spring would otherwise
+     * infer {@code close()} as the destroy method of this {@link AutoCloseable} bean and close the service before the
+     * engine and its job executor stop, so that running jobs failed with "service is closed".
+     */
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
     SpreadsheetService spreadsheetService(SpreadsheetConnectorPlugin plugin) {
         return plugin.getService();

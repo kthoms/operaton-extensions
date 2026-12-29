@@ -5,17 +5,24 @@
 package io.github.kthoms.operaton.connector.spreadsheet.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.spreadsheet.SpreadsheetConnectorPlugin;
 import io.github.kthoms.operaton.connector.spreadsheet.connector.SpreadsheetDelegate;
+import io.github.kthoms.operaton.connector.spreadsheet.document.Format;
 import io.github.kthoms.operaton.connector.spreadsheet.document.Settings;
+import io.github.kthoms.operaton.connector.spreadsheet.document.SpreadsheetOperationException;
 import io.github.kthoms.operaton.connector.spreadsheet.document.SpreadsheetService;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /** Auto-configuration and property binding; no engine is needed. */
 class SpreadsheetConnectorAutoConfigurationTest {
+
+    private static final byte[] CSV = "a,b\n1,2\n".getBytes(StandardCharsets.UTF_8);
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(SpreadsheetConnectorAutoConfiguration.class));
@@ -79,5 +86,45 @@ class SpreadsheetConnectorAutoConfigurationTest {
     void aDelegateBeanOfTheApplicationIsKept() {
         runner.withBean("spreadsheet", String.class, () -> "mine")
                 .run(context -> assertThat(context.getBean("spreadsheet")).isEqualTo("mine"));
+    }
+
+    @Test
+    void theServiceBeanHasNoDestroyMethodBecauseThePluginOwnsClose() {
+        runner.run(context -> assertThat(context.getBeanFactory()
+                        .getBeanDefinition("spreadsheetService")
+                        .getDestroyMethodName())
+                .isEmpty());
+    }
+
+    @Test
+    void closingTheContextClosesTheServiceThroughThePluginOnly() {
+        AtomicReference<SpreadsheetService> service = new AtomicReference<>();
+        AtomicReference<SpreadsheetConnectorPlugin> plugin = new AtomicReference<>();
+        runner.run(context -> {
+            service.set(context.getBean(SpreadsheetService.class));
+            plugin.set(context.getBean(SpreadsheetConnectorPlugin.class));
+            // the service is open while the context runs
+            assertThat(service.get()
+                            .read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV))
+                            .rows())
+                    .hasSize(1);
+        });
+        // the context is closed now: the plugin closed the service, so a read fails loudly
+        assertThatThrownBy(() -> service.get().read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
+                .isInstanceOf(SpreadsheetOperationException.class)
+                .hasMessage("The spreadsheet service is closed");
+    }
+
+    @Test
+    void closingThePluginClosesTheServiceAndIsIdempotent() {
+        runner.run(context -> {
+            SpreadsheetConnectorPlugin plugin = context.getBean(SpreadsheetConnectorPlugin.class);
+            SpreadsheetService service = context.getBean(SpreadsheetService.class);
+            plugin.close();
+            plugin.close();
+            assertThatThrownBy(() -> service.read(CSV, SpreadsheetService.ReadRequest.of(Format.CSV)))
+                    .isInstanceOf(SpreadsheetOperationException.class)
+                    .hasMessage("The spreadsheet service is closed");
+        });
     }
 }
