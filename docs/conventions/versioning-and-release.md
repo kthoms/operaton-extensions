@@ -42,7 +42,7 @@ release a pending patch first.
   given (`kinds`: all, java or clients); an unchanged extension is refused or skipped.
   Pushing to `main` releases nothing by itself.
 - **Registries**: Java artifacts go to Maven Central; clients to their registry (npm with
-  provenance, PyPI trusted publishing, crates.io, NuGet; Go and Bash need only the tag). The npm package is
+  provenance, PyPI trusted publishing, crates.io, NuGet, Packagist through a split repository; Go and Bash need only the tag). The npm package is
   published after the release by the `Publish npm` workflow, started by a maintainer with a
   one-time code from the npm account. Secrets and details:
   [repository-design.md](repository-design.md#release).

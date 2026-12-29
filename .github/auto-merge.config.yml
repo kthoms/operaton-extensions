@@ -59,6 +59,6 @@ auto-merge-rules:
 # not create labels); they are created once via the GitHub API / settings. Without them the label
 # based rules above never match.
 #
-# Note: client ecosystems (npm, pip, gomod, cargo, nuget; bash has none) on main and release, and Dependabot PRs on
+# Note: client ecosystems (npm, pip, gomod, cargo, nuget, composer; bash has none) on main and release, and Dependabot PRs on
 #       compatibility/* (new Operaton patches) on main and release, are not auto-merged: they
 #       need a human look.
