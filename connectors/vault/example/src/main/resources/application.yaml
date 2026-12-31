@@ -1,0 +1,30 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    history-level: full
+  extensions:
+    connector:
+      vault:
+        connections:
+          default:
+            # The development Vault of compose.yaml (plain http is accepted for loopback only).
+            # In production: https, and AppRole (auth-method: approle, approle.role-id/secret-id) from the environment.
+            address: ${VAULT_ADDR:http://127.0.0.1:8200}
+            token: ${VAULT_TOKEN:example-root-token}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

@@ -1,0 +1,26 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: vault
+kind: connector
+title: "HashiCorp Vault"
+shortDescription: "Encrypts, decrypts and signs data with HashiCorp Vault Transit and reads and writes KV v2 secrets from BPMN, with no plaintext in history."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "HashiCorp Vault" }
+  - { name: "OpenBao" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.vault", artifactId: vault-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.vault", artifactId: vault-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/vault/README.md"
