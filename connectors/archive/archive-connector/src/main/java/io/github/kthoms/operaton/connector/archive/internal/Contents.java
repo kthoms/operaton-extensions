@@ -39,9 +39,16 @@ public final class Contents {
         }
         if (value instanceof InputStream in) {
             try (in) {
-                byte[] bytes = in.readNBytes((int) (Math.min(limit, Integer.MAX_VALUE - 9L) + 1));
+                int cap = (int) (Math.min(limit, Integer.MAX_VALUE - 9L) + 1);
+                byte[] bytes = in.readNBytes(cap);
                 if (bytes.length > limit) {
                     throw tooLarge(what, limit, property);
+                }
+                if (bytes.length == cap) {
+                    // only reachable when the limit itself exceeds what one array holds: refuse instead of truncating
+                    throw new ArchiveConnectorException(
+                            "%s is larger than %d bytes, the most that one file can hold in memory (limit %s)"
+                                    .formatted(what, cap - 1, property));
                 }
                 return bytes;
             } catch (IOException e) {

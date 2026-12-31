@@ -143,4 +143,14 @@ class EntryPathsTest {
                 .hasMessage("Entry 6 has the same path as an earlier entry (compared ignoring case and"
                         + " Unicode normalization): duplicate paths are refused");
     }
+
+    @org.junit.jupiter.api.Test
+    void pathsThatNtfsAndApfsFoldTogetherAreDuplicates() {
+        EntryPaths sigma = new EntryPaths();
+        sigma.check("\u03c2.txt", "Entry 1", false);
+        assertThatThrownBy(() -> sigma.check("\u03c3.txt", "Entry 2", false)).hasMessageContaining("duplicate paths");
+        EntryPaths longS = new EntryPaths();
+        longS.check("\u017f.txt", "Entry 1", false);
+        assertThatThrownBy(() -> longS.check("s.txt", "Entry 2", false)).hasMessageContaining("duplicate paths");
+    }
 }

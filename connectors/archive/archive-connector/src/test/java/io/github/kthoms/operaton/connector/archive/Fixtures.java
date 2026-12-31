@@ -131,6 +131,75 @@ public final class Fixtures {
         return patched;
     }
 
+    /** A ZIP whose only entry has the given "made by" host and external attributes in its central directory record. */
+    public static byte[] zipWithAttributes(String name, int host, long attributes) {
+        byte[] zip = zip(name, text("x"));
+        int central = indexOf(zip, new byte[] {'P', 'K', 1, 2});
+        zip[central + 5] = (byte) host;
+        for (int i = 0; i < 4; i++) {
+            zip[central + 38 + i] = (byte) (attributes >>> (8 * i));
+        }
+        return zip;
+    }
+
+    /**
+     * Two complete ZIP archives in one file, each with its own central directory and end record: the first entry
+     * {@code a.txt} reads {@code GOOD} to a reader that stops at the first end record and {@code EVIL} to a tool that
+     * reads the last one.
+     */
+    public static byte[] zipSmuggled() {
+        byte[] good = zip("a.txt", text("GOOD"));
+        byte[] evil = zip("a.txt", text("EVIL"));
+        int central = indexOf(evil, new byte[] {'P', 'K', 1, 2});
+        int end = indexOf(evil, new byte[] {'P', 'K', 5, 6});
+        putU32(evil, central + 42, good.length);
+        putU32(evil, end + 16, getU32(evil, end + 16) + good.length);
+        byte[] both = new byte[good.length + evil.length];
+        System.arraycopy(good, 0, both, 0, good.length);
+        System.arraycopy(evil, 0, both, good.length, evil.length);
+        return both;
+    }
+
+    /** A valid ZIP written with zip64 records for every entry, to a seekable target or a plain stream. */
+    public static byte[] zip64(Map<String, byte[]> entries, boolean seekable) {
+        try {
+            if (seekable) {
+                org.apache.commons.compress.utils.SeekableInMemoryByteChannel channel =
+                        new org.apache.commons.compress.utils.SeekableInMemoryByteChannel();
+                try (ZipArchiveOutputStream zip = new ZipArchiveOutputStream(channel)) {
+                    writeZip64(zip, entries);
+                }
+                return java.util.Arrays.copyOf(channel.array(), (int) channel.size());
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (ZipArchiveOutputStream zip = new ZipArchiveOutputStream(out)) {
+                writeZip64(zip, entries);
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void writeZip64(ZipArchiveOutputStream zip, Map<String, byte[]> entries) throws IOException {
+        zip.setUseZip64(org.apache.commons.compress.archivers.zip.Zip64Mode.Always);
+        for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+            zip.putArchiveEntry(new ZipArchiveEntry(entry.getKey()));
+            zip.write(entry.getValue());
+            zip.closeArchiveEntry();
+        }
+    }
+
+    private static long getU32(byte[] data, int at) {
+        return u16(data, at) | (long) u16(data, at + 2) << 16;
+    }
+
+    private static void putU32(byte[] data, int at, long value) {
+        for (int i = 0; i < 4; i++) {
+            data[at + i] = (byte) (value >>> (8 * i));
+        }
+    }
+
     /** A valid ZIP with bytes in front of it, so that the central directory offset of its end record is wrong. */
     public static byte[] zipWithPrefix() {
         byte[] zip = zip("a.txt", text("a"));

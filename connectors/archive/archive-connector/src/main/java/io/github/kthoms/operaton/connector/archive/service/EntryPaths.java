@@ -79,9 +79,14 @@ final class EntryPaths {
         return path;
     }
 
-    /** The comparison key: NFC-normalized and lower-cased, so {@code A.txt}, {@code a.txt} and NFD forms collide. */
+    /**
+     * The comparison key: NFC-normalized and case-folded (upper, then lower case, which also folds {@code ς}/{@code σ}
+     * and {@code ſ}/{@code s} as NTFS and APFS do), so {@code A.txt}, {@code a.txt} and NFD forms collide.
+     */
     private static String key(String path) {
-        return Normalizer.normalize(path, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+        return Normalizer.normalize(path, Normalizer.Form.NFC)
+                .toUpperCase(Locale.ROOT)
+                .toLowerCase(Locale.ROOT);
     }
 
     static String normalize(String raw, String entry, boolean directory) {

@@ -326,8 +326,7 @@ class ArchiveServiceTest {
     @Test
     void anEntryHiddenFromTheCentralDirectoryIsRefused() {
         assertThatThrownBy(() -> service.extract(Fixtures.zipWithHiddenEntry(), null, "data"))
-                .hasMessage("The ZIP archive has more local entries than the 1 in its central directory: an entry is"
-                        + " hidden from one of them, which is refused");
+                .hasMessage("The ZIP archive's central directory is inconsistent with its end record or its entries");
         assertThatThrownBy(() -> service.list(Fixtures.zipWithPrefix(), null, "data"))
                 .hasMessage("The ZIP archive's central directory is inconsistent with its end record or its entries");
         assertThatThrownBy(() -> service.list(new byte[] {'P', 'K', 3, 4, 0, 0}, null, "data"))
@@ -524,5 +523,50 @@ class ArchiveServiceTest {
         return files.entrySet().stream()
                 .map(entry -> new NamedContent(entry.getKey(), entry.getValue()))
                 .toList();
+    }
+
+    @Test
+    void aSecondArchiveHiddenBehindTheFirstEndRecordIsRefused() {
+        assertThatThrownBy(() -> service.extract(Fixtures.zipSmuggled(), null, "data"))
+                .isInstanceOf(ArchiveConnectorException.class)
+                .hasMessageContaining("inconsistent");
+        assertThatThrownBy(() -> service.list(Fixtures.zipSmuggled(), null, "data"))
+                .isInstanceOf(ArchiveConnectorException.class);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 3, 5, 19})
+    void aLinkIsRefusedWhicheverHostMadeTheZip(int host) {
+        assertThatThrownBy(() -> service.list(Fixtures.zipWithAttributes("l", host, 0xa1ffL << 16), null, "data"))
+                .hasMessage("Entry 1 is a symbolic link: links are refused");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(longs = {0x1000, 0x2000, 0x6000, 0xc000})
+    void aZipDeviceFifoOrSocketIsRefused(long type) {
+        assertThatThrownBy(() -> service.list(Fixtures.zipWithAttributes("d", 3, (type | 0x1a4) << 16), null, "data"))
+                .hasMessage("Entry 1 is a device, FIFO or other special file: only files and directories are accepted");
+    }
+
+    @Test
+    void aRegularFileAndADirectoryWithUnixAttributesAreAccepted() {
+        assertThat(service.list(Fixtures.zipWithAttributes("f", 3, (0x8000L | 0x1a4) << 16), null, "data")
+                        .entries())
+                .hasSize(1);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void aValidZip64ArchiveIsListedAndExtracted(boolean seekable) {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("a.txt", text("alpha"));
+        entries.put("dir/b.bin", random(5000, 7));
+        Listing listing = service.extract(Fixtures.zip64(entries, seekable), null, "data");
+        assertThat(listing.entries()).extracting(ArchiveEntry::name).containsExactly("a.txt", "dir/b.bin");
+        assertThat(listing.files()).hasSize(2);
+        assertThat(listing.files().get(0).content()).isEqualTo(text("alpha"));
+        assertThat(listing.files().get(1).content()).isEqualTo(random(5000, 7));
+        assertThat(service.list(Fixtures.zip64(entries, seekable), null, "data").totalSize())
+                .isEqualTo(5005);
     }
 }

@@ -27,13 +27,17 @@ final class ZipCentralDirectory {
      * @param method the compression method code
      * @param compressedSize the compressed size, from the zip64 extra field when the record defers to it
      * @param size the uncompressed size, likewise
+     * @param localOffset the offset of the entry's local header, likewise
      */
-    record Record(byte[] rawName, int method, long compressedSize, long size) {}
+    record Record(byte[] rawName, int method, long compressedSize, long size, long localOffset) {}
 
     private static final int ZIP64_EXTRA = 0x0001;
     private static final int UNICODE_PATH_EXTRA = 0x7075;
     private static final long MAX_32 = 0xffffffffL;
 
+    private static final long LOCAL_HEADER = 0x04034b50L;
+    private static final long DATA_DESCRIPTOR = 0x08074b50L;
+    private static final int LOCAL_HEADER_SIZE = 30;
     private static final long CENTRAL_HEADER = 0x02014b50L;
     private static final long END_RECORD = 0x06054b50L;
     private static final long ZIP64_END_RECORD = 0x06064b50L;
@@ -41,9 +45,10 @@ final class ZipCentralDirectory {
     private static final int END_RECORD_SIZE = 22;
     private static final int MAX_COMMENT = 0xffff;
     private static final int CENTRAL_HEADER_SIZE = 46;
-    private static final int HOST_UNIX = 3;
     private static final int FILE_TYPE_MASK = 0xf000;
     private static final int FILE_TYPE_SYMLINK = 0xa000;
+    private static final int FILE_TYPE_REGULAR = 0x8000;
+    private static final int FILE_TYPE_DIRECTORY = 0x4000;
 
     private ZipCentralDirectory() {}
 
@@ -56,6 +61,7 @@ final class ZipCentralDirectory {
      */
     static List<Record> check(byte[] zip, int maxEntries) {
         int end = findEndRecord(zip);
+        long endRecordStart = end;
         long declared = u16(zip, end + 10);
         long size = u32(zip, end + 12);
         long offset = u32(zip, end + 16);
@@ -68,11 +74,25 @@ final class ZipCentralDirectory {
             if (record < 0 || record > zip.length - 56L || u32(zip, (int) record) != ZIP64_END_RECORD) {
                 throw inconsistent();
             }
+            endRecordStart = record;
             declared = u64(zip, (int) record + 32);
             size = u64(zip, (int) record + 40);
             offset = u64(zip, (int) record + 48);
+        } else {
+            // writers also emit zip64 end records whose 32-bit twins fit: the directory then ends at the zip64 record
+            int locator = end - 20;
+            if (locator >= 0 && u32(zip, locator) == ZIP64_LOCATOR) {
+                long record = u64(zip, locator + 8);
+                if (record >= 0 && record <= zip.length - 56L && u32(zip, (int) record) == ZIP64_END_RECORD) {
+                    endRecordStart = record;
+                }
+            }
         }
         if (offset < 0 || size < 0 || end(offset, size) > zip.length) {
+            throw inconsistent();
+        }
+        // the directory must end exactly where its end record starts: no bytes between them, so no second end record
+        if (end(offset, size) != endRecordStart) {
             throw inconsistent();
         }
         if (declared > maxEntries) {
@@ -90,15 +110,22 @@ final class ZipCentralDirectory {
             if (count > maxEntries) {
                 throw tooMany(maxEntries);
             }
-            int host = zip[position + 5] & 0xff;
             int flags = (int) u16(zip, position + 8);
             long attributes = u32(zip, position + 38);
             if ((flags & 0x01) != 0 || (flags & 0x40) != 0) {
                 throw new ArchiveConnectorException(
                         "Entry %d is encrypted: encrypted archives are refused".formatted(count));
             }
-            if (host == HOST_UNIX && ((attributes >>> 16) & FILE_TYPE_MASK) == FILE_TYPE_SYMLINK) {
+            // the Unix file type sits in the high 16 bits of the external attributes; tools read it whatever host
+            // the "made by" field names (Unix 3, macOS 19, ...), so it is checked for every host
+            long type = (attributes >>> 16) & FILE_TYPE_MASK;
+            if (type == FILE_TYPE_SYMLINK) {
                 throw new ArchiveConnectorException("Entry %d is a symbolic link: links are refused".formatted(count));
+            }
+            if (type != 0 && type != FILE_TYPE_REGULAR && type != FILE_TYPE_DIRECTORY) {
+                throw new ArchiveConnectorException(
+                        "Entry %d is a device, FIFO or other special file: only files and directories are accepted"
+                                .formatted(count));
             }
             int nameLength = (int) u16(zip, position + 28);
             int extraLength = (int) u16(zip, position + 30);
@@ -117,16 +144,63 @@ final class ZipCentralDirectory {
                     nameLength > 0 && rawName[nameLength - 1] == '/');
             long compressed = u32(zip, position + 20);
             long uncompressed = u32(zip, position + 24);
-            long[] sizes = extras(zip, extra, extra + extraLength, uncompressed == MAX_32, compressed == MAX_32, count);
+            long local = u32(zip, position + 42);
+            long[] sizes = extras(
+                    zip,
+                    extra,
+                    extra + extraLength,
+                    uncompressed == MAX_32,
+                    compressed == MAX_32,
+                    local == MAX_32,
+                    count);
             uncompressed = sizes[0] < 0 ? uncompressed : sizes[0];
             compressed = sizes[1] < 0 ? compressed : sizes[1];
-            records.add(new Record(rawName, (int) u16(zip, position + 10), compressed, uncompressed));
+            local = sizes[2] < 0 ? local : sizes[2];
+            records.add(new Record(rawName, (int) u16(zip, position + 10), compressed, uncompressed, local));
             position = next;
         }
-        if (count != declared) {
+        if (count != declared || position != limit) {
             throw inconsistent();
         }
+        checkLocalHeaders(zip, records, offset);
         return records;
+    }
+
+    /**
+     * The local entries must be exactly the central directory's records, back to back from offset 0 to the start of
+     * the central directory: every record's local header lies where the previous entry ends, so the streaming reader
+     * and a tool that reads the central directory see the same bytes, and no second set of entries (with its own
+     * central directory and end record) can hide in the file.
+     */
+    private static void checkLocalHeaders(byte[] zip, List<Record> records, long directoryOffset) {
+        List<Long> allowed = List.of(0L);
+        for (Record record : records) {
+            long at = record.localOffset();
+            if (!allowed.contains(at)
+                    || at < 0
+                    || at + LOCAL_HEADER_SIZE > zip.length
+                    || u32(zip, (int) at) != LOCAL_HEADER) {
+                throw inconsistent();
+            }
+            int base = (int) at;
+            int flags = (int) u16(zip, base + 6);
+            long data = at + LOCAL_HEADER_SIZE + u16(zip, base + 26) + u16(zip, base + 28);
+            long after = data + record.compressedSize();
+            if (data < 0 || after < data || after > directoryOffset) {
+                throw inconsistent();
+            }
+            if ((flags & 0x08) == 0) {
+                allowed = List.of(after);
+            } else {
+                // a data descriptor: crc and two sizes of 4 or 8 bytes, with or without the signature
+                boolean signed = after + 4 <= zip.length && u32(zip, (int) after) == DATA_DESCRIPTOR;
+                long start = signed ? after + 4 : after;
+                allowed = List.of(start + 12, start + 20);
+            }
+        }
+        if (!allowed.contains(directoryOffset)) {
+            throw inconsistent();
+        }
     }
 
     /** {@code offset + size}, refusing an overflow as an inconsistent archive. */
@@ -139,13 +213,14 @@ final class ZipCentralDirectory {
     }
 
     /**
-     * Walks the extra fields of a record: returns the sizes from the zip64 extended information field,
-     * {uncompressed, compressed}, -1 for a size the record does not defer to it (the field holds only the values whose
-     * header field is 0xffffffff, in that order); checks the name of a Unicode path field (0x7075) like the record's
+     * Walks the extra fields of a record: returns the values from the zip64 extended information field,
+     * {uncompressed, compressed, local header offset}, -1 for a value the record does not defer to it (the field holds
+     * only the values whose header field is 0xffffffff, in that order); checks the name of a Unicode path field (0x7075) like the record's
      * own name, because some tools unpack by that name.
      */
-    private static long[] extras(byte[] zip, int from, int to, boolean uncompressed, boolean compressed, int entry) {
-        long[] sizes = {-1, -1};
+    private static long[] extras(
+            byte[] zip, int from, int to, boolean uncompressed, boolean compressed, boolean offset, int entry) {
+        long[] sizes = {-1, -1, -1};
         boolean zip64 = false;
         int at = from;
         while (at + 4 <= to) {
@@ -164,6 +239,10 @@ final class ZipCentralDirectory {
                 }
                 if (compressed) {
                     sizes[1] = zip64Value(zip, field, data + length);
+                    field += 8;
+                }
+                if (offset) {
+                    sizes[2] = zip64Value(zip, field, data + length);
                 }
             } else if (id == UNICODE_PATH_EXTRA && length > 5) {
                 String name = new String(zip, data + 5, length - 5, StandardCharsets.UTF_8);
@@ -171,7 +250,7 @@ final class ZipCentralDirectory {
             }
             at = data + length;
         }
-        if ((uncompressed || compressed) && !zip64) {
+        if ((uncompressed || compressed || offset) && !zip64) {
             throw inconsistent();
         }
         return sizes;
