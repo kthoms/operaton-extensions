@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 77 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 78 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -82,6 +82,7 @@ yet shows its status, "Incubating".
 | [Google Cloud Storage Connector](connectors/gcs/README.md) | Uploads, downloads, lists, copies and deletes objects and creates signed URLs on Google Cloud Storage from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Workspace connector](connectors/google-workspace/README.md) | Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [GraphQL connector](connectors/graphql/README.md) | Sends GraphQL queries and mutations with variables to GraphQL endpoints from BPMN service tasks, maps the data to process variables with JSON pointers and turns GraphQL errors, partial data included, into BPMN errors. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [HashiCorp Vault](connectors/vault/README.md) | Encrypts, decrypts, rewraps, signs, verifies and HMACs data with the HashiCorp Vault Transit engine and reads, writes and deletes KV v2 secrets from BPMN service tasks, keeping decrypted values out of process variables and history. | 2.0, 2.1, 2.2 | Incubating |
 | [HubSpot connector](connectors/hubspot/README.md) | Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [iCalendar connector](connectors/ical/README.md) | Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs or CalDAV servers in BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [InfluxDB connector](connectors/influxdb/README.md) | Write points, run Flux queries and delete data in InfluxDB 2.x from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
