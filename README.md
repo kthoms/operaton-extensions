@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 81 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 84 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -57,6 +57,7 @@ yet shows its status, "Incubating".
 | [AMQP connector](connectors/amqp/README.md) | Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Camel connector](connectors/camel/README.md) | Connect Apache Camel to Operaton processes: send process variables to any Camel endpoint from a service task, and start processes, correlate messages, signal and work external tasks from Camel routes with the operaton-bpm component. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Cassandra connector](connectors/cassandra/README.md) | Run parameterised CQL statements, lightweight transactions and batches against Apache Cassandra from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Apache CouchDB connector](connectors/couchdb/README.md) | Create, read, update, delete and query (Mango and views) documents in Apache CouchDB from BPMN service tasks, with revision conflicts mapped to BPMN errors. | 2.0, 2.1, 2.2 | Incubating |
 | [Apache Pulsar connector](connectors/pulsar/README.md) | Produce to Apache Pulsar topics from BPMN after the engine transaction commits, and start processes or correlate messages from Pulsar subscriptions, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Solr](connectors/solr/README.md) | Index, atomically update, delete and query documents in Apache Solr collections from BPMN service tasks, with query results and facets mapped to process variables. | 2.0, 2.1, 2.2 | Incubating |
 | [Apache Tika connector](connectors/tika/README.md) | Detect the media type of documents and extract their text, metadata and language with Apache Tika in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -68,6 +69,7 @@ yet shows its status, "Incubating".
 | [Azure Event Hubs connector](connectors/azure-eventhubs/README.md) | Send events to Azure Event Hubs from BPMN after the engine transaction commits, and start processes or correlate messages from event hubs with checkpoints taken only after the engine committed. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Azure Queue Storage connector](connectors/azure-storage-queue/README.md) | Sends messages to Azure Queue Storage after the engine transaction commits and starts processes or correlates messages from queue messages. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Azure Service Bus connector](connectors/azure-service-bus/README.md) | Send to Azure Service Bus queues and topics from BPMN after the engine transaction commits, and start processes or correlate messages from queues and topic subscriptions. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Barcode and QR Code](connectors/barcode/README.md) | Generate QR codes and 1D/2D barcodes as PNG or SVG images and decode barcodes from scanned images in service tasks. | 2.0, 2.1, 2.2 | Incubating |
 | [BigQuery Connector](connectors/bigquery/README.md) | Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Chat Connector](connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [CloudEvents connector](connectors/cloudevents/README.md) | Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
@@ -92,6 +94,7 @@ yet shows its status, "Incubating".
 | [JDBC connector](connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Jira connector](connectors/jira/README.md) | Creates, reads, updates, searches, transitions, comments on and assigns Jira issues (Jira Cloud and Data Center) from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [JMS connector](connectors/jms/README.md) | Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [JSON Web Token connector](connectors/jwt/README.md) | Signs, verifies, encrypts and decrypts JSON Web Tokens (JWS and JWE) in BPMN service tasks with named keys from configuration or a JWKS endpoint, and decodes tokens without verification, flagged as unverified. | 2.0, 2.1, 2.2 | Incubating |
 | [Kafka connector](connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Kubernetes Job](connectors/kubernetes-job/README.md) | Runs a Kubernetes Job from a BPMN service task and continues the process when it finishes, with success and failure mapping, a bounded log tail and cleanup. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [LDAP connector](connectors/ldap/README.md) | Search, read, add, modify, delete and authenticate entries in an LDAP directory from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

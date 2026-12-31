@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_couchdb_long_text" targetNamespace="http://operaton.org/extensions/couchdb/test">
+  <bpmn:process id="long-text" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="store"/>
+    <bpmn:serviceTask id="store" name="Store document">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-put</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">${connection}</operaton:inputParameter>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${docId}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"kind": "long-text"}</operaton:inputParameter>
+            <operaton:outputParameter name="savedId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="store" targetRef="find"/>
+    <bpmn:serviceTask id="find" name="Find without index">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-find</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">${findConnection}</operaton:inputParameter>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="selector">{"kind": "long-text"}</operaton:inputParameter>
+            <operaton:outputParameter name="findWarning">${warning}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="find" targetRef="wait"/>
+    <bpmn:userTask id="wait"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+  <bpmn:process id="long-text-in-document" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start2"/>
+    <bpmn:sequenceFlow id="g1" sourceRef="start2" targetRef="storeWithId"/>
+    <bpmn:serviceTask id="storeWithId" name="Store document with its _id">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-put</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">${connection}</operaton:inputParameter>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"_id": {"$param": "docId"}, "kind": "long-text"}</operaton:inputParameter>
+            <operaton:inputParameter name="docId">${docId}</operaton:inputParameter>
+            <operaton:outputParameter name="savedId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="g2" sourceRef="storeWithId" targetRef="end2"/>
+    <bpmn:endEvent id="end2"/>
+  </bpmn:process>
+</bpmn:definitions>
