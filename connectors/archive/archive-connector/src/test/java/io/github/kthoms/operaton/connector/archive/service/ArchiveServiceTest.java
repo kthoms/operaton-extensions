@@ -364,6 +364,46 @@ class ArchiveServiceTest {
     }
 
     @Test
+    void maxConcurrentParsesIsBoundedTo1000AndTheLargestValueStillCloses() {
+        try (ArchiveService largest =
+                new ArchiveService(new ArchiveSettings(1000, 10, 1000, 1000, 100, 30_000, 1000))) {
+            assertThat(largest.availableSlots()).isEqualTo(1000);
+            assertThat(largest.list(Fixtures.zip("a.txt", text("a")), null, "data")
+                            .fileCount())
+                    .isEqualTo(1);
+            largest.close();
+            assertThatThrownBy(() -> largest.list(Fixtures.zip("a.txt", text("a")), null, "data"))
+                    .hasMessage("The archive service is closed");
+        }
+        assertThatThrownBy(() -> new ArchiveSettings(1, 1, 1, 1, 1, 1, 1001))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("max-concurrent-parses of the archive connector must be at most 1000, got 1001");
+        assertThatThrownBy(() -> new ArchiveSettings(1, 1, 1, 1, 1, 1, Integer.MAX_VALUE))
+                .hasMessage("max-concurrent-parses of the archive connector must be at most 1000, got "
+                        + Integer.MAX_VALUE);
+    }
+
+    @Test
+    void theLargestLimitsDoNotOverflow() {
+        try (ArchiveService unbounded = new ArchiveService(new ArchiveSettings(
+                Long.MAX_VALUE,
+                Integer.MAX_VALUE,
+                Long.MAX_VALUE,
+                Long.MAX_VALUE,
+                Integer.MAX_VALUE,
+                Long.MAX_VALUE,
+                1))) {
+            byte[] zip = Fixtures.zip("blank.txt", zeros(3 * 1024 * 1024));
+            Listing listing = unbounded.extract(zip, null, "data");
+            assertThat(listing.totalSize()).isEqualTo(3L * 1024 * 1024);
+            assertThat(unbounded
+                            .create(ArchiveFormat.TAR, List.of(new NamedContent("a", text("a"))))
+                            .entryCount())
+                    .isEqualTo(1);
+        }
+    }
+
+    @Test
     void aClosedServiceRefusesEveryOperation() {
         byte[] zip = Fixtures.zip("a.txt", text("a"));
         service.close();

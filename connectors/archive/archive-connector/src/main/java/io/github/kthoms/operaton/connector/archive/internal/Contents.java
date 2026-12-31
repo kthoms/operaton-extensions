@@ -39,7 +39,7 @@ public final class Contents {
         }
         if (value instanceof InputStream in) {
             try (in) {
-                byte[] bytes = in.readNBytes((int) Math.min(limit + 1, Integer.MAX_VALUE - 8L));
+                byte[] bytes = in.readNBytes((int) (Math.min(limit, Integer.MAX_VALUE - 9L) + 1));
                 if (bytes.length > limit) {
                     throw tooLarge(what, limit, property);
                 }

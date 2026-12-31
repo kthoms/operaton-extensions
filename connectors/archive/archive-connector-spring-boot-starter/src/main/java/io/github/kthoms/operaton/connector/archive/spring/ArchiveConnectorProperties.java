@@ -14,8 +14,8 @@ import org.springframework.util.unit.DataSize;
  * Properties {@code operaton.extensions.connector.archive.*}; they only map onto the plugin's settings, which the
  * plugin validates (CFG-2). The defaults are the plugin's.
  */
-@ConfigurationProperties(prefix = ArchiveProperties.PREFIX)
-public class ArchiveProperties {
+@ConfigurationProperties(prefix = ArchiveConnectorProperties.PREFIX)
+public class ArchiveConnectorProperties {
 
     /** The property prefix. */
     public static final String PREFIX = "operaton.extensions.connector.archive";
@@ -41,7 +41,7 @@ public class ArchiveProperties {
     /** The longest one operation may take, waiting for a free slot included; a bare number is milliseconds. */
     private Duration parseTimeout = Duration.ofMillis(ArchiveSettings.DEFAULT_PARSE_TIMEOUT_MILLIS);
 
-    /** The largest number of operations that run at the same time in this engine. */
+    /** The largest number of operations that run at the same time in this engine, 1 to 1000. */
     private int maxConcurrentParses = ArchiveSettings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     public boolean isEnabled() {

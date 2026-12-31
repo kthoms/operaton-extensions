@@ -73,6 +73,8 @@ Shared engine or distribution: put `archive-connector` and its dependencies (`co
 
 Three connectors, `archive-create`, `archive-extract` and `archive-list`, and a delegate for each: `${archiveCreate}`, `${archiveExtract}`, `${archiveList}`.
 
+A process author reaches no system outside the engine with them: they read and write only process variables and the archive bytes passed in, open no network connection and no file, and take no credentials.
+
 ### Create an archive
 
 ```xml
@@ -173,7 +175,7 @@ Outputs: `archive-create`: `archive` (file value), `entryCount`, `size` (bytes).
 
 ## Configuration
 
-Spring Boot properties under `operaton.extensions.connector.archive`; the plugin has a setter for each (`setMaxArchiveBytes`, `setMaxEntries`, `setMaxEntryBytes`, `setMaxTotalBytes`, `setMaxCompressionRatio`, `setParseTimeoutMillis`, `setMaxConcurrentParses`, in bytes and milliseconds). The plugin validates its configuration when the engine starts (a limit below 1 stops the start, naming the property) and is frozen from then on: a setter called after that throws an `IllegalStateException`.
+Spring Boot properties under `operaton.extensions.connector.archive`; the plugin has a setter for each (`setMaxArchiveBytes`, `setMaxEntries`, `setMaxEntryBytes`, `setMaxTotalBytes`, `setMaxCompressionRatio`, `setParseTimeoutMillis`, `setMaxConcurrentParses`, in bytes and milliseconds). The plugin validates its configuration when the engine starts (a limit below 1, or `max-concurrent-parses` above 1000, stops the start, naming the property) and is frozen from then on: a setter called after that throws an `IllegalStateException`.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -184,7 +186,7 @@ Spring Boot properties under `operaton.extensions.connector.archive`; the plugin
 | `max-total-size` | data size | `100MB` | Largest uncompressed size of all entries of one archive together. Minimum 1 byte. |
 | `max-compression-ratio` | integer | `100` | Largest ratio of uncompressed to compressed bytes an archive may expand by, checked once more than 1 MiB were expanded. Minimum 1. |
 | `parse-timeout` | duration | `30s` | The longest one call may take, waiting for a free slot included; longer fails the call and cancels it. Minimum 1 ms. In Spring use a unit (`30s`, `2m`); a bare number is milliseconds (plugin: `parseTimeoutMillis`). |
-| `max-concurrent-parses` | integer | `4` | Largest number of calls (create, extract, list) that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. Minimum 1. |
+| `max-concurrent-parses` | integer | `4` | Largest number of calls (create, extract, list) that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. 1 to 1000. |
 
 Plugin only: `registerDelegateBeans` (boolean, default `true`): whether `preInit` adds the delegates to the engine's expression beans (`ProcessEngineConfigurationImpl#getBeans()`); the starter sets it to `false` and declares Spring beans instead.
 

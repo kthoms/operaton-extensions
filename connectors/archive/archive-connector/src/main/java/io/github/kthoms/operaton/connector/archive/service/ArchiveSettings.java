@@ -14,7 +14,8 @@ package io.github.kthoms.operaton.connector.archive.service;
  * @param maxCompressionRatio the largest ratio of uncompressed to compressed bytes an archive may expand by, at least
  *     1; checked once more than {@value #RATIO_CHECK_MIN_BYTES} bytes were expanded
  * @param parseTimeoutMillis the longest one operation may take, waiting for a free slot included, at least 1
- * @param maxConcurrentParses the largest number of operations that run at the same time, at least 1
+ * @param maxConcurrentParses the largest number of operations that run at the same time, 1 to
+ *     {@value #MAX_CONCURRENT_PARSES_LIMIT}
  */
 public record ArchiveSettings(
         long maxArchiveBytes,
@@ -47,6 +48,12 @@ public record ArchiveSettings(
     public static final int DEFAULT_MAX_CONCURRENT_PARSES = 4;
 
     /**
+     * Upper bound of {@code maxConcurrentParses}: a slot holds an archive and its expanded content in memory, and
+     * closing the service wakes waiting callers by releasing more permits than any configured count.
+     */
+    public static final int MAX_CONCURRENT_PARSES_LIMIT = 1000;
+
+    /**
      * The compression ratio is checked only once more than this many bytes (1 MiB) were expanded: small, highly
      * repetitive files (a page of blanks) legitimately compress by more than any sensible ratio.
      */
@@ -60,6 +67,11 @@ public record ArchiveSettings(
         positive("max-compression-ratio", maxCompressionRatio);
         positive("parse-timeout", parseTimeoutMillis);
         positive("max-concurrent-parses", maxConcurrentParses);
+        if (maxConcurrentParses > MAX_CONCURRENT_PARSES_LIMIT) {
+            throw new IllegalArgumentException(
+                    "max-concurrent-parses of the archive connector must be at most %d, got %d"
+                            .formatted(MAX_CONCURRENT_PARSES_LIMIT, maxConcurrentParses));
+        }
     }
 
     /** The documented defaults. */

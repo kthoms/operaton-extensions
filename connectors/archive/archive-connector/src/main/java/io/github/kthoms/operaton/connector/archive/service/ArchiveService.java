@@ -33,6 +33,7 @@ import org.slf4j.LoggerFactory;
 public final class ArchiveService implements AutoCloseable {
 
     private static final String CLOSED = "The archive service is closed";
+    /** Released on close to wake every waiting caller; above any configured slot count, far below the semaphore's limit. */
     private static final int CLOSE_PERMITS = 1_000_000;
 
     private static final Logger LOG = LoggerFactory.getLogger(ArchiveService.class);

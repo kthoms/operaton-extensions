@@ -26,19 +26,20 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /** Property binding, the switch, the conditional beans and the plugin in a real engine (TEST-11). */
-class ArchiveAutoConfigurationTest {
+class ArchiveConnectorAutoConfigurationTest {
 
-    private static final String PREFIX = ArchiveProperties.PREFIX + ".";
+    private static final String PREFIX = ArchiveConnectorProperties.PREFIX + ".";
 
-    private final ApplicationContextRunner runner =
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(ArchiveAutoConfiguration.class));
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(ArchiveConnectorAutoConfiguration.class));
 
     @Test
     void registersThePluginByDefault() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(ArchivePlugin.class).hasBean("archivePlugin");
-            assertThat(context.getBean(ArchiveProperties.class).isEnabled()).isTrue();
+            assertThat(context.getBean(ArchiveConnectorProperties.class).isEnabled())
+                    .isTrue();
         });
     }
 
@@ -86,7 +87,7 @@ class ArchiveAutoConfigurationTest {
                                 .settings()
                                 .parseTimeoutMillis())
                         .isEqualTo(1500));
-        assertThat(ArchiveProperties.millis(java.time.Duration.ofSeconds(Long.MAX_VALUE)))
+        assertThat(ArchiveConnectorProperties.millis(java.time.Duration.ofSeconds(Long.MAX_VALUE)))
                 .isEqualTo(Long.MAX_VALUE);
     }
 
@@ -110,6 +111,25 @@ class ArchiveAutoConfigurationTest {
     }
 
     @Test
+    void maxConcurrentParsesIsBoundedTo1000() {
+        runner.withPropertyValues(PREFIX + "max-concurrent-parses=1000").run(context -> {
+            assertThat(context).hasNotFailed();
+            ArchivePlugin plugin = context.getBean(ArchivePlugin.class);
+            assertThat(plugin.getService().settings().maxConcurrentParses()).isEqualTo(1000);
+            plugin.close();
+        });
+        for (String tooMany : new String[] {"1001", String.valueOf(Integer.MAX_VALUE)}) {
+            runner.withPropertyValues(PREFIX + "max-concurrent-parses=" + tooMany)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(
+                                    "max-concurrent-parses of the archive connector must be at most 1000, got "
+                                            + tooMany));
+        }
+    }
+
+    @Test
     void canBeSwitchedOff() {
         runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
@@ -123,7 +143,8 @@ class ArchiveAutoConfigurationTest {
         runner.withPropertyValues(PREFIX + "enabled=true").run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(ArchivePlugin.class);
-            assertThat(context.getBean(ArchiveProperties.class).isEnabled()).isTrue();
+            assertThat(context.getBean(ArchiveConnectorProperties.class).isEnabled())
+                    .isTrue();
         });
     }
 

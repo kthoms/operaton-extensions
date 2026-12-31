@@ -24,9 +24,9 @@ import org.springframework.context.annotation.Bean;
  */
 @AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
 @ConditionalOnClass(ArchivePlugin.class)
-@ConditionalOnProperty(prefix = ArchiveProperties.PREFIX, name = "enabled", matchIfMissing = true)
-@EnableConfigurationProperties(ArchiveProperties.class)
-public class ArchiveAutoConfiguration {
+@ConditionalOnProperty(prefix = ArchiveConnectorProperties.PREFIX, name = "enabled", matchIfMissing = true)
+@EnableConfigurationProperties(ArchiveConnectorProperties.class)
+public class ArchiveConnectorAutoConfiguration {
 
     /**
      * The engine plugin; a bean of the application's own replaces it.
@@ -36,7 +36,7 @@ public class ArchiveAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public ArchivePlugin archivePlugin(ArchiveProperties properties) {
+    public ArchivePlugin archivePlugin(ArchiveConnectorProperties properties) {
         return properties.toPlugin();
     }
 

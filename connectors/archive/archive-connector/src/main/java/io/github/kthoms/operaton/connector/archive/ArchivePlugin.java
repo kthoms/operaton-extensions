@@ -103,7 +103,10 @@ public class ArchivePlugin extends AbstractProcessEnginePlugin implements AutoCl
         this.parseTimeoutMillis = parseTimeoutMillis;
     }
 
-    /** The largest number of operations that run at the same time in this engine; default 4. */
+    /**
+     * The largest number of operations that run at the same time in this engine; 1 to 1000, default 4. A value
+     * outside the range stops the engine start, naming {@code max-concurrent-parses}.
+     */
     public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
         checkNotFrozen();
         this.maxConcurrentParses = maxConcurrentParses;
