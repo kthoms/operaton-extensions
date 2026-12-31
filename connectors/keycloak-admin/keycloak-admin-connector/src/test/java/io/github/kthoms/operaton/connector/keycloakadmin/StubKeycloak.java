@@ -41,6 +41,10 @@ final class StubKeycloak implements AutoCloseable {
 
     volatile int tokenStatus = 200;
     volatile long expiresIn = 300;
+    /** When set, the token endpoint answers this body with 200 instead of a valid token. */
+    volatile String tokenBody;
+    /** How long the token endpoint holds a request before it answers. */
+    volatile long tokenDelayMillis;
 
     StubKeycloak() {
         try {
@@ -73,6 +77,18 @@ final class StubKeycloak implements AutoCloseable {
     private void token(HttpExchange exchange) throws IOException {
         exchange.getRequestBody().readAllBytes();
         tokenPaths.add(exchange.getRequestURI().getRawPath());
+        if (tokenDelayMillis > 0) {
+            try {
+                Thread.sleep(tokenDelayMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted", e);
+            }
+        }
+        if (tokenBody != null) {
+            respond(exchange, 200, tokenBody);
+            return;
+        }
         if (tokenStatus != 200) {
             respond(
                     exchange,

@@ -14,9 +14,10 @@ import org.slf4j.LoggerFactory;
  * Turns a non-2xx answer of the Admin REST API into a {@link KeycloakAdminApiException}. Keycloak answers
  * errors as {@code {"errorMessage": "..."}} (admin resources) or {@code {"error": "...", "error_description":
  * "..."}} (OAuth endpoints and some admin errors). The message quotes that text only when it is a short plain
- * sentence of letters, spaces and simple punctuation, so a text that echoes a user name, an email address or
- * an id (which contain digits, {@code @} or other characters) never reaches the incident message stored in
- * the engine database; the full text stays in {@link KeycloakAdminApiException#getDetail()}.
+ * sentence of letters, spaces and simple punctuation, so a text that echoes an email address or an id (which
+ * contain digits, {@code @} or other characters) does not reach the incident message stored in the engine
+ * database. This is a character filter, not a guarantee: a text that echoes a name made of letters only passes.
+ * The full text stays in {@link KeycloakAdminApiException#getDetail()}.
  */
 final class Failures {
 

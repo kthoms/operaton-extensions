@@ -184,9 +184,10 @@ For both, a name that looks like a credential or an endpoint fails the call. Exa
 
 What a process author can reach: only the Keycloak realm of the connections configured by name (the model cannot choose the host or the realm), with the rights of that connection's service account, restricted further by `allowed-roles` and `allowed-group-paths` when set.
 
-- **Names built from process data.** A model that builds a group path or role name from a variable (`/departments/${department}`) lets whoever sets the variable choose among all groups and roles the service account may grant. Validate the variable in the model, and set `allowed-group-paths` and `allowed-roles` on the connection so that only the intended groups and roles can be granted, whatever the variable holds. While `allowed-group-paths` is set, groups must be given as paths, not ids.
+- **Names built from process data.** A model that builds a group path or role name from a variable (`/departments/${department}`) lets whoever sets the variable choose among all groups and roles the service account may grant. Validate the variable in the model, and set `allowed-group-paths` and `allowed-roles` on the connection so that only the intended groups and roles can be granted, whatever the variable holds. `allowed-roles` compares role *names* only: an entry matches the role of that name in every client and the realm role of that name, and a composite role on the list also grants the roles it contains. While `allowed-group-paths` is set, groups must be given as paths, not ids.
 - **`emailVerified`.** Other systems trust a verified email to link or sign in an account. Setting it to `true` from process data is refused unless the connection sets `allow-email-verified=true`. Leave it off unless the model's authors are trusted with that.
 - **Free attributes.** `attributes` on create and update can set any attribute the realm's user profile allows, including ones that applications use for authorization. The guard is Keycloak's user profile: declare the attributes with the permissions you intend (administrator-only for the sensitive ones) and keep *Unmanaged attributes* disabled where you can.
+- **Which user.** Delete, disable, update and logout accept any user of the realm, including the connection's own service-account user (`service-account-<client-id>`) and, when `realm` or `auth-realm` is `master`, administrators. A model that takes the user from process data can lock the connector out or disable an administrator; validate the user in the model, and give the service account only the realm-management roles the models need.
 - **Redirect URIs.** The actions email's `redirectUri` is checked by Keycloak against the valid redirect URIs of `client`. A wildcard such as `https://*` or `https://app.example.com/*` lets a process (or an attacker who controls the variable) send the user's one-time link to another page; register exact URIs.
 - **Link lifetime.** `lifespan` is capped at seven days.
 - **Personal data in variables.** `keycloak-admin-user-find` returns the whole user record as `userJson`, and the other results hold user ids. These are personal data in a process variable and the history. Map only what a later step needs, and use a transient variable or a short history time to live for the rest.
@@ -241,7 +242,7 @@ Parameters marked \* are required. "The user\*" means exactly one of `userId` an
 
 ### Errors
 
-Every failure is an exception whose message names the operation, the realm, the connection and the HTTP status. The message never contains the client secret, an access token, the user name, the email or other input values, because the incident message is stored in the engine database and shown in Cockpit. Keycloak's `errorMessage` is quoted only when it is a short plain sentence, such as "User exists with same username". A failed service task fails its job, and the job retry cycle decides what happens next.
+Every failure is an exception whose message names the operation, the realm, the connection and the HTTP status. The message never contains the client secret, an access token or the input values of the call, because the incident message is stored in the engine database and shown in Cockpit. Keycloak's `errorMessage` is quoted only when it is a short sentence of letters and simple punctuation, such as "User exists with same username". That is a character filter: a text with digits or an `@` (an email address, an id) is left out, but a text that echoes a name made of letters only would pass. A failed service task fails its job, and the job retry cycle decides what happens next.
 
 A failure can be handled in the model instead. Set `bpmnErrorOn` to a list of these kinds:
 
@@ -273,7 +274,7 @@ The connector itself never repeats create, delete or the execute-actions email a
 
 ### Retries and timeouts
 
-**429 answers.** Keycloak answers 429 when a rate limiter in front of it, or its brute-force detection, refuses a call. The connector waits for the time in `Retry-After`; without that header it backs off exponentially. It retries up to `max-retries` times, but only when the wait is at most `max-retry-wait` (default 5 seconds). A longer wait fails the call at once, and the job retry cycle takes over.
+**429 answers.** A 429 is read as "the call was refused before it was carried out", which is what a rate limiter in front of Keycloak does; that is why it is the one answer that is also retried for create and the execute-actions email. A proxy that forwards the request and then answers 429 can therefore cause a duplicate email (a repeated create fails with 409), at most `max-retries` times per send. The connector waits for the time in `Retry-After`; without that header it backs off exponentially. It retries up to `max-retries` times, but only when the wait is at most `max-retry-wait` (default 5 seconds). A longer wait fails the call at once, and the job retry cycle takes over.
 
 **Server errors and I/O failures** (502, 503, 504) are retried only for the operations whose repeat has the same effect.
 
@@ -281,7 +282,7 @@ The connector itself never repeats create, delete or the execute-actions email a
 
 **Redirects** are never followed, so that the token does not leave the configured server.
 
-**Timeouts.** `request-timeout` is a deadline for the whole answer, headers and body. `max-call-duration` bounds the whole connector call: the token request, the API requests, their retries and the waits between them. When `max-call-duration` exceeds the job executor's lock time, the plugin logs a warning at startup, because another node could then run the same job again.
+**Timeouts.** `request-timeout` is a deadline for the whole answer, headers and body. `max-call-duration` bounds the whole connector call: the token request, the wait for the token request of another call on the same connection, the API requests, their retries and the waits between them. When `max-call-duration` exceeds the job executor's lock time, the plugin logs a warning at startup, because another node could then run the same job again.
 
 ## Configuration
 
@@ -297,7 +298,7 @@ These are the properties of the Spring Boot starter, under `operaton.extensions.
 | `connections.<name>.realm` | | The realm whose users are managed. One connection serves one realm. |
 | `connections.<name>.auth-realm` | the `realm` | The realm of the service-account client, for example `master`. |
 | `connections.<name>.client-id` | | The confidential client whose service account calls the API. |
-| `connections.<name>.allowed-roles` | empty (every role) | The role names, realm or client roles, that processes may add or remove through this connection. Compared exactly; checked before the call. A property text separates entries at commas, so a name with a comma needs the plugin setter. |
+| `connections.<name>.allowed-roles` | empty (every role) | The role names, realm or client roles, that processes may add or remove through this connection. Compared exactly, by name only: it matches that role of every client and the realm role (see [Security](#security)); checked before the call. A property text separates entries at commas, so a name with a comma needs the plugin setter. |
 | `connections.<name>.allowed-group-paths` | empty (every group) | The group paths that processes may add users to or remove them from. Compared exactly; checked before the call. While set, group ids are refused. |
 | `connections.<name>.allow-email-verified` | `false` | Lets a process set `emailVerified=true` on create and update. See [Security](#security). |
 | `connections.<name>.client-secret` | | The client's secret. Keep it in the environment (`client-secret: ${KEYCLOAK_CLIENT_SECRET}`), never in the model or a process variable. |
@@ -376,7 +377,7 @@ These were made without asking and are open to change:
 - **The client of a client role is the `client` parameter**, because `clientId` is refused as a credential name.
 - **Update and disable read, merge and write the user**, because Keycloak's `PUT` replaces the whole representation. Attributes are merged by name.
 - **The connector never repeats create, delete or the execute-actions email** after a server error or a lost answer, because their repeat gives a different result (409, 404, a second email).
-- **A name is one name.** `groups` and `roles` are never split at commas, and `.` and `..` are refused as path segments, because process data reaches them. `allowed-roles` and `allowed-group-paths` are opt-in so that existing models keep working, and `allow-email-verified` is off by default for the same reason in the other direction.
+- **A name is one name.** `groups` and `roles` are never split at commas, and `.` and `..` are refused as path segments, because process data reaches them. `allowed-roles` and `allowed-group-paths` are opt-in (an empty list allows everything), and `allow-email-verified` is off by default.
 - **403 is never a BPMN error**: it means a missing realm-management role, which is a configuration error.
 - **Find answers `found = false` without the other keys**, instead of empty defaults, so a model cannot mistake a missing user for one with empty fields.
 - **A create whose answer has no `Location` header** logs a warning and leaves `userId` unset, instead of failing a call that created the user and would then repeat it. Keycloak always sends the header; a proxy might strip it.

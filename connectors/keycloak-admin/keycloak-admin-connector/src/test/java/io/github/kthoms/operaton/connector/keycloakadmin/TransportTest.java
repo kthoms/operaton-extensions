@@ -13,11 +13,15 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -230,6 +234,149 @@ class TransportTest {
                 .hasMessageContaining("unauthorized_client")
                 .hasMessageNotContaining("stub-secret");
         assertThat(stub.requests).isEmpty();
+    }
+
+    @Test
+    void aMalformedTokenAnswerFailsLoudlyAndNeverQuotesTheSecretOrTheToken() {
+        Map<String, String> answers = new java.util.LinkedHashMap<>();
+        answers.put("{\"token_type\":\"Bearer\",\"expires_in\":300}", "without access_token");
+        answers.put("{\"access_token\":\" \",\"token_type\":\"Bearer\",\"expires_in\":300}", "without access_token");
+        answers.put(
+                "{\"access_token\":\"leaked-token\",\"token_type\":\"mac\",\"expires_in\":300}",
+                "type other than Bearer");
+        answers.put("{\"access_token\":\"leaked-token\",\"token_type\":\"Bearer\"}", "without a positive expires_in");
+        answers.put(
+                "{\"access_token\":\"leaked-token\",\"token_type\":\"Bearer\",\"expires_in\":0}",
+                "without a positive expires_in");
+        answers.put(
+                "{\"access_token\":\"leaked-token\",\"token_type\":\"Bearer\",\"expires_in\":-5}",
+                "without a positive expires_in");
+        answers.put(
+                "{\"access_token\":\"leaked-token\",\"token_type\":\"Bearer\",\"expires_in\":\"300\"}",
+                "without a positive expires_in");
+        answers.put("<html>stub-secret</html>", "token request");
+
+        answers.forEach((body, expected) -> {
+            stub.tokenBody = body;
+            assertThatThrownBy(() -> find(config()))
+                    .as(body)
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageContaining(expected)
+                    .hasMessageNotContaining("stub-secret")
+                    .hasMessageNotContaining("leaked-token");
+        });
+        assertThat(stub.requests).isEmpty();
+    }
+
+    @Test
+    void aServerErrorOfTheTokenEndpointIsRetriedAndThenFailsNamingOnlyTheStatus() {
+        stub.tokenStatus = 503;
+
+        assertThatThrownBy(() -> find(config()))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("HTTP 503")
+                .hasMessageNotContaining("stub-secret");
+        assertThat(stub.tokenPaths).hasSize(3); // 1 + max-retries (2)
+        assertThat(stub.requests).isEmpty();
+    }
+
+    @Test
+    void concurrentCallsShareOneTokenRequest() throws Exception {
+        int threads = 8;
+        stub.tokenDelayMillis = 300; // all threads arrive while the first token request is in flight
+        for (int i = 0; i < threads; i++) {
+            stub.then(200, USER_JSON);
+        }
+        KeycloakAdminRegistry registry = registry(config());
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<Map<String, Object>>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return KeycloakAdminAction.USER_FIND.execute(registry, Map.of("username", "ada"), true);
+                }));
+            }
+            start.countDown();
+            for (Future<Map<String, Object>> result : results) {
+                assertThat(result.get(30, TimeUnit.SECONDS)).containsEntry("userId", "u-1");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(stub.tokensIssued()).isEqualTo(1);
+        assertThat(stub.requests).hasSize(threads);
+    }
+
+    @Test
+    void aCallWaitingForAnotherCallsTokenRequestIsBoundedByItsOwnDeadline() throws Exception {
+        stub.tokenDelayMillis = 2500;
+        KeycloakAdminConnectionConfig config = config();
+        KeycloakHttp http = new KeycloakHttp("stub", config, sleeps::add, Clock.systemUTC());
+        TokenCache cache = new TokenCache("stub", config, http);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> holder = pool.submit(() -> cache.token(Instant.now().plusSeconds(30)));
+            await().atMost(Duration.ofSeconds(5)).until(() -> !stub.tokenPaths.isEmpty());
+            long started = System.nanoTime();
+
+            assertThatThrownBy(() -> cache.token(Instant.now().plusMillis(400)))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining(
+                            "waiting for the token request of another call would exceed max-call-duration")
+                    .hasMessageNotContaining("stub-secret");
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo("token-1");
+            assertThat(cache.token(Instant.now().plusSeconds(5))).isEqualTo("token-1");
+            assertThat(cache.requests()).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void anErrorTextWithDigitsOrAtSignsIsLeftOutOfTheMessageAndABodyWithoutTextIsTheStatusOnly() {
+        stub.then(400, "{\"errorMessage\":\"User ada@example.org not valid\"}");
+        assertThatThrownBy(() -> find(config()))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessage("Keycloak GET /users in realm 'acme' (connection 'stub') failed with HTTP 400")
+                .hasMessageNotContaining("ada@example.org");
+
+        stub.then(exchange -> {
+            byte[] html = "<html>error 42</html>".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "text/html");
+            exchange.sendResponseHeaders(400, html.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(html);
+            }
+        });
+        assertThatThrownBy(() -> find(config()))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessage("Keycloak GET /users in realm 'acme' (connection 'stub') failed with HTTP 400");
+
+        stub.then(400, "[\"errorMessage\"]");
+        assertThatThrownBy(() -> find(config()))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessage("Keycloak GET /users in realm 'acme' (connection 'stub') failed with HTTP 400");
+
+        stub.then(400, null);
+        assertThatThrownBy(() -> find(config()))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessage("Keycloak GET /users in realm 'acme' (connection 'stub') failed with HTTP 400");
+    }
+
+    @Test
+    void aPlainErrorSentenceIsQuoted() {
+        stub.then(400, "{\"errorMessage\":\"Username is required\"}");
+
+        assertThatThrownBy(() -> find(config()))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessage("Keycloak GET /users in realm 'acme' (connection 'stub') failed with HTTP 400:"
+                        + " Username is required");
     }
 
     @Test

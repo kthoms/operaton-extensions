@@ -9,16 +9,20 @@ import io.github.kthoms.operaton.connector.keycloakadmin.internal.Uris;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 
 /**
  * The access token of one connection, requested with the OAuth 2.0 client credentials grant from the token
  * endpoint of {@code auth-realm} and kept until shortly before it expires: {@value #RENEW_BEFORE_SECONDS}
  * seconds, or half the lifetime of a token that lives shorter than twice that. A token that the Admin REST
- * API rejects with 401 is forgotten through {@link #invalidate(String)}. Requests are synchronized so that
- * concurrent job executor threads request one token, not many.
+ * API rejects with 401 is forgotten through {@link #invalidate(String)}. Requests are serialized so that
+ * concurrent job executor threads request one token, not many; a thread that waits for the token request of
+ * another thread waits no longer than its own call deadline ({@code max-call-duration}).
  *
  * <p>Thread-safe. The client secret and the token are never logged and never part of an exception message.
  */
@@ -33,6 +37,8 @@ final class TokenCache {
     private final URI endpoint;
     private final byte[] form;
 
+    private final ReentrantLock lock = new ReentrantLock();
+    // guarded by this (short sections only; the network call is made outside it)
     private String cached;
     private Instant renewAt;
     private int requests;
@@ -48,13 +54,44 @@ final class TokenCache {
                 .getBytes(StandardCharsets.UTF_8);
     }
 
-    /** A valid token, requested when there is none or it is about to expire. */
-    synchronized String token(Instant deadline) {
-        Instant now = http.clock().instant();
-        if (cached == null || !now.isBefore(renewAt)) {
-            request(now, deadline);
+    /**
+     * A valid token, requested when there is none or it is about to expire.
+     *
+     * @throws KeycloakAdminException when the lock held by another thread's token request is not free before
+     *     {@code deadline}
+     */
+    String token(Instant deadline) {
+        String valid = valid();
+        if (valid != null) {
+            return valid;
         }
-        return cached;
+        acquire(deadline);
+        try {
+            valid = valid(); // another thread may have requested it while this one waited
+            return valid != null ? valid : request(deadline);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private synchronized String valid() {
+        return cached != null && http.clock().instant().isBefore(renewAt) ? cached : null;
+    }
+
+    /** Waits for the lock for at most the time left until {@code deadline}; never past it. */
+    private void acquire(Instant deadline) {
+        Duration left = Duration.between(http.clock().instant(), deadline);
+        try {
+            if (!lock.tryLock(Math.max(left.toNanos(), 0L), TimeUnit.NANOSECONDS)) {
+                throw new KeycloakAdminException("Keycloak connection '" + connection
+                        + "': waiting for the token request of another call would exceed max-call-duration "
+                        + config.getMaxCallDuration() + "; the job fails and the engine's retry cycle takes over");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new KeycloakAdminException(
+                    "Interrupted while waiting for the token request of Keycloak connection '" + connection + "'", e);
+        }
     }
 
     /** Forgets {@code rejected} so that the next {@link #token(Instant)} requests a new one; a newer token stays. */
@@ -70,8 +107,12 @@ final class TokenCache {
         return requests;
     }
 
-    private void request(Instant now, Instant deadline) {
-        requests++;
+    /** Requests a token over the network without holding the monitor, which {@link #invalidate} and others need. */
+    private String request(Instant deadline) {
+        Instant now = http.clock().instant();
+        synchronized (this) {
+            requests++;
+        }
         String what = "token request to realm '" + config.effectiveAuthRealm() + "'";
         KeycloakHttp.Response response = http.send(
                 timeout -> HttpRequest.newBuilder(endpoint)
@@ -101,8 +142,11 @@ final class TokenCache {
         // in milliseconds, so that half of a one-second lifetime is not rounded down to nothing
         long lifetimeMillis = Math.min(expiresIn.longValue(), Long.MAX_VALUE / 1000) * 1000;
         long renewBeforeMillis = Math.min(RENEW_BEFORE_SECONDS * 1000, lifetimeMillis / 2);
-        cached = token;
-        renewAt = now.plusMillis(lifetimeMillis - renewBeforeMillis);
+        synchronized (this) {
+            cached = token;
+            renewAt = now.plusMillis(lifetimeMillis - renewBeforeMillis);
+        }
+        return token;
     }
 
     /**
