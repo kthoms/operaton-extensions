@@ -461,6 +461,28 @@ class ShopifyClientTest {
     }
 
     @Test
+    void aTrackingUrlOnAHttpsHostOrAHttpLoopbackHostIsSent() {
+        wiremock.stubFor(post(urlEqualTo(PATH)).willReturn(json(200, data(fulfilled()))));
+
+        for (String url : List.of(
+                "https://track.example/1Z?n=1&c=dhl#top",
+                "http://localhost:8080/track/1Z",
+                "http://127.0.0.1/track/1Z",
+                "http://[::1]:8080/track/1Z")) {
+            wiremock.resetRequests();
+            client.execute(
+                    params(
+                            "operation", "createFulfillment",
+                            "fulfillmentOrderId", "41",
+                            "trackingNumber", "1Z",
+                            "trackingUrl", url),
+                    true);
+            assertThat(requests()).hasSize(1);
+            assertThat(bodyOf(requests().get(0))).contains("\"url\":\"" + url + "\"");
+        }
+    }
+
+    @Test
     void createFulfillmentIsNotRetriedAfterAServerErrorUnlessUnsafeRetriesAreOn() {
         wiremock.stubFor(post(urlEqualTo(PATH))
                 .inScenario("5xx")
@@ -537,7 +559,18 @@ class ShopifyClientTest {
                                 "https://t.example"),
                         true))
                 .hasMessage("shopify createFulfillment: 'trackingCompany' and 'trackingUrl' need 'trackingNumber'");
-        for (String url : List.of("http://track.example/1Z", "javascript:alert(1)", "https://")) {
+        for (String url : List.of(
+                "http://track.example/1Z",
+                "javascript:alert(1)",
+                "https://",
+                "https:///track",
+                "//track.example/1Z",
+                "/track/1Z",
+                "track.example/1Z",
+                "https://user:pw@track.example/1Z",
+                "https://track.example/a b",
+                "ftp://track.example/1Z",
+                "http://localhost.evil.example/1Z")) {
             assertThatThrownBy(() -> client.execute(
                             params(
                                     "operation",
@@ -549,7 +582,8 @@ class ShopifyClientTest {
                                     "trackingUrl",
                                     url),
                             true))
-                    .hasMessage("shopify createFulfillment: 'trackingUrl' must be an https URL");
+                    .hasMessage("shopify createFulfillment: 'trackingUrl' must be an absolute https URL (http only for"
+                            + " localhost, 127.0.0.1 and [::1]) without user info");
         }
         assertThat(requests()).isEmpty();
     }
@@ -728,6 +762,27 @@ class ShopifyClientTest {
                             params("operation", "getOrder", "orderId", "1", "bpmnErrorCodes", technical), true))
                     .hasMessageContaining("'bpmnErrorCodes' must not list " + technical);
         }
+    }
+
+    @Test
+    void aFieldDeniedForProtectedCustomerDataFailsTheWholeOrderReadLoudlyWithoutCustomerText() {
+        // Shopify answers the readable fields in data, the denied ones as null and an error with a path
+        wiremock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(json(
+                        200,
+                        "{\"data\":{\"order\":{\"id\":\"gid://shopify/Order/1\",\"name\":\"#1\",\"email\":null}},"
+                                + "\"errors\":[{\"message\":\"This app is not approved to access the Customer object"
+                                + " of ada@example.com.\",\"path\":[\"order\",\"email\"],"
+                                + "\"extensions\":{\"code\":\"ACCESS_DENIED\"}}]}")));
+
+        assertThatThrownBy(() -> client.execute(params("operation", "getOrder", "orderId", "1"), true))
+                .isInstanceOfSatisfying(
+                        ShopifyApiException.class,
+                        e -> assertThat(e.isTechnical()).isTrue())
+                .hasMessage("Shopify shopify getOrder (shop 'store') failed with HTTP 200 (GraphQL errors:"
+                        + " ACCESS_DENIED)")
+                .hasMessageNotContaining("ada@example.com");
+        assertThat(requests()).hasSize(1);
     }
 
     @Test

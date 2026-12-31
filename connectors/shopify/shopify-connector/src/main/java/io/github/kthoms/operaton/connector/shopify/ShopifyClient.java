@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.shopify;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
@@ -568,9 +569,12 @@ public final class ShopifyClient {
             }
             tracking.put("number", number);
             if (url != null) {
-                // the customer opens this link from the shipping confirmation: plain http is refused
-                if (!url.startsWith("https://") || url.length() == "https://".length()) {
-                    throw new ShopifyException(params.operation() + ": 'trackingUrl' must be an https URL");
+                // the customer opens this link from the shipping confirmation: an absolute https URI
+                // (http only for a loopback host, for local fakes)
+                if (!isTrackingUrl(url)) {
+                    throw new ShopifyException(params.operation()
+                            + ": 'trackingUrl' must be an absolute https URL (http only for localhost, 127.0.0.1"
+                            + " and [::1]) without user info");
                 }
                 tracking.put("url", url);
             }
@@ -790,6 +794,23 @@ public final class ShopifyClient {
      * A global id {@code gid://shopify/<type>/<number>} from the parameter; a plain number (the {@code id} of
      * a webhook payload or the REST API) becomes the global id of {@code type}.
      */
+    /** An absolute https URI with a host and no user info; http only for a loopback host. */
+    static boolean isTrackingUrl(String value) {
+        try {
+            URI uri = URI.create(value);
+            String host = uri.getHost();
+            if (host == null || uri.getUserInfo() != null) {
+                return false;
+            }
+            return "https".equals(uri.getScheme())
+                    || ("http".equals(uri.getScheme())
+                            && (host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]")));
+        } catch (IllegalArgumentException e) {
+            // not a URI at all (spaces, control characters): refused like any other invalid value
+            return false;
+        }
+    }
+
     private static String gid(Params params, String parameter, String type) {
         Object raw = params.raw(parameter);
         String value = raw instanceof Number number && !(raw instanceof BigDecimal) ? number.toString() : null;

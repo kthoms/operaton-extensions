@@ -113,6 +113,8 @@ Connector (one connector id, the operation is a parameter):
 
 Inside the output mapping `order` is the connector's result map; the process variable `order` it sets is the Spin JSON of the order.
 
+`adjustInventory` is for stock changes that Shopify does not make itself. Shopify already decreases `available` and increases `committed` when an order is placed and decreases `committed` when it is fulfilled ([inventory management apps](https://shopify.dev/docs/apps/build/orders-fulfillment/inventory-management-apps)), so booking out an order's items with `adjustInventory` before creating its fulfillment decrements the stock twice. Use it for receipts, counts, shrinkage and other changes the order lifecycle does not cover.
+
 An inventory adjustment always carries an idempotency key (Shopify requires one): build it from values that stay the same when the engine retries the job, such as the process instance id and the line.
 
 ```xml
@@ -190,7 +192,7 @@ Ids are Shopify global ids (`gid://shopify/Order/1234567890`) or, where the para
 | `lineItems` | `createFulfillment` | list of maps or JSON array text of `{id, quantity}` | all remaining lines | Fulfillment order lines (ids) and quantities |
 | `trackingNumber` | `createFulfillment` | text | none | The parcel's tracking number; needed by `trackingCompany` and `trackingUrl` |
 | `trackingCompany` | `createFulfillment` | text | none | The carrier |
-| `trackingUrl` | `createFulfillment` | `https` URL | none | The tracking page; `http` is refused |
+| `trackingUrl` | `createFulfillment` | absolute `https` URI | none | The tracking page the customer opens from the shipping confirmation; checked before the call (a host, no user info, `https`; `http` only for `localhost`, `127.0.0.1` and `[::1]`), anything else fails the task without calling Shopify |
 | `notifyCustomer` | `createFulfillment` | boolean | `false` | Let Shopify send the shipping confirmation |
 | `message` | `createFulfillment` | text | none | Shopify's fulfillment message |
 | `body` | `verifyWebhook` | text or byte array | required | The webhook body exactly as received |
@@ -225,6 +227,10 @@ A record that does not exist (`order: null`) fails with the error code `NOT_FOUN
 Every failure reaches the engine as an exception, so the task fails, retries with the engine's retry settings and then shows an incident. The exception message names the call, the shop, the HTTP status and the GraphQL error codes, for example `Shopify shopify addTags (shop 'store') failed with HTTP 200 (GraphQL errors: ACCESS_DENIED)`, or the user error count, codes and fields, for example `Shopify shopify adjustInventory (shop 'store') was rejected with 1 user error (CHANGE_FROM_QUANTITY_STALE) on input.changes.0.changeFromQuantity`. Shopify's message text is never part of an exception message (it can quote customer data, and incident messages are stored in the engine database); `ShopifyApiException.getDetail()` carries it for code that catches the exception. Parameter values, the access token and the client secret never appear in messages or logs.
 
 `bpmnErrorCodes` (list, JSON array or comma-separated) turns the listed codes into BPMN errors with the same error code, for a boundary error event to catch: `NOT_FOUND` (a get of a record that does not exist), `USER_ERROR` (a mutation's `userErrors` without a code, as `tagsAdd` and `fulfillmentCreate` answer), the code of a user error that has one (for example `CHANGE_FROM_QUANTITY_STALE` of `adjustInventory`), and `INVALID_WEBHOOK`. It is opt-in per task because a BPMN error without a catching boundary event ends the execution silently. Failures about the credentials, the permissions, the rate limit or Shopify itself (the GraphQL codes `ACCESS_DENIED`, `SHOP_INACTIVE`, `THROTTLED`, `MAX_COST_EXCEEDED`, `INTERNAL_SERVER_ERROR`, any other top-level GraphQL error as `GRAPHQL_ERROR`, and every HTTP error status as `HTTP_<status>`: 401 bad token, 402 frozen shop, 403, 404 wrong domain or API version, 423 locked shop, 429, 5xx) never become BPMN errors: they are refused in the list and stay incidents.
+
+#### Protected customer data
+
+`getOrder` reads the customer, email, phone and shipping address of the order. Shopify returns those fields only to an app approved for [protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data); without the approval it answers the denied fields as `null` together with a top-level GraphQL error that names the field in its `path` (Shopify's page says `ACCESS_DENIED` for a missing access scope and "This app is not approved to access the Customer object" for a missing approval; either way the connector sees a top-level error). The connector does not return a partly filled order: any top-level GraphQL error fails the call, so the task fails (retries, then an incident) with a message such as `Shopify shopify getOrder (shop 'store') failed with HTTP 200 (GraphQL errors: ACCESS_DENIED)`; the error text, which can quote customer data, is only in `ShopifyApiException.getDetail()`. The cause is a missing approval (or scope), never a gap in the process: complete the app's request for access to protected customer data in Shopify (the fields name, address, phone and email need the higher requirement level, see the Shopify page above), then retry the job in Cockpit. `ACCESS_DENIED` is never a BPMN error (see `bpmnErrorCodes`), so no boundary event hides it.
 
 ### Rate limits, retries and idempotency
 
@@ -277,7 +283,7 @@ Shopify: Admin GraphQL API `2026-10` by default (the newest stable version on 20
 
 ## Example
 
-[`example/`](example/): an order fulfilment process started by Shopify's `orders/create` webhook verifies the signature, reads the order, books out the picked stock per fulfillment order line, tags the order, waits for the warehouse to pack the parcel and creates the fulfillment with the tracking number, tested end to end against a WireMock container standing in for Shopify.
+[`example/`](example/): an order fulfilment process started by Shopify's `orders/create` webhook verifies the signature, reads the order, ends at "Nothing to fulfil" when no open fulfillment order has quantity left, otherwise tags the order, waits for the warehouse to pack the parcel and creates the fulfillment with the tracking number (Shopify moves the stock itself), tested end to end against a WireMock container standing in for Shopify.
 
 ## Development
 

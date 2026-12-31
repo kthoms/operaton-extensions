@@ -66,7 +66,12 @@ public class ShopifyPlugin extends AbstractProcessEnginePlugin implements AutoCl
         return registry;
     }
 
-    /** Closes the registry only when the plugin created it itself; a registry passed in stays its owner's. */
+    /**
+     * Closes the registry only when the plugin created it itself; a registry passed in stays its owner's. The
+     * engine never calls this: a Spring container closes the plugin bean as an {@link AutoCloseable} when the
+     * application context closes (see {@code ConfigTest} and the starter's {@code ShopifyAutoConfigurationTest}),
+     * and an application that builds the engine by hand calls it after closing the engine. Idempotent.
+     */
     @Override
     public synchronized void close() {
         if (registry != null && ownsRegistry) {

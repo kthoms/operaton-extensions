@@ -112,7 +112,7 @@ class OrderFulfilmentIT {
     }
 
     @Test
-    void anAuthenticOrderIsBookedOutTaggedAndFulfilledWithTheTrackingNumber() throws Exception {
+    void anAuthenticOrderIsTaggedAndFulfilledWithTheTrackingNumberAndNoStockIsBookedByHand() throws Exception {
         byte[] webhook = webhook("orders-create.json");
         HttpResponse<String> response = deliver(webhook, sign(SECRET, webhook), "wh-1");
 
@@ -126,24 +126,8 @@ class OrderFulfilmentIT {
                 graphql("query GetOrder(")
                         .withHeader("X-Shopify-Access-Token", equalTo("demo-admin-api-token"))
                         .withRequestBody(matchingJsonPath("$.variables.id", equalTo("gid://shopify/Order/5550001"))));
-        // one inventory adjustment per fulfillment order line, each with its own stable idempotency key
-        stub.verifyThat(
-                1,
-                graphql("mutation AdjustInventory(")
-                        .withRequestBody(matchingJsonPath(
-                                "$.variables.input.changes[0].inventoryItemId",
-                                equalTo("gid://shopify/InventoryItem/3310001")))
-                        .withRequestBody(matchingJsonPath("$.variables.input.changes[0].delta", equalTo("-2")))
-                        .withRequestBody(matchingJsonPath(
-                                "$.variables.input.changes[0].locationId", equalTo("gid://shopify/Location/9910001")))
-                        .withRequestBody(matchingJsonPath(
-                                "$.variables.idempotencyKey",
-                                equalTo(pack.getProcessInstanceId()
-                                        + "-gid://shopify/FulfillmentOrderLineItem/2210001"))));
-        stub.verifyThat(
-                1,
-                graphql("mutation AdjustInventory(")
-                        .withRequestBody(matchingJsonPath("$.variables.input.changes[0].delta", equalTo("-1"))));
+        // Shopify moves the stock itself (available on order, committed on fulfilment): the process books none
+        stub.verifyThat(0, graphql("mutation AdjustInventory("));
         stub.verifyThat(
                 1,
                 graphql("mutation AddTags(")
@@ -286,9 +270,54 @@ class OrderFulfilmentIT {
         assertThat(incident.getIncidentMessage())
                 .isEqualTo("Shopify shopify addTags (shop 'store') failed with HTTP 200 (GraphQL errors:"
                         + " ACCESS_DENIED)");
-        // the inventory was booked once per line; the engine's retries of the tag job do not repeat it
-        stub.verifyThat(2, graphql("mutation AdjustInventory("));
+        // the engine retried the tag job 3 times in all, and the process never touches the stock
+        stub.verifyThat(0, graphql("mutation AdjustInventory("));
         stub.verifyThat(3, graphql("mutation AddTags("));
+    }
+
+    @Test
+    void anOrderWithoutAFulfillmentOrderEndsAtNothingToFulfilWithoutTaggingOrFulfilling() throws Exception {
+        byte[] webhook = webhook("orders-create-nothing-to-fulfil.json");
+
+        deliver(webhook, sign(SECRET, webhook), "wh-6");
+
+        String id = awaitFinishedInstance(key(5550008));
+        assertThat(endedActivities(id)).contains("nothingToFulfil").doesNotContain("tagOrder", "orderFulfilled");
+        assertThat(runtimeService.createIncidentQuery().processInstanceId(id).count())
+                .isZero();
+        stub.verifyThat(1, graphql("query GetOrder("));
+        stub.verifyThat(0, graphql("mutation AddTags("));
+        stub.verifyThat(0, graphql("mutation CreateFulfillment("));
+    }
+
+    @Test
+    void anOrderWhoseFulfillmentOrderIsClosedWithNothingRemainingEndsAtNothingToFulfil() throws Exception {
+        byte[] webhook = webhook("orders-create-already-fulfilled.json");
+
+        deliver(webhook, sign(SECRET, webhook), "wh-7");
+
+        String id = awaitFinishedInstance(key(5550009));
+        assertThat(endedActivities(id)).contains("nothingToFulfil").doesNotContain("tagOrder", "orderFulfilled");
+        stub.verifyThat(0, graphql("mutation AddTags("));
+        stub.verifyThat(0, graphql("mutation CreateFulfillment("));
+    }
+
+    @Test
+    void theOpenFulfillmentOrderIsFulfilledEvenWhenAClosedOneComesFirst() throws Exception {
+        byte[] webhook = withOrder(webhook("orders-create.json"), 5550010);
+        deliver(webhook, sign(SECRET, webhook), "wh-8");
+        Task pack = awaitTask(key(5550010), "packParcel");
+
+        taskService.complete(pack.getId(), Map.of("trackingCompany", "DHL Express", "trackingNumber", "JD2"));
+        awaitEnd(pack.getProcessInstanceId());
+
+        assertThat(endedActivities(pack.getProcessInstanceId())).contains("orderFulfilled");
+        stub.verifyThat(
+                1,
+                graphql("mutation CreateFulfillment(")
+                        .withRequestBody(matchingJsonPath(
+                                "$.variables.fulfillment.lineItemsByFulfillmentOrder[0].fulfillmentOrderId",
+                                equalTo("gid://shopify/FulfillmentOrder/8810010"))));
     }
 
     /** The business key the controller derives from the signed body. */
@@ -344,6 +373,19 @@ class OrderFulfilmentIT {
                                 .taskDefinitionKey(taskKey)
                                 .singleResult(),
                         task -> task != null);
+    }
+
+    /** Waits for the process instance with this business key to end and returns its id. */
+    private String awaitFinishedInstance(String businessKey) {
+        return await().atMost(Duration.ofSeconds(60))
+                .until(
+                        () -> historyService
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceBusinessKey(businessKey)
+                                .finished()
+                                .singleResult(),
+                        instance -> instance != null)
+                .getId();
     }
 
     private void awaitEnd(String processInstanceId) {
