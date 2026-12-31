@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+    id="Definitions_order" targetNamespace="http://operaton.org/examples/order">
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true"
+      operaton:historyTimeToLive="P7D">
+    <bpmn:startEvent id="orderReceived" name="Order received">
+      <bpmn:outgoing>flowToReserve</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="reserveStock" name="Reserve stock" operaton:type="external"
+        operaton:topic="reserve-stock">
+      <bpmn:incoming>flowToReserve</bpmn:incoming>
+      <bpmn:outgoing>flowToConfirmed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="outOfStockBoundary" name="Out of stock"
+        attachedToRef="reserveStock">
+      <bpmn:outgoing>flowToBackordered</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="outOfStockDef" errorRef="Error_outOfStock"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="orderConfirmed" name="Order confirmed">
+      <bpmn:incoming>flowToConfirmed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderBackordered" name="Order backordered">
+      <bpmn:incoming>flowToBackordered</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flowToReserve" sourceRef="orderReceived" targetRef="reserveStock"/>
+    <bpmn:sequenceFlow id="flowToConfirmed" name="reserved" sourceRef="reserveStock"
+        targetRef="orderConfirmed"/>
+    <bpmn:sequenceFlow id="flowToBackordered" name="out of stock" sourceRef="outOfStockBoundary"
+        targetRef="orderBackordered"/>
+  </bpmn:process>
+  <bpmn:error id="Error_outOfStock" name="Out of stock" errorCode="OUT_OF_STOCK"/>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="orderReceived_di" bpmnElement="orderReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="81" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reserveStock_di" bpmnElement="reserveStock">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderConfirmed_di" bpmnElement="orderConfirmed">
+        <dc:Bounds x="432" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="408" y="145" width="85" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderBackordered_di" bpmnElement="orderBackordered">
+        <dc:Bounds x="432" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="410" y="265" width="81" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="outOfStockBoundary_di" bpmnElement="outOfStockBoundary">
+        <dc:Bounds x="292" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="320" y="185" width="81" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToReserve_di" bpmnElement="flowToReserve">
+        <di:waypoint x="188" y="120"/><di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToConfirmed_di" bpmnElement="flowToConfirmed">
+        <di:waypoint x="350" y="120"/><di:waypoint x="432" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="370" y="102" width="44" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToBackordered_di" bpmnElement="flowToBackordered">
+        <di:waypoint x="310" y="178"/><di:waypoint x="310" y="240"/><di:waypoint x="432" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="350" y="222" width="40" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

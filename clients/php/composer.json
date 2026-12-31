@@ -1,0 +1,58 @@
+{
+    "name": "kthoms/operaton-external-task-client",
+    "description": "External task client for Operaton in PHP: long-polling fetch-and-lock, typed variables, retries, BPMN errors, back-off and graceful shutdown.",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["operaton", "bpmn", "external-task", "worker", "process-engine"],
+    "homepage": "https://github.com/kthoms/operaton-extensions/tree/main/clients/php",
+    "support": {
+        "issues": "https://github.com/kthoms/operaton-extensions/issues",
+        "source": "https://github.com/kthoms/operaton-extensions/tree/main/clients/php"
+    },
+    "authors": [
+        {"name": "Karsten Thoms", "homepage": "https://github.com/kthoms"}
+    ],
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "psr/log": "^3.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^11.5"
+    },
+    "suggest": {
+        "ext-pcntl": "Graceful shutdown on SIGINT and SIGTERM in ExternalTaskClient::run()"
+    },
+    "autoload": {
+        "psr-4": {"Kthoms\\Operaton\\ExternalTaskClient\\": "src/"}
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kthoms\\Operaton\\ExternalTaskClient\\Tests\\": "tests/",
+            "Kthoms\\Operaton\\ExternalTaskClient\\Example\\": "example/src/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {"php": "8.2.0"}
+    },
+    "archive": {
+        "exclude": ["/tests", "/example", "/vendor", "/artifacts", "/.phpunit.cache", "/.php-cs-fixer.cache"]
+    },
+    "scripts": {
+        "format": "php-cs-fixer fix --allow-risky=yes",
+        "lint": [
+            "@composer validate --strict",
+            "php-cs-fixer fix --dry-run --diff --allow-risky=yes",
+            "phpstan analyse --memory-limit=1G"
+        ],
+        "test:unit": "phpunit --testsuite unit",
+        "test:integration": "phpunit --testsuite integration"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

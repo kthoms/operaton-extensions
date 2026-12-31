@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+    id="Definitions_ticket_triage" targetNamespace="http://operaton.org/examples/ticket-triage">
+  <bpmn:process id="ticket-triage" name="Support ticket triage" isExecutable="true"
+      operaton:historyTimeToLive="P7D">
+    <bpmn:startEvent id="ticketReceived" name="Ticket received">
+      <bpmn:outgoing>flowToClassify</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="classifyTicket" name="Classify ticket" operaton:type="external"
+        operaton:topic="classify-ticket">
+      <bpmn:incoming>flowToClassify</bpmn:incoming>
+      <bpmn:outgoing>flowToRouted</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="spamBoundary" name="Spam detected" attachedToRef="classifyTicket">
+      <bpmn:outgoing>flowToDiscarded</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="spamDef" errorRef="Error_spam"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="ticketRouted" name="Ticket routed">
+      <bpmn:incoming>flowToRouted</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="ticketDiscarded" name="Ticket discarded">
+      <bpmn:incoming>flowToDiscarded</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flowToClassify" sourceRef="ticketReceived" targetRef="classifyTicket"/>
+    <bpmn:sequenceFlow id="flowToRouted" name="classified" sourceRef="classifyTicket"
+        targetRef="ticketRouted"/>
+    <bpmn:sequenceFlow id="flowToDiscarded" name="spam" sourceRef="spamBoundary"
+        targetRef="ticketDiscarded"/>
+  </bpmn:process>
+  <bpmn:error id="Error_spam" name="Spam detected" errorCode="SPAM"/>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="ticket-triage">
+      <bpmndi:BPMNShape id="ticketReceived_di" bpmnElement="ticketReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="132" y="145" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="classifyTicket_di" bpmnElement="classifyTicket">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketRouted_di" bpmnElement="ticketRouted">
+        <dc:Bounds x="432" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="416" y="145" width="68" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketDiscarded_di" bpmnElement="ticketDiscarded">
+        <dc:Bounds x="432" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="410" y="265" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="spamBoundary_di" bpmnElement="spamBoundary">
+        <dc:Bounds x="292" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="324" y="185" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToClassify_di" bpmnElement="flowToClassify">
+        <di:waypoint x="188" y="120"/><di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToRouted_di" bpmnElement="flowToRouted">
+        <di:waypoint x="350" y="120"/><di:waypoint x="432" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="368" y="102" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToDiscarded_di" bpmnElement="flowToDiscarded">
+        <di:waypoint x="310" y="178"/><di:waypoint x="310" y="240"/><di:waypoint x="432" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="355" y="222" width="30" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

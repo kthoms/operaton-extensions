@@ -1,0 +1,1 @@
+{"id":5550004,"admin_graphql_api_id":"gid://shopify/Order/5550004","name":"#1004","email":"ada@analytical-engines.example","created_at":"2026-11-02T10:15:00+01:00","currency":"EUR","total_price":"59.80","financial_status":"paid","fulfillment_status":null,"line_items":[{"id":6610001,"sku":"MUG-ENGINE","quantity":2},{"id":6610002,"sku":"COASTER-PUNCH","quantity":1}]}

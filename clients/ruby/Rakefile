@@ -1,0 +1,23 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+# frozen_string_literal: true
+
+require "rake/testtask"
+
+namespace :test do
+  desc "Unit tests (no engine needed)"
+  Rake::TestTask.new(:unit) do |t|
+    t.libs << "test" << "lib"
+    t.pattern = "test/unit/**/*_test.rb"
+    t.warning = true
+  end
+
+  desc "Integration tests against a real engine (OPERATON_URL, OPERATON_VERSION)"
+  Rake::TestTask.new(:integration) do |t|
+    t.libs << "test" << "lib"
+    t.pattern = "test/integration/**/*_test.rb"
+    t.warning = true
+  end
+end
+
+task default: "test:unit"

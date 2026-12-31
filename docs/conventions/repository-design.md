@@ -9,7 +9,7 @@ then the implementation.
 - A growing catalog of **extensions** for [Operaton](https://operaton.org) in three kinds:
   **plugins** (engine-side extensions, Java), **connectors** (integrations with external systems
   used from BPMN, Java) and **clients** (external task clients for other languages: JS/TS, Python,
-  Go, Rust, talking to the engine's REST API; and REST API clients for Java, JS/TS, C#, Python and Rust,
+  Go, Rust, C#, Bash, Ruby, talking to the engine's REST API; and REST API clients for Java, JS/TS, C#, Python and Rust,
   generated from its OpenAPI document).
 - "Is there an extension for …?" should, over time, be answered with yes: see
   [the catalog](../../README.md#extension-catalog).
@@ -78,7 +78,7 @@ Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`,
 `status`, `documentationUrl` from the folder, and the coordinates from the build system. A Maven
 coordinate has the groupId `io.github.kthoms.operaton.<kind>.<id>` and the
 artifactId `<id>-<kind>` or `<id>-<kind>-<suffix>` (`<kind>` is `client` for `java-rest`); any other client has one coordinate of the registry's
-type (`npm`, `pypi`, `go`, `crates`, `nuget` or `download`, the last for a file fetched from the release tag, as with `bash`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
+type (`npm`, `pypi`, `go`, `crates`, `nuget`, `composer`, `rubygems` or `download`, the last for a file fetched from the release tag, as with `bash`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
 
 The `version` of a coordinate is the latest released version and is absent until the first release.
 The release scripts write it, never a contributor
@@ -125,15 +125,17 @@ Rules:
 ### One client (external task client)
 
 ```
-clients/<language>/                 language: js | python | go | rust | dotnet | bash
-  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet | bash
+clients/<language>/                 language: js | python | go | rust | dotnet | bash | php | ruby
+  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet | bash | composer | ruby
   README.md, CHANGELOG.md, NOTICE (when ported), docs/
   <the language's native project>   package.json + src/ (TypeScript, published as @kthoms/operaton-external-task-client),
                                     pyproject.toml + src/ (PyPI operaton-external-task-client),
                                     go.mod (module github.com/kthoms/operaton-extensions/clients/go),
                                     Cargo.toml + src/ (crates.io operaton-external-task-client),
                                     Kthoms.Operaton.ExternalTaskClient.sln + src/ (C#, NuGet Kthoms.Operaton.ExternalTaskClient),
-                                    operaton-etc.sh (Bash, a sourced library; no registry, the file of the release tag)
+                                    operaton-etc.sh (Bash, a sourced library; no registry, the file of the release tag),
+                                    operaton-external-task-client.gemspec + Gemfile + Rakefile + lib/ (Ruby, RubyGems operaton-external-task-client)
+                                    composer.json + src/ (PHP, Packagist kthoms/operaton-external-task-client)
   tests/ or the language's test folder   unit tests + integration tests against a real engine
   example/                          a near-real-world worker with compose.yaml starting operaton/operaton
 ```
@@ -209,7 +211,7 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 **Trade-off accepted when `develop` was removed (2026-12):** there is no longer a human-merged
 promotion PR between a feature/Dependabot PR and `main`. Previously such a PR got (a) the full
 Operaton-minor compatibility matrix as a pre-merge gate and (b) a full release dry run
-(`release-check.yml`: JReleaser validation, signing, npm/cargo/nuget dry-run publishes) before code
+(`release-check.yml`: JReleaser validation, signing, npm/cargo/nuget dry-run publishes, the gem built by `pack-rubygems`) before code
 reached the release-start branch. Now the full matrix runs only **after** a PR merges (on push to
 `main`, see [CI](#ci-buildyml)), and nothing in `release.yml` checks that push's build status
 before a release runs from that commit — a release can start from a `main` whose own push build is
@@ -327,7 +329,7 @@ every patch candidate when `extension` is empty), `main` with "Patch Release All
 every patch candidate on `release`. A patch candidate is an extension on `release` that has a tag of
 its line (the `major.minor` of the version in its build file; Go: of its highest tag), is in the
 state the last update of `release` left after that tag (its build file holds the next patch
-development version of the tag, e.g. `0.1.1-SNAPSHOT` / `0.1.1.dev0` after `0.1.0`; Go, which has no
+development version of the tag, e.g. `0.1.1-SNAPSHOT` / `0.1.1.dev0` (ruby: `0.1.1.pre`) after `0.1.0`; Go, which has no
 version file: its `CHANGELOG.md` is the tag's), and changed since that tag; an extension `release`
 carries without ever having been released is never one. An extension with a tag of its line in any
 other state (its release's update of `release` failed) is skipped with a warning, and refused when
@@ -470,10 +472,10 @@ schedule.
 
 - `main`: Maven updates (minor and patch) for `parent/`, every Java extension and its example, as
   **one pull request per library** across all of them (`group-by: dependency-name`); npm, pip, gomod,
-  cargo and nuget updates for each client; GitHub Actions updates.
+  cargo, nuget and bundler updates for each client; GitHub Actions updates.
 - `compatibility/*`: patch updates only (keeps each minor on its latest patch).
 - `release`: static entries (Maven for `parent/`, the Java extensions and their examples, grouped
-  per library; npm, pip, gomod, cargo and nuget for the clients and their examples), minor and patch
+  per library; npm, pip, gomod, cargo, nuget and bundler for the clients and their examples), minor and patch
   updates only (major excluded); `compatibility/*` patch updates only. No GitHub Actions entry:
   `.github/` on `release` is replaced from the tag at every minor release. Nothing is added per
   release. Only the Maven updates are auto-merged on `release` (as on `main`); the client and

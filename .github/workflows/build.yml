@@ -219,6 +219,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '8.0.x'
+      - name: Set up Ruby
+        if: matrix.build == 'ruby'
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
 
       # Java: unit and engine tests of the artifact modules against the pinned Operaton version
       - name: Test artifact modules
@@ -307,6 +313,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '8.0.x'
+      - name: Set up Ruby
+        if: matrix.build == 'ruby'
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
 
       # Java: the whole extension (aggregator, artifact modules, example with its Testcontainers
       # ITs; Docker is available on the runner) at the default Operaton version of the parent POM

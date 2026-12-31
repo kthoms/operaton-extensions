@@ -1,0 +1,42 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/admin/api/2026-10/graphql.json",
+    "headers": {
+      "X-Shopify-Access-Token": {
+        "equalTo": "demo-admin-api-token"
+      }
+    },
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": {
+          "expression": "$.query",
+          "contains": "mutation AddTags("
+        }
+      },
+      {
+        "matchesJsonPath": {
+          "expression": "$.variables.id",
+          "equalTo": "gid://shopify/Order/5550003"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "errors": [
+        {
+          "message": "Access denied for tagsAdd field. Required access: `write_orders` access scope.",
+          "extensions": {
+            "code": "ACCESS_DENIED"
+          }
+        }
+      ]
+    }
+  }
+}

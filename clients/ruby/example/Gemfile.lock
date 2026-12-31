@@ -1,0 +1,19 @@
+PATH
+  remote: ..
+  specs:
+    operaton-external-task-client (0.1.0.pre)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+
+PLATFORMS
+  aarch64-linux
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  operaton-external-task-client!
+
+BUNDLED WITH
+   2.6.9

@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="onboarding-delegate-definitions" targetNamespace="http://operaton.org/test">
+  <bpmn:error id="notFound" name="Not found" errorCode="KEYCLOAK_NOT_FOUND"/>
+  <bpmn:process id="onboarding-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createUser"/>
+    <bpmn:serviceTask id="createUser" name="Create user"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="username">${username}</operaton:inputParameter>
+          <operaton:inputParameter name="email">${email}</operaton:inputParameter>
+          <operaton:inputParameter name="enabled">${true}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="createUser" targetRef="addGroups"/>
+    <bpmn:serviceTask id="addGroups" name="Add groups"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserGroupsAddDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="groups">${groups}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="addGroups" targetRef="addRealmRoles"/>
+    <bpmn:serviceTask id="addRealmRoles" name="Assign realm roles"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserRealmRolesAddDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="username">${username}</operaton:inputParameter>
+          <operaton:inputParameter name="roles">employee</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">realmRoles</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="addRealmRoles" targetRef="addClientRoles"/>
+    <bpmn:serviceTask id="addClientRoles" name="Assign client roles"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserClientRolesAddDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="client">hr-portal</operaton:inputParameter>
+          <operaton:inputParameter name="roles">viewer</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">clientRoles</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="addClientRoles" targetRef="sendActions"/>
+    <bpmn:serviceTask id="sendActions" name="Send required-actions email"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserExecuteActionsEmailDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="actions">UPDATE_PASSWORD</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="sendActions" targetRef="findUser"/>
+    <bpmn:serviceTask id="findUser" name="Find user"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserFindDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="username">${username}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">found</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="findUser" targetRef="logoutUser"/>
+    <bpmn:serviceTask id="logoutUser" name="Log out user"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserLogoutDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f8" sourceRef="logoutUser" targetRef="disableUser"/>
+    <bpmn:serviceTask id="disableUser" name="Disable user"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserDisableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f9" sourceRef="disableUser" targetRef="updateUser"/>
+    <bpmn:serviceTask id="updateUser" name="Update user"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserUpdateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="lastName">Leaver</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f10" sourceRef="updateUser" targetRef="removeClientRoles"/>
+    <bpmn:serviceTask id="removeClientRoles" name="Remove client roles"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserClientRolesRemoveDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="client">hr-portal</operaton:inputParameter>
+          <operaton:inputParameter name="roles">viewer</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f11" sourceRef="removeClientRoles" targetRef="removeRealmRoles"/>
+    <bpmn:serviceTask id="removeRealmRoles" name="Remove realm roles"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserRealmRolesRemoveDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="roles">employee</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f12" sourceRef="removeRealmRoles" targetRef="removeGroups"/>
+    <bpmn:serviceTask id="removeGroups" name="Remove groups"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserGroupsRemoveDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="groups">${groups}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f13" sourceRef="removeGroups" targetRef="deleteUser"/>
+    <bpmn:serviceTask id="deleteUser" name="Delete user"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f14" sourceRef="deleteUser" targetRef="deleteAgain"/>
+    <bpmn:serviceTask id="deleteAgain" name="Delete user again"
+                      operaton:class="io.github.kthoms.operaton.connector.keycloakadmin.delegate.UserDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="userId">${keycloakUserId}</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="alreadyDeleted" attachedToRef="deleteAgain">
+      <bpmn:errorEventDefinition errorRef="notFound" operaton:errorCodeVariable="errorCode"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f15" sourceRef="alreadyDeleted" targetRef="gone"/>
+    <bpmn:endEvent id="gone"/>
+    <bpmn:sequenceFlow id="f16" sourceRef="deleteAgain" targetRef="unexpected"/>
+    <bpmn:endEvent id="unexpected"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,34 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+
+  # Vault in development mode: in memory, unsealed, a throwaway root token. Never use it for real data.
+  # HashiCorp Vault is under the Business Source License 1.1; OpenBao (openbao/openbao) is an MPL-2.0 alternative.
+  vault:
+    image: hashicorp/vault:2.2.2
+    entrypoint: ["sh", "/vault-init.sh"]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: example-root-token
+      VAULT_TOKEN: example-root-token
+    volumes:
+      - ./vault-init.sh:/vault-init.sh:ro
+    ports:
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test: ["CMD-SHELL", "VAULT_ADDR=http://127.0.0.1:8200 vault read -format=json transit/keys/kyc-fingerprint >/dev/null"]
+      interval: 2s
+      retries: 30

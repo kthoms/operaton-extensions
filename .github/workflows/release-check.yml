@@ -5,7 +5,7 @@
 #   detect         the extensions a release from main would release, and their plans
 #   release        one dry-run release-extension.yml call per extension (check mode: throwaway signing
 #                  key, placeholder Maven Central credentials; builds, tests, stages, signs, changelog,
-#                  JReleaser validation, npm/cargo/nuget publish dry runs, local tag and release branch)
+#                  JReleaser validation, npm/cargo/nuget publish dry runs, the gem built by pack-rubygems (not pushed), local tag and release branch)
 #   prepare-main   the commit the real release makes on main afterwards, made locally
 #   release-check  the single result, for a human to read; not a required check (there is no
 #                  merge gate this workflow runs on)

@@ -87,7 +87,8 @@ case "$MODE" in
       VERSION="$("$INFO" version "$EXT")" || die "$EXT: cannot read its version on $RELEASE_BRANCH_NAME"
       if [ -n "$VERSION" ]; then
         # the patch the run released is the release form of the version on the branch (its plan)
-        RELEASE_VERSION="$("$INFO" release-version "$VERSION")" || die "$EXT: '$VERSION' is not a SemVer version"
+        BUILD="$(ext_py manifest "$EXT" buildSystem)" || die "$EXT: cannot read its build system"
+        RELEASE_VERSION="$("$INFO" release-version "$VERSION" "$BUILD")" || die "$EXT: '$VERSION' is not a SemVer version"
         TAG="$("$INFO" tag "$EXT" "$RELEASE_VERSION")" || die "$EXT: cannot compute its tag"
         if ! release_finished "$TAG"; then
           echo "::notice::$TAG has no finished release: $EXT was not released (or $RELEASE_BRANCH_NAME already holds its next version), left unchanged" >&2

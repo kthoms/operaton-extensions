@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_kyc" targetNamespace="http://operaton.org/extensions/vault-example">
+  <bpmn:process id="kyc-verification" name="KYC document verification" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="received" name="Application received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="received" targetRef="encrypt"/>
+    <bpmn:serviceTask id="encrypt" name="Encrypt ID document number">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vault-encrypt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">kyc-documents</operaton:inputParameter>
+            <operaton:inputParameter name="plaintext">${documentNumber}</operaton:inputParameter>
+            <operaton:inputParameter name="context">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="documentCiphertext">${ciphertext}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="encrypt" targetRef="fingerprint"/>
+    <bpmn:serviceTask id="fingerprint" name="Fingerprint ID document number">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vault-hmac</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">kyc-fingerprint</operaton:inputParameter>
+            <operaton:inputParameter name="input">${documentNumber}</operaton:inputParameter>
+            <operaton:outputParameter name="documentFingerprint">${hmac}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="fingerprint" targetRef="review"/>
+    <bpmn:userTask id="review" name="Review application">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="review" targetRef="decrypt"/>
+    <bpmn:serviceTask id="decrypt" name="Decrypt ID document number" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vault-decrypt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">kyc-documents</operaton:inputParameter>
+            <operaton:inputParameter name="ciphertext">${documentCiphertext}</operaton:inputParameter>
+            <operaton:inputParameter name="context">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">documentNumber</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="decrypt" targetRef="verify"/>
+    <bpmn:serviceTask id="verify" name="Verify document with provider"
+                      operaton:expression="${documentVerifier.verify(documentNumber)}"
+                      operaton:resultVariable="documentValid">
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="verify" targetRef="valid"/>
+    <bpmn:exclusiveGateway id="valid" name="Document valid?">
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>yes</bpmn:outgoing>
+      <bpmn:outgoing>no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="yes" name="yes" sourceRef="valid" targetRef="verified">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${documentValid}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="no" name="no" sourceRef="valid" targetRef="rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!documentValid}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="verified" name="Customer verified">
+      <bpmn:incoming>yes</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="rejected" name="Document rejected">
+      <bpmn:incoming>no</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_kyc">
+    <bpmndi:BPMNPlane id="Plane_kyc" bpmnElement="kyc-verification">
+      <bpmndi:BPMNShape id="received_di" bpmnElement="received">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="225" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="encrypt_di" bpmnElement="encrypt">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fingerprint_di" bpmnElement="fingerprint">
+        <dc:Bounds x="390" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="review_di" bpmnElement="review">
+        <dc:Bounds x="540" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decrypt_di" bpmnElement="decrypt">
+        <dc:Bounds x="690" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="verify_di" bpmnElement="verify">
+        <dc:Bounds x="840" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="valid_di" bpmnElement="valid" isMarkerVisible="true">
+        <dc:Bounds x="995" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="980" y="145" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="verified_di" bpmnElement="verified">
+        <dc:Bounds x="1102" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1078" y="225" width="84" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="1102" y="292" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1075" y="335" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="200"/><di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="200"/><di:waypoint x="390" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="490" y="200"/><di:waypoint x="540" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="640" y="200"/><di:waypoint x="690" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="790" y="200"/><di:waypoint x="840" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="940" y="200"/><di:waypoint x="995" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="yes_di" bpmnElement="yes">
+        <di:waypoint x="1045" y="200"/><di:waypoint x="1102" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1065" y="182" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="no_di" bpmnElement="no">
+        <di:waypoint x="1020" y="225"/><di:waypoint x="1020" y="310"/><di:waypoint x="1102" y="310"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1028" y="263" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
