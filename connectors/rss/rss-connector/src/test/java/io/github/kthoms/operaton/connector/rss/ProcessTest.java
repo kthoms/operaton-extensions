@@ -322,4 +322,34 @@ class ProcessTest {
                 .extracting(a -> a.getActivityId())
                 .containsExactly("wait");
     }
+
+    @Test
+    @Deployment(resources = "bpmn/delegate-no-inputoutput.bpmn")
+    void aDelegateTaskWithoutInputOutputReadsTheParameterNamedLocalsOfItsScope() {
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "delegate-no-inputoutput", Map.of("url", url("/notices.xml"), "sinceId", "n-2"));
+
+        // the task read "url" and "sinceId" from the scope (a failure would have thrown) and the process reached the
+        // user task
+        assertThat(engine.getRuntimeService()
+                        .getActivityInstance(instance.getId())
+                        .getChildActivityInstances())
+                .extracting(a -> a.getActivityId())
+                .containsExactly("wait");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/delegate-no-inputoutput.bpmn")
+    void aDelegateTaskWithoutInputOutputRefusesACredentialNamedLocalWithoutQuotingItsValue() {
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "delegate-no-inputoutput",
+                                Map.of("url", url("/notices.xml"), "password", "s3cr3t-token-value")))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage(
+                        "Unknown parameter 'password' for the rss delegate: the connector takes no credentials, and such a value is never call input")
+                .satisfies(e -> assertThat(e.toString()).doesNotContain("s3cr3t-token-value"));
+        assertThat(SERVER.getAllServeEvents()).isEmpty();
+    }
 }

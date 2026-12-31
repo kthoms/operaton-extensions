@@ -157,7 +157,8 @@ public final class BoundedHttp implements AutoCloseable {
         HttpEntity entity = response.getEntity();
         byte[] body = new byte[0];
         String contentType = header(response, "Content-Type");
-        // only the body of a 200 is a feed: the body of a redirect, a 304 or an error is never read
+        // only the body of a 200 is a feed: the body of a redirect, a 304 or an error is never kept
+        // (the client drains it after this handler returns, bounded by the request deadline, not by size)
         if (entity != null && response.getCode() == 200) {
             if (entity.getContentLength() > maxBodyBytes) {
                 request.cancel(); // drop the connection instead of draining the body

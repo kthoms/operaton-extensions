@@ -216,6 +216,55 @@ class FeedSecurityTest {
     }
 
     @Test
+    void validatorsAreNotSentToARedirectTargetOfAnotherOriginAndItsNotModifiedAnswerIsRefused() {
+        FeedService both =
+                new FeedService(settings(List.of("127.0.0.1:" + server.port(), "127.0.0.1:" + internal.port()), true));
+        server.stubFor(get(urlEqualTo("/jump"))
+                .willReturn(aResponse().withStatus(302).withHeader("Location", internalUrl("/other"))));
+        internal.stubFor(get(urlEqualTo("/other"))
+                .willReturn(aResponse().withBody(rss(item("n-1", "Mon, 02 Mar 2026 09:00:00 GMT", "Other")))));
+
+        FetchResult result =
+                both.fetch(new FetchRequest(url("/jump"), null, null, "\"v1\"", "Mon, 02 Mar 2026 09:00:00 GMT", null));
+
+        assertThat(result.entries()).extracting(FeedEntry::title).containsExactly("Other");
+        server.verify(getRequestedFor(urlEqualTo("/jump")).withHeader("If-None-Match", equalTo("\"v1\"")));
+        internal.verify(getRequestedFor(urlEqualTo("/other"))
+                .withoutHeader("If-None-Match")
+                .withoutHeader("If-Modified-Since"));
+
+        // the other origin never received a validator, so its 304 is not an answer to one
+        internal.stubFor(get(urlEqualTo("/other")).willReturn(aResponse().withStatus(304)));
+        assertThatThrownBy(() -> both.fetch(new FetchRequest(url("/jump"), null, null, "\"v1\"", null, null)))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage("The server 127.0.0.1 answered 304 Not Modified to a request without etag or lastModified");
+    }
+
+    @Test
+    void theOriginOfAnAddressWithoutAPortIsThePortOfItsScheme() {
+        assertThat(FeedFetcher.sameOrigin(URI.create("https://h/a"), URI.create("https://H:443/b")))
+                .isTrue();
+        assertThat(FeedFetcher.sameOrigin(URI.create("http://h/a"), URI.create("http://h:80/b")))
+                .isTrue();
+        assertThat(FeedFetcher.sameOrigin(URI.create("https://h/a"), URI.create("https://h:8443/b")))
+                .isFalse();
+        assertThat(FeedFetcher.sameOrigin(URI.create("https://h/a"), URI.create("http://h/b")))
+                .isFalse();
+        assertThat(FeedFetcher.sameOrigin(URI.create("https://h/a"), URI.create("https://g/b")))
+                .isFalse();
+    }
+
+    @Test
+    void localhostCanBeNamedInAllowedHostsAndIsThenCalledDespiteResolvingToLoopback() {
+        serve("/lh", rss(item("n-1", "Mon, 02 Mar 2026 09:00:00 GMT", "Local")));
+
+        FetchResult result = new FeedService(settings(List.of("localhost:" + server.port()), true))
+                .fetch(FetchRequest.of("http://localhost:" + server.port() + "/lh"));
+
+        assertThat(result.entries()).extracting(FeedEntry::title).containsExactly("Local");
+    }
+
+    @Test
     void aRedirectToAHostThatIsNotAllowedIsRefusedBeforeItIsCalled() {
         internal.stubFor(get(urlEqualTo("/admin")).willReturn(aResponse().withBody(rss())));
         server.stubFor(get(urlEqualTo("/jump"))
@@ -277,7 +326,7 @@ class FeedSecurityTest {
                         () -> rebinding.fetch(FetchRequest.of("http://feeds.example.org:" + server.port() + "/feed")))
                 .isInstanceOf(RssConnectorException.class)
                 .hasMessage(
-                        "The host 'feeds.example.org' resolves to an internal address (loopback, link-local, private, reserved or metadata range): list it by its IP address or as 'localhost' in allowedHosts if the connector is meant to call it");
+                        "The host 'feeds.example.org' resolves to an internal address (loopback, link-local, private, reserved or metadata range): list it by its IPv4 address or as 'localhost' in allowedHosts if the connector is meant to call it");
         assertThat(lookups).hasValue(1);
         assertThat(server.getAllServeEvents()).isEmpty();
         rebinding.close();

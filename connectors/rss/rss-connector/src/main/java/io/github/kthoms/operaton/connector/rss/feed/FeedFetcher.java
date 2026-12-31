@@ -62,22 +62,29 @@ final class FeedFetcher implements AutoCloseable {
         this.requestTimeout = settings.requestTimeout();
     }
 
+    static boolean sameOrigin(URI a, URI b) {
+        return a.getScheme().equalsIgnoreCase(b.getScheme())
+                && a.getHost().equalsIgnoreCase(b.getHost())
+                && port(a) == port(b);
+    }
+
+    /** The port of the URI, the default of its scheme when it names none (so https://h/ and https://h:443/ match). */
+    private static int port(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
     /**
      * Downloads the feed at {@code url}, conditionally when a validator is given.
      *
      * @throws RssConnectorException for a URL or redirect target that is not allowed, a status other than 200 (or 304
      *     after a conditional request), a timeout or a body over the cap
      */
-    private static boolean sameOrigin(URI a, URI b) {
-        return a.getScheme().equalsIgnoreCase(b.getScheme())
-                && a.getHost().equalsIgnoreCase(b.getHost())
-                && a.getPort() == b.getPort();
-    }
-
     Download fetch(String url, String etag, String lastModified) {
         URI uri = policy.require(url);
         URI origin = uri;
-        boolean conditional = etag != null || lastModified != null;
         Instant deadline = Instant.now().plus(requestTimeout);
         for (int redirects = 0; ; redirects++) {
             String host = uri.getHost().toLowerCase(Locale.ROOT);
@@ -97,6 +104,8 @@ final class FeedFetcher implements AutoCloseable {
             if (lastModified != null && sameOrigin) {
                 headers.put("If-Modified-Since", lastModified);
             }
+            // a 304 is only meaningful for a request that carried a validator: decided per hop, not per call
+            boolean conditional = sameOrigin && (etag != null || lastModified != null);
             BoundedHttp.Response response =
                     http.exchange(uri, headers, HostPolicy.clean(host), maxBytes, remaining, requestTimeout);
             if (response.status() == 200 || response.status() == 304) {

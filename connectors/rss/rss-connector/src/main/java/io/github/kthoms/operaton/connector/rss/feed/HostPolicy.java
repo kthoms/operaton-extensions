@@ -80,7 +80,7 @@ final class HostPolicy {
         for (InetAddress address : addresses) {
             if (internal(address)) {
                 throw new RssConnectorException(
-                        "The host '%s' resolves to an internal address (loopback, link-local, private, reserved or metadata range): list it by its IP address or as 'localhost' in allowedHosts if the connector is meant to call it"
+                        "The host '%s' resolves to an internal address (loopback, link-local, private, reserved or metadata range): list it by its IPv4 address or as 'localhost' in allowedHosts if the connector is meant to call it"
                                 .formatted(clean(host)));
             }
         }

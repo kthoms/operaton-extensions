@@ -6,7 +6,7 @@ A compliance team must review every notice a financial regulator publishes. The 
 
 - Polling a feed from a **timer start event** with the `rss-fetch` connector, and keeping the **marker between polls** (`sinceId`, `etag`, `lastModified`) without a table of its own: in the history of the last finished poll.
 - **Conditional GET**: while the feed is unchanged the server answers `304 Not Modified` and the poll starts nothing.
-- One review process per new notice, started **idempotently** (the notice id is the business key), so a poll that has lost its marker reviews nothing twice.
+- One review process per new notice, started **idempotently** (the notice id is the business key), so a poll that has lost its marker reviews nothing twice, as long as the `regulation-review` history (180 days) still holds the earlier reviews.
 - The **error path**: a feed server that is down fails the poll's job, which the job executor retries; no review is started from a failed poll.
 - The connector's configuration: `allowed-hosts`, `allow-insecure-http`, `max-feed-size`, `max-entries`.
 
