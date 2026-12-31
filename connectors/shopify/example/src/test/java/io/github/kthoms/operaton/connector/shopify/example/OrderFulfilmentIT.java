@@ -4,10 +4,8 @@
  */
 package io.github.kthoms.operaton.connector.shopify.example;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,7 +14,6 @@ import static org.awaitility.Awaitility.await;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.matching.ContainsPattern;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -54,8 +52,9 @@ import org.testcontainers.utility.MountableFile;
 /**
  * Runs the order fulfilment end to end against PostgreSQL, with a WireMock container standing in for the
  * Shopify Admin GraphQL API. There is no Shopify emulator image, so the container serves the same stubs as
- * compose.yaml (wiremock/mappings, in the shapes of the Admin API reference) and the test adds the error
- * answers through its admin API. The webhook is posted to the application's endpoint over HTTP, signed as
+ * compose.yaml (wiremock/mappings, in the shapes of the Admin API reference), whose error answers are keyed
+ * by the order ids of the sample webhooks (webhooks/); the test registers no stubs of its own. The webhook is
+ * posted to the application's endpoint over HTTP, signed as
  * Shopify signs it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -102,23 +101,24 @@ class OrderFulfilmentIT {
     HistoryService historyService;
 
     WireMock stub;
-    byte[] webhook;
 
     @BeforeEach
     void reset() throws Exception {
         stub = new WireMock(shopify.getHost(), shopify.getMappedPort(8080));
+        // the stubs of wiremock/mappings, as compose.yaml serves them, with their scenarios at the start
         stub.resetToDefaultMappings();
+        stub.resetScenarios();
         stub.resetRequests();
-        webhook = Files.readAllBytes(Path.of("webhooks/orders-create.json"));
     }
 
     @Test
     void anAuthenticOrderIsBookedOutTaggedAndFulfilledWithTheTrackingNumber() throws Exception {
+        byte[] webhook = webhook("orders-create.json");
         HttpResponse<String> response = deliver(webhook, sign(SECRET, webhook), "wh-1");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("accepted");
-        Task pack = awaitTask("wh-1", "packParcel");
+        Task pack = awaitTask(key(5550001), "packParcel");
         assertThat(runtimeService.getVariable(pack.getProcessInstanceId(), "orderName"))
                 .isEqualTo("#1001");
         stub.verifyThat(
@@ -168,87 +168,95 @@ class OrderFulfilmentIT {
     }
 
     @Test
-    void aForgedWebhookIsRejectedWith401AndNothingIsCalled() throws Exception {
-        HttpResponse<String> response = deliver(webhook, sign("not-the-secret", webhook), "wh-forged");
+    void aForgedOrTamperedWebhookIsRejectedWith401AndNothingIsStartedOrCalled() throws Exception {
+        byte[] webhook = withOrder(webhook("orders-create.json"), 5550006);
+        long before = historyService.createHistoricProcessInstanceQuery().count();
 
-        assertThat(response.statusCode()).isEqualTo(401);
-        String id = historyService
-                .createHistoricProcessInstanceQuery()
-                .processInstanceBusinessKey("wh-forged")
-                .singleResult()
-                .getId();
-        assertThat(endedActivities(id)).contains("forged", "webhookRejected").doesNotContain("readOrder");
+        HttpResponse<String> forged = deliver(webhook, sign("not-the-secret", webhook), "wh-forged");
+        HttpResponse<String> tampered = deliver(
+                new String(webhook, StandardCharsets.UTF_8)
+                        .replace("59.80", "0.01")
+                        .getBytes(StandardCharsets.UTF_8),
+                sign(SECRET, webhook),
+                "wh-tampered");
+
+        assertThat(forged.statusCode()).isEqualTo(401);
+        assertThat(forged.body()).isEqualTo("rejected");
+        assertThat(tampered.statusCode()).isEqualTo(401);
+        assertThat(historyService.createHistoricProcessInstanceQuery().count()).isEqualTo(before);
         stub.verifyThat(0, postRequestedFor(urlEqualTo(GRAPHQL)));
     }
 
     @Test
-    void aRetriedDeliveryOfTheSameWebhookStartsNoSecondFulfilment() throws Exception {
+    void aBodyOverOneMebibyteIsRefusedWith413BeforeItIsVerified() throws Exception {
+        byte[] large = new byte[OrderWebhookController.MAX_BODY_BYTES + 1];
+        Arrays.fill(large, (byte) ' ');
+        large[0] = '{';
+        large[large.length - 1] = '}';
+        long before = historyService.createHistoricProcessInstanceQuery().count();
+
+        HttpResponse<String> response = deliver(large, sign(SECRET, large), "wh-large");
+
+        assertThat(response.statusCode()).isEqualTo(413);
+        assertThat(historyService.createHistoricProcessInstanceQuery().count()).isEqualTo(before);
+        stub.verifyThat(0, postRequestedFor(urlEqualTo(GRAPHQL)));
+    }
+
+    @Test
+    void aRetriedOrReplayedDeliveryOfTheSameOrderStartsNoSecondFulfilment() throws Exception {
+        byte[] webhook = withOrder(webhook("orders-create.json"), 5550005);
         String hmac = sign(SECRET, webhook);
 
-        assertThat(deliver(webhook, hmac, "wh-2").body()).isEqualTo("accepted");
-        assertThat(deliver(webhook, hmac, "wh-2").body()).isEqualTo("duplicate");
+        HttpResponse<String> first = deliver(webhook, hmac, "wh-2");
+        // Shopify's retry carries the same webhook id; a replay of the captured delivery may carry any id
+        HttpResponse<String> retried = deliver(webhook, hmac, "wh-2");
+        HttpResponse<String> replayed = deliver(webhook, hmac, "wh-replayed-with-a-new-id");
 
+        assertThat(first.body()).isEqualTo("accepted");
+        assertThat(retried.body()).isEqualTo("duplicate");
+        assertThat(replayed.statusCode()).isEqualTo(200);
+        assertThat(replayed.body()).isEqualTo("duplicate");
         assertThat(historyService
                         .createHistoricProcessInstanceQuery()
-                        .processInstanceBusinessKey("wh-2")
+                        .processInstanceBusinessKey(key(5550005))
                         .count())
                 .isEqualTo(1);
     }
 
     @Test
     void aThrottledReadWaitsForTheBucketAndGoesOn() throws Exception {
-        stub.register(post(urlEqualTo(GRAPHQL))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.query", new ContainsPattern("query GetOrder(")))
-                .inScenario("throttle")
-                .whenScenarioStateIs(Scenario.STARTED)
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"errors\":[{\"message\":\"Throttled\",\"extensions\":{\"code\":\"THROTTLED\","
-                                + "\"documentation\":\"https://shopify.dev/api/usage/limits#rate-limits\"}}],"
-                                + "\"extensions\":{\"cost\":{\"requestedQueryCost\":52,\"actualQueryCost\":null,"
-                                + "\"throttleStatus\":{\"maximumAvailable\":2000.0,\"currentlyAvailable\":2,"
-                                + "\"restoreRate\":100.0}}}}"))
-                .willSetStateTo("restored"));
+        byte[] webhook = webhook("orders-create-throttled.json");
 
         deliver(webhook, sign(SECRET, webhook), "wh-3");
 
-        awaitTask("wh-3", "packParcel");
+        Task pack = awaitTask(key(5550002), "packParcel");
+        assertThat(runtimeService.getVariable(pack.getProcessInstanceId(), "orderName"))
+                .isEqualTo("#1002");
         stub.verifyThat(2, graphql("query GetOrder("));
     }
 
     @Test
-    void aRejectedFulfillmentGoesToAPersonAndAMissingScopeIsAnIncident() throws Exception {
-        stub.register(post(urlEqualTo(GRAPHQL))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.query", new ContainsPattern("mutation CreateFulfillment(")))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"data\":{\"fulfillmentCreate\":{\"fulfillment\":null,\"userErrors\":[{\"field\":"
-                                + "[\"fulfillment\"],\"message\":\"Fulfillment order is already closed\"}]}}}")));
+    void aRejectedFulfillmentGoesToAPerson() throws Exception {
+        byte[] webhook = webhook("orders-create-closed.json");
         deliver(webhook, sign(SECRET, webhook), "wh-4");
-        Task pack = awaitTask("wh-4", "packParcel");
+        Task pack = awaitTask(key(5550004), "packParcel");
 
         taskService.complete(pack.getId(), Map.of("trackingCompany", "DHL Express", "trackingNumber", "JD1"));
 
-        awaitTask("wh-4", "checkFulfillment");
+        awaitTask(key(5550004), "checkFulfillment");
+        assertThat(endedActivities(pack.getProcessInstanceId())).contains("fulfillmentRejected");
+    }
 
-        stub.register(post(urlEqualTo(GRAPHQL))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.query", new ContainsPattern("mutation AddTags(")))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"errors\":[{\"message\":\"Access denied for tagsAdd field. Required access:"
-                                + " `write_orders` access scope.\",\"extensions\":{\"code\":\"ACCESS_DENIED\"}}]}")));
+    @Test
+    void aMissingScopeIsAnIncidentOnTheFailingTaskOnly() throws Exception {
+        byte[] webhook = webhook("orders-create-missing-scope.json");
         deliver(webhook, sign(SECRET, webhook), "wh-5");
         String id = historyService
                 .createHistoricProcessInstanceQuery()
-                .processInstanceBusinessKey("wh-5")
+                .processInstanceBusinessKey(key(5550003))
                 .singleResult()
                 .getId();
+
         Incident incident = await().atMost(Duration.ofSeconds(60))
                 .until(
                         () -> runtimeService
@@ -256,10 +264,29 @@ class OrderFulfilmentIT {
                                 .processInstanceId(id)
                                 .singleResult(),
                         i -> i != null);
+
         assertThat(incident.getActivityId()).isEqualTo("tagOrder");
         assertThat(incident.getIncidentMessage())
                 .isEqualTo("Shopify shopify addTags (shop 'store') failed with HTTP 200 (GraphQL errors:"
                         + " ACCESS_DENIED)");
+        // the inventory was booked once per line; the engine's retries of the tag job do not repeat it
+        stub.verifyThat(2, graphql("mutation AdjustInventory("));
+        stub.verifyThat(3, graphql("mutation AddTags("));
+    }
+
+    /** The business key the controller derives from the signed body. */
+    private static String key(long orderNumber) {
+        return "orders/create:gid://shopify/Order/" + orderNumber;
+    }
+
+    private static byte[] webhook(String name) throws Exception {
+        return Files.readAllBytes(Path.of("webhooks", name));
+    }
+
+    private static byte[] withOrder(byte[] body, long orderNumber) {
+        return new String(body, StandardCharsets.UTF_8)
+                .replace("5550001", Long.toString(orderNumber))
+                .getBytes(StandardCharsets.UTF_8);
     }
 
     private HttpResponse<String> deliver(byte[] body, String hmac, String webhookId) throws Exception {

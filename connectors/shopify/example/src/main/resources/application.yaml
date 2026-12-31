@@ -18,15 +18,17 @@ operaton:
       shopify:
         shops:
           store:
-            # The defaults talk to the fake Shopify Admin API (WireMock) of compose.yaml with throwaway
-            # credentials. For a real shop: remove base-url, set the shop's permanent domain, the Admin API
-            # access token of a custom app with the scopes read_orders, write_orders (tags),
-            # write_inventory and write_merchant_managed_fulfillment_orders, and the app's client secret,
-            # which signs its webhooks.
+            # The defaults talk to the fake Shopify Admin API (WireMock) of compose.yaml with a throwaway token
+            # that only WireMock accepts. The webhook secret has no default: it is what makes a webhook
+            # authentic, so the application does not start until SHOPIFY_WEBHOOK_SECRET is set (any value for
+            # the fake Shopify; sign the test webhook with the same value). For a real shop: remove base-url,
+            # set the shop's permanent domain, the Admin API access token of an app with the scopes
+            # read_orders, write_orders (tags), write_inventory and write_merchant_managed_fulfillment_orders,
+            # and the app's client secret, which signs its webhooks.
             shop-domain: ${SHOPIFY_SHOP_DOMAIN:demo-shop.myshopify.com}
             base-url: ${SHOPIFY_BASE_URL:http://localhost:8089}
             access-token: ${SHOPIFY_ACCESS_TOKEN:demo-admin-api-token}
-            webhook-secret: ${SHOPIFY_WEBHOOK_SECRET:demo-client-secret}
+            webhook-secret: ${SHOPIFY_WEBHOOK_SECRET}
 
 # The demo web apps, the REST API and the webhook endpoint accept the demo user or no login: listen on
 # loopback only. Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.

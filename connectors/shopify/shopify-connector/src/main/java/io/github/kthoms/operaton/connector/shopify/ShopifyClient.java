@@ -568,8 +568,9 @@ public final class ShopifyClient {
             }
             tracking.put("number", number);
             if (url != null) {
-                if (!url.startsWith("https://") && !url.startsWith("http://")) {
-                    throw new ShopifyException(params.operation() + ": 'trackingUrl' must be an http(s) URL");
+                // the customer opens this link from the shipping confirmation: plain http is refused
+                if (!url.startsWith("https://") || url.length() == "https://".length()) {
+                    throw new ShopifyException(params.operation() + ": 'trackingUrl' must be an https URL");
                 }
                 tracking.put("url", url);
             }
@@ -703,8 +704,8 @@ public final class ShopifyClient {
         String hmac = params.required("hmac");
         String shopDomain = params.string("shopDomain");
         boolean failOnInvalid = params.bool("failOnInvalid", true);
-        String reason = invalidReason(body, hmac, shopDomain);
-        Map<String, Object> payload = reason == null ? Json.readObject(new String(body, StandardCharsets.UTF_8)) : null;
+        WebhookCheck check = checkWebhook(body, hmac, shopDomain);
+        String reason = check.reason();
         if (reason != null) {
             if (failOnInvalid) {
                 throw new ShopifyApiException(
@@ -721,19 +722,23 @@ public final class ShopifyClient {
             return;
         }
         result.put("valid", true);
-        Object resource = payload.get("admin_graphql_api_id");
+        Object resource = check.payload().get("admin_graphql_api_id");
         if (resource instanceof String text && GID.matcher(text).matches()) {
             result.put("resourceId", text);
         }
     }
 
+    /** The outcome of a webhook check: the reason it is not authentic, or the parsed body when it is. */
+    record WebhookCheck(String reason, Map<String, Object> payload) {}
+
     /**
-     * Why the webhook is not authentic, or {@code null} when it is: the HMAC-SHA256 of the raw body with the
+     * Checks a webhook and parses its body once. Not authentic (with the reason) unless the HMAC-SHA256 of the raw body with the
      * app's secret (or the previous secret), base64-encoded, must equal {@code X-Shopify-Hmac-Sha256}
      * (compared in constant time); the body must be a JSON object; a given {@code shopDomain} (the {@code
-     * X-Shopify-Shop-Domain} header) must be the configured shop's.
+     * X-Shopify-Shop-Domain} header) must be the configured shop's. The signature does not protect against a
+     * replay of a genuine delivery: the caller deduplicates on the signed content.
      */
-    String invalidReason(byte[] body, String hmac, String shopDomain) {
+    WebhookCheck checkWebhook(byte[] body, String hmac, String shopDomain) {
         if (config.getWebhookSecret() == null) {
             throw new ShopifyException("Shopify shop '" + name
                     + "': webhook-secret (the app's client secret) is not configured, so a webhook cannot be"
@@ -744,27 +749,28 @@ public final class ShopifyClient {
             signature = Base64.getDecoder().decode(hmac.trim());
         } catch (IllegalArgumentException e) {
             LOG.debug("The webhook signature is not base64 ({})", e.getClass().getSimpleName());
-            return "the signature is not base64";
+            return new WebhookCheck("the signature is not base64", null);
         }
         boolean signed = MessageDigest.isEqual(hmacSha256(config.getWebhookSecret(), body), signature)
                 | (config.getPreviousWebhookSecret() != null
                         && MessageDigest.isEqual(hmacSha256(config.getPreviousWebhookSecret(), body), signature));
         if (!signed) {
-            return "the signature does not match the body";
+            return new WebhookCheck("the signature does not match the body", null);
         }
-        if (body[0] != '{') {
-            return "the body is not a JSON object";
+        if (body.length == 0 || body[0] != '{') {
+            return new WebhookCheck("the body is not a JSON object", null);
         }
+        Map<String, Object> payload;
         try {
-            Json.readObject(new String(body, StandardCharsets.UTF_8));
+            payload = Json.readObject(new String(body, StandardCharsets.UTF_8));
         } catch (ShopifyException e) {
             LOG.debug("The signed webhook body is not a JSON object: {}", e.getMessage());
-            return "the body is not a JSON object";
+            return new WebhookCheck("the body is not a JSON object", null);
         }
         if (shopDomain != null && !shopDomain.toLowerCase(Locale.ROOT).equals(config.getShopDomain())) {
-            return "the shop domain is not the configured shop's";
+            return new WebhookCheck("the shop domain is not the configured shop's", null);
         }
-        return null;
+        return new WebhookCheck(null, payload);
     }
 
     private static byte[] hmacSha256(String secret, byte[] body) {

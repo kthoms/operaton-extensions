@@ -19,6 +19,8 @@ Operations (the `operation` parameter):
 | `createFulfillment` | Fulfils a fulfillment order (all of it, or some lines), with tracking information | `fulfillmentCreate` mutation |
 | `verifyWebhook` | Checks the `X-Shopify-Hmac-Sha256` signature of a webhook body with the app's client secret; no API call | none |
 
+**What a retry means.** Shopify is not part of the engine transaction: a change Shopify applied stays when the engine rolls the transaction back (a later failure in the same transaction, a failed variable write), and a job the engine retries runs the operation again, so every operation runs at least once, not exactly once. Reads and `verifyWebhook` are harmless to repeat; `addTags`/`removeTags` are harmless too (tags are a set; `removeTags` of an absent tag changes nothing); `adjustInventory` is made safe by its required idempotency key (Shopify applies one key once); `createFulfillment` is not idempotent: a repeat after a fulfilment that succeeded is answered with a user error, not a second fulfilment, but put it in its own job (`operaton:asyncBefore`) and catch `USER_ERROR`. Webhook deliveries are at least once as well. Details: [Rate limits, retries and idempotency](#rate-limits-retries-and-idempotency).
+
 Not for: bulk exports (thousands of orders per task: use Shopify's bulk operations outside the process), creating or editing orders, products or customers, refunds and payments, the Storefront API, receiving webhooks (the application receives the HTTP request; the connector verifies it), OAuth installation of a public app (only the Admin API access token of an installed app) and the REST Admin API (legacy at Shopify).
 
 ## Installation
@@ -152,24 +154,49 @@ Webhook delegate (runs `verifyWebhook` only; results `shopifyWebhookValid`, `sho
 </bpmn:serviceTask>
 ```
 
+**What a model can reach.** A process author reaches only the shops configured by name (`shop` selects one of them, the default shop when absent), only with that shop's access token and therefore only within the scopes the shop's app was granted, and only on the host of the configured `shop-domain` (or `base-url`): no call parameter chooses the host, the API version or the credentials. `searchOrders`' `query` is Shopify search syntax: do not paste untrusted text (for example a field of a webhook body) into it unchecked, because `OR`, `-` and field filters in that text change which orders match.
+
 The plain class names work too (`operaton:class="io.github.kthoms.operaton.connector.shopify.delegate.ShopifyDelegate"`, `….ShopifyWebhookDelegate`): the delegate then finds the shops through the engine that runs it. The connector is strict, a parameter the operation does not know fails the task; the delegates read only the parameters of their operation from the local variables and leave the others alone. Credentials and endpoints are never call parameters: on both paths `accessToken`, `token`, `webhookSecret`, `secret`, `password`, `apiVersion`, `baseUrl`, `url` and similar names fail the call.
 
 ### Parameters
 
-Common: `operation` (required), `shop` (name of the configured shop; default shop when absent), `bpmnErrorCodes` (error codes that become BPMN errors, see [Errors](#errors)).
+Ids are Shopify global ids (`gid://shopify/Order/1234567890`) or, where the parameter names the type, the number alone (`1234567890`). The `id` of `addTags`/`removeTags` must be a global id, because it names the resource type. Values are text unless the type says otherwise; a number or boolean may also be given as text.
 
-Ids are Shopify global ids (`gid://shopify/Order/1234567890`) or, where the parameter names the type, the number alone (`1234567890`): `orderId`, `productId`, `customerId`, `inventoryItemId`, `locationId`, `fulfillmentOrderId`, the `id` of a fulfillment order line. The `id` of `addTags`/`removeTags` must be a global id, because it names the resource type.
-
-| Operation | Parameters |
-|---|---|
-| `getOrder` | `orderId` |
-| `getProduct` | `productId` |
-| `getCustomer` | `customerId` |
-| `searchOrders` | `query` ([search syntax](https://shopify.dev/docs/api/usage/search-syntax), e.g. `financial_status:paid tag:b2b`; all orders when absent), `sortKey` (an `OrderSortKeys` value such as `CREATED_AT`, `PROCESSED_AT`, `TOTAL_PRICE`), `reverse` (`true`/`false`), `maxRecords` (1 to `max-search-records`, default 50) |
-| `addTags` / `removeTags` | `id` (global id), `tags` (list, JSON array text or comma-separated; at most 250 tags of at most 255 characters, no `,` inside a tag) |
-| `adjustInventory` | `inventoryItemId`, `locationId`, `delta` (whole number, not 0), `changeFromQuantity` (the quantity you expect before the change; Shopify refuses the change with `CHANGE_FROM_QUANTITY_STALE` when it differs) or `skipCompare=true` (no compare), `quantityName` (default `available`; also `damaged`, `quality_control`, `reserved`, `safety_stock` and others), `reason` (default `correction`; e.g. `received`, `shrinkage`, `damaged`, `other`), `referenceDocumentUri` (e.g. the order's global id), `idempotencyKey` (required) |
-| `createFulfillment` | `fulfillmentOrderId`, `lineItems` (list of maps or JSON array text of `{id, quantity}` with fulfillment order line ids; all remaining lines when absent), `trackingNumber`, `trackingCompany`, `trackingUrl`, `notifyCustomer` (default `false`), `message` |
-| `verifyWebhook` | `body` (text or byte array, exactly as received), `hmac` (the `X-Shopify-Hmac-Sha256` header), `shopDomain` (the `X-Shopify-Shop-Domain` header; when given it must be the configured shop's), `failOnInvalid` (default `true`) |
+| Parameter | Operations | Type | Default | Meaning |
+|---|---|---|---|---|
+| `operation` | all (not the webhook delegate) | text | required | The operation |
+| `shop` | all | text | the default shop | Name of a configured shop |
+| `bpmnErrorCodes` | all | list, JSON array or comma-separated | none | Error codes that become BPMN errors, see [Errors](#errors) |
+| `resultPrefix` | delegates only | text | `shopify` (`shopifyWebhook` for the webhook delegate) | Prefix of the result variables `<resultPrefix><Name>` |
+| `orderId` | `getOrder` | id | required | The order |
+| `productId` | `getProduct` | id | required | The product |
+| `customerId` | `getCustomer` | id | required | The customer |
+| `query` | `searchOrders` | text | all orders | Filter in [Shopify search syntax](https://shopify.dev/docs/api/usage/search-syntax), e.g. `financial_status:paid tag:b2b` |
+| `sortKey` | `searchOrders` | `OrderSortKeys` value | Shopify's order | E.g. `CREATED_AT`, `PROCESSED_AT`, `TOTAL_PRICE` |
+| `reverse` | `searchOrders` | boolean | `false` | Reverse the sort order |
+| `maxRecords` | `searchOrders` | number, 1 to `max-search-records` | `50` | Most orders returned; more are fetched page by page (250 per page) |
+| `id` | `addTags`, `removeTags` | global id | required | The order, product, customer, draft order or article |
+| `tags` | `addTags`, `removeTags` | list, JSON array or comma-separated | required | At most 250 tags of at most 255 characters, no `,` inside a tag |
+| `inventoryItemId` | `adjustInventory` | id | required | The inventory item (of a product variant) |
+| `locationId` | `adjustInventory` | id | required | The location |
+| `delta` | `adjustInventory` | whole number, not 0 | required | The change, negative to book out |
+| `changeFromQuantity` | `adjustInventory` | whole number | required unless `skipCompare` | The quantity you expect before the change; Shopify refuses the change with `CHANGE_FROM_QUANTITY_STALE` when it differs |
+| `skipCompare` | `adjustInventory` | boolean | `false` | `true` to change without the compare (sends `changeFromQuantity: null`); not together with `changeFromQuantity` |
+| `quantityName` | `adjustInventory` | text | `available` | The quantity to change; also `damaged`, `quality_control`, `reserved`, `safety_stock` and others |
+| `reason` | `adjustInventory` | text | `correction` | Shopify's reason, e.g. `received`, `shrinkage`, `damaged`, `other` |
+| `referenceDocumentUri` | `adjustInventory` | text (URI) | none | What caused the change, e.g. the order's global id |
+| `idempotencyKey` | `adjustInventory` | text | required | Shopify applies one key once; keep it stable across job retries |
+| `fulfillmentOrderId` | `createFulfillment` | id | required | The fulfillment order |
+| `lineItems` | `createFulfillment` | list of maps or JSON array text of `{id, quantity}` | all remaining lines | Fulfillment order lines (ids) and quantities |
+| `trackingNumber` | `createFulfillment` | text | none | The parcel's tracking number; needed by `trackingCompany` and `trackingUrl` |
+| `trackingCompany` | `createFulfillment` | text | none | The carrier |
+| `trackingUrl` | `createFulfillment` | `https` URL | none | The tracking page; `http` is refused |
+| `notifyCustomer` | `createFulfillment` | boolean | `false` | Let Shopify send the shipping confirmation |
+| `message` | `createFulfillment` | text | none | Shopify's fulfillment message |
+| `body` | `verifyWebhook` | text or byte array | required | The webhook body exactly as received |
+| `hmac` | `verifyWebhook` | text | required | The `X-Shopify-Hmac-Sha256` header |
+| `shopDomain` | `verifyWebhook` | text | none | The `X-Shopify-Shop-Domain` header; when given it must be the configured shop's |
+| `failOnInvalid` | `verifyWebhook` | boolean | `true` | `false` returns `valid=false` and `reason` instead of failing |
 
 ### Results
 
@@ -205,7 +232,9 @@ The Admin GraphQL API limits by [query cost](https://shopify.dev/docs/api/usage/
 
 **Time budget.** The calls run inside the engine transaction of the service task, on a job executor thread when the task is asynchronous. A job that is still running when its lock expires (Operaton's default `lockTimeInMillis` is 300000, five minutes) is executed a second time. `max-call-duration` (default 240 s) bounds one operation: at startup the worst case of one request, `(1 + max-retries) × request-timeout + max-retries × max-retry-wait` (with the defaults 3 × 20 s + 2 × 10 s = 80 s), must be below it, and a retry or a `searchOrders` page that would run past it fails the call. `max-call-duration` may not exceed `job-lock-time` (default 5 minutes): set `job-lock-time` to the `lockTimeInMillis` of your engine's job executor when you changed it, and only then raise `max-call-duration`. Separate several Shopify tasks with `operaton:asyncBefore` so each runs in its own job.
 
-The engine retries a failed task as a whole. `adjustInventory` is safe to repeat with the same idempotency key; `createFulfillment` of a fulfillment order that a first attempt already fulfilled answers a user error (`USER_ERROR`), which a model can catch. **Webhooks** are delivered at least once: Shopify sends the same `X-Shopify-Webhook-Id` again when it retries a delivery, so use it as business key or deduplication key (the example does), and answer within five seconds (verify, start the process, let the Shopify calls run in later jobs).
+The engine retries a failed task as a whole. `adjustInventory` is safe to repeat with the same idempotency key; `createFulfillment` of a fulfillment order that a first attempt already fulfilled answers a user error (`USER_ERROR`), which a model can catch.
+
+**Webhooks.** Verify a webhook before you store or start anything, ideally in the HTTP endpoint itself (the example calls `verifyWebhook` there). The signature proves that Shopify sent the body; it does not prevent a replay: Shopify retries a delivery, and whoever captured a genuine delivery can send it again. The headers, `X-Shopify-Webhook-Id` included, are not covered by the signature, so deduplicate on signed content, for example the topic and the body's `admin_graphql_api_id` as business key (the example does), and optionally refuse a delivery whose `X-Shopify-Triggered-At` is far in the past. Answer within five seconds (verify, start the process, let the Shopify calls run in later jobs). After rotating the client secret, remove `previous-webhook-secret` as soon as Shopify signs with the new one: as long as it is set, a webhook signed with the old secret is accepted.
 
 ## Configuration
 
@@ -219,7 +248,7 @@ Spring Boot properties under `operaton.extensions.connector.shopify.` (the sette
 | `shops.<name>.api-version` | `2026-10` | The [Admin API version](https://shopify.dev/docs/api/usage/versioning) (`YYYY-01`, `-04`, `-07` or `-10`) |
 | `shops.<name>.access-token` | | The Admin API access token of the app; required; secret |
 | `shops.<name>.webhook-secret` | | The app's client secret, which signs its webhooks; needed by `verifyWebhook`; secret |
-| `shops.<name>.previous-webhook-secret` | | The client secret before a rotation; a webhook signed with it stays valid until you remove it; needs `webhook-secret`; secret |
+| `shops.<name>.previous-webhook-secret` | | The client secret before a rotation; a webhook signed with it stays valid until you remove it, so remove it once the rotation is complete; needs `webhook-secret`; secret |
 | `shops.<name>.base-url` | `https://<shop-domain>` | Another API host (a proxy, a test double). Must be `https` (`http` only for `localhost`, `127.0.0.1`, `[::1]`), without query or user info |
 | `shops.<name>.connect-timeout` | `10s` | Connect timeout |
 | `shops.<name>.request-timeout` | `20s` | Timeout per request, covering the whole exchange (headers and body) |
@@ -240,9 +269,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 | Operaton | Verified with |
 |---|---|
-| 2.0 | 2.0.0 |
-| 2.1 | 2.1.6 |
-| 2.2 | 2.2.3 |
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
 
 Shopify: Admin GraphQL API `2026-10` by default (the newest stable version on 2026-12-31); `api-version` selects another one. The GraphQL documents use fields of `2026-10` (for example `Customer.defaultEmailAddress` instead of the deprecated `email`) and the `@idempotent` directive that `inventoryAdjustQuantities` requires since `2026-04`; older versions are not tested.
 
@@ -256,6 +285,7 @@ Shopify: Admin GraphQL API `2026-10` by default (the newest stable version on 20
 cd connectors/shopify   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
 ./mvnw -B verify -Doperaton.version=2.0.0   # another pinned minor, see compatibility/
+./mvnw -B -pl shopify-connector -am verify -Doperaton.version=2.0.0   # only the connector, at a pin
 ```
 
 Tests: unit tests of the JSON reader (decimals without loss, depth limit, duplicate keys, messages that never quote the text), the call parameters and the refused credential-like names, the startup validation including the time budget, and every operation against WireMock with answers in the shapes of the Shopify documentation (endpoint, `X-Shopify-Access-Token`, GraphQL document and variables; result maps; user errors with and without code, top-level errors, `THROTTLED` with the cost extension and the computed wait, a wait beyond `max-retry-wait`, a persistent throttle, 429 with `Retry-After`, 401, 402, 403, 404, 423, 5xx, answers that are not JSON, too large or too deeply nested, a stalled body, `max-call-duration` across retries), the retry policy per operation and the webhook signature (valid as text and bytes, the previous secret, a tampered body, another secret, another shop, a body that is not a JSON object, `failOnInvalid`); engine tests with an embedded engine (H2, Spin JSON) that run the connector and the delegates from BPMN, including BPMN errors caught by boundary events, a throttle retried inside the task, a failing task, a second shop, results over the string-variable-limit stored and read back, and a refused token variable; the starter's auto-configuration test with an engine; and the example's end-to-end IT with PostgreSQL and a WireMock container via Testcontainers. There is no Shopify emulator image, so the tests use WireMock with answers reproduced from the documentation (TEST-6) and no test talks to a real shop.
@@ -263,7 +293,7 @@ Tests: unit tests of the JSON reader (decimals without loss, depth limit, duplic
 ### Design decisions and guesses
 
 - **One connector id, `operation` parameter, named shops**, as in the other SaaS connectors of this repository (HubSpot, Notion, Salesforce), instead of one connector id per operation (CODE-7's `<name>-<operation>`): the operations share the shop selection, the error model and the throttling, and one id keeps the models uniform with the sibling connectors. The selector is `shop`; `shops.<name>` holds one shop's domain, API version, token and client secret, so a process can address several shops.
-- **The webhook check is an operation and its own delegate** (`verifyWebhook`, `ShopifyWebhookDelegate`) rather than an HTTP endpoint: receiving the request is the application's job (its web stack, TLS, routing); the connector does the part that needs the shop's secret. It compares in constant time (`MessageDigest.isEqual`), accepts the previous secret during a rotation, and requires the body to be a JSON object, because Shopify's bodies always are.
+- **The webhook check is an operation and its own delegate** (`verifyWebhook`, `ShopifyWebhookDelegate`) rather than an HTTP endpoint: receiving the request is the application's job (its web stack, TLS, routing, body size limit); the connector does the part that needs the shop's secret, callable from the endpoint through `ShopifyRegistry.execute` (as the example does) or from a model. It compares in constant time (`MessageDigest.isEqual`), accepts the previous secret during a rotation, requires the body to be a JSON object (Shopify's bodies always are) and parses it once. Replay protection is the caller's (deduplication on signed content), because the connector keeps no state.
 - **GraphQL only**, with the JDK HTTP client and Jackson (Apache-2.0), no Shopify SDK: the REST Admin API is legacy at Shopify, and a fixed set of GraphQL documents with variables keeps every request inspectable. The fields read are a guess at what processes need (order header, customer, shipping address, the first 100 line items and the first 20 fulfillment orders with their first 100 lines); not configurable.
 - **API version pinned in configuration**, default `2026-10`, the newest stable version listed on shopify.dev on 2026-12-31 (released 2026-10-01). Shopify retires a version after about a year: raise `api-version` (and this default) before then.
 - **Throttling:** the wait is computed from `extensions.cost` (Shopify's documented way); Shopify's advice to wait at least a second is the lower bound. A throttle beyond `max-retry-wait` becomes the engine's job retry instead of a thread held inside a transaction.

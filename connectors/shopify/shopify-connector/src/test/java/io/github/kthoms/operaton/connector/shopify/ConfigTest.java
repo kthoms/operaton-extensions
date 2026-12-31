@@ -149,6 +149,7 @@ class ConfigTest {
         plugin.preInit(null);
         ShopifyRegistry created = plugin.getRegistry();
         plugin.close();
+        plugin.close(); // idempotent
         assertThatThrownBy(() -> created.shop(null)).hasMessage("The Shopify shop registry is closed");
 
         ShopifyRegistry shared = new ShopifyRegistry(Map.of("store", valid()), null);

@@ -496,6 +496,20 @@ class ShopifyClientTest {
                                 "https://t.example"),
                         true))
                 .hasMessage("shopify createFulfillment: 'trackingCompany' and 'trackingUrl' need 'trackingNumber'");
+        for (String url : List.of("http://track.example/1Z", "javascript:alert(1)", "https://")) {
+            assertThatThrownBy(() -> client.execute(
+                            params(
+                                    "operation",
+                                    "createFulfillment",
+                                    "fulfillmentOrderId",
+                                    "41",
+                                    "trackingNumber",
+                                    "1Z",
+                                    "trackingUrl",
+                                    url),
+                            true))
+                    .hasMessage("shopify createFulfillment: 'trackingUrl' must be an https URL");
+        }
         assertThat(requests()).isEmpty();
     }
 
@@ -812,6 +826,16 @@ class ShopifyClientTest {
         String broken = "{\"id\":";
         assertThat(verify(broken, sign(SECRET, broken.getBytes(StandardCharsets.UTF_8)), null))
                 .containsEntry("reason", "the body is not a JSON object");
+    }
+
+    @Test
+    void anEmptyBodyIsNotAuthenticEvenWithAMatchingSignature() {
+        byte[] empty = new byte[0];
+
+        ShopifyClient.WebhookCheck check = Fixture.client(config()).checkWebhook(empty, sign(SECRET, empty), null);
+
+        assertThat(check.reason()).isEqualTo("the body is not a JSON object");
+        assertThat(check.payload()).isNull();
     }
 
     private Map<String, Object> verify(String body, String hmac, String shopDomain) {
