@@ -74,6 +74,21 @@ public class CouchDbConnectorPlugin extends AbstractProcessEnginePlugin implemen
         LOG.info("CouchDB connector registered for process engine '{}'", engineName);
     }
 
+    /**
+     * The registry the plugin uses: the one passed to the constructor, or the one built from the connections when the
+     * engine initialised the plugin.
+     *
+     * @throws IllegalStateException before the engine initialised a plugin that builds its own registry
+     */
+    public CouchDbClientRegistry registry() {
+        CouchDbClientRegistry current = registry;
+        if (current == null) {
+            throw new IllegalStateException(
+                    "The CouchDB connector plugin has not been initialised by a process engine yet");
+        }
+        return current;
+    }
+
     /** Unregisters from the engine and releases the connections this plugin created. Idempotent. */
     @Override
     public void close() {

@@ -17,6 +17,7 @@ public final class CouchDbConnection {
     private final String defaultDatabase;
     private final int defaultLimit;
     private final int maxLimit;
+    private final int stringVariableLimit;
     private final RestClient rest;
 
     CouchDbConnection(String name, CouchDbConnectionProperties p, ObjectMapper json) {
@@ -30,6 +31,14 @@ public final class CouchDbConnection {
         if (defaultLimit < 1 || defaultLimit > maxLimit) {
             throw new CouchDbConnectorException("Connection '" + name + "': default-limit must be between 1 and "
                     + "max-limit (" + maxLimit + "), but is " + defaultLimit);
+        }
+        this.stringVariableLimit = p.getStringVariableLimit();
+        if (stringVariableLimit < 1 || stringVariableLimit > CouchDbConnectionProperties.MAX_STRING_VARIABLE_LIMIT) {
+            throw new CouchDbConnectorException("Connection '" + name + "': string-variable-limit must be between 1"
+                    + " and " + CouchDbConnectionProperties.MAX_STRING_VARIABLE_LIMIT + ", but is "
+                    + stringVariableLimit
+                    + " (the engine stores a string variable in ACT_RU_VARIABLE.TEXT_: 2000 characters on Oracle,"
+                    + " 4000 on the other databases)");
         }
         String database = p.getDefaultDatabase();
         if (database == null || database.isBlank()) {
@@ -52,6 +61,11 @@ public final class CouchDbConnection {
     /** The database used when a call gives none, or {@code null}. */
     public String defaultDatabase() {
         return defaultDatabase;
+    }
+
+    /** The longest text output stored as a string variable (string-variable-limit). */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public int defaultLimit() {

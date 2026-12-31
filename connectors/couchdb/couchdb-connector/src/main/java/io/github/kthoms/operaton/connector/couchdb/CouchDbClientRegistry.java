@@ -17,6 +17,8 @@ public final class CouchDbClientRegistry implements AutoCloseable {
 
     public static final String DEFAULT_NAME = "default";
 
+    private volatile boolean closed;
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Map<String, CouchDbConnection> connections = new LinkedHashMap<>();
@@ -46,6 +48,9 @@ public final class CouchDbClientRegistry implements AutoCloseable {
      * @throws CouchDbConnectorException when there is no such connection
      */
     public CouchDbConnection connection(String name) {
+        if (closed) {
+            throw new IllegalStateException("The CouchDB client registry is closed (its plugin or owner closed it)");
+        }
         if (connections.isEmpty()) {
             throw new CouchDbConnectorException("No CouchDB connections are configured");
         }
@@ -72,6 +77,13 @@ public final class CouchDbClientRegistry implements AutoCloseable {
     /** Releases the connections. The JDK HTTP client holds no resources that need closing; idempotent. */
     @Override
     public void close() {
-        // nothing to release: java.net.http.HttpClient has no close on the Java 17 baseline
+        // no socket to release: java.net.http.HttpClient has no close on the Java 17 baseline; a closed registry
+        // refuses further calls instead of serving them after its owner shut it down
+        closed = true;
+    }
+
+    /** Whether {@link #close()} was called. */
+    public boolean isClosed() {
+        return closed;
     }
 }

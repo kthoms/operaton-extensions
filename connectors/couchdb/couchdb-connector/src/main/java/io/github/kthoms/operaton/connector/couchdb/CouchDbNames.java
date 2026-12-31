@@ -30,6 +30,9 @@ final class CouchDbNames {
     /** A revision as CouchDB writes it: generation, a dash, a hash. */
     private static final Pattern REVISION = Pattern.compile("[1-9][0-9]{0,9}-[0-9A-Za-z]{1,128}");
 
+    /** The longest revision {@link #revision} accepts: 10 digits, the dash and 128 characters. */
+    static final int MAX_REVISION_CHARS = 139;
+
     private CouchDbNames() {}
 
     /** A valid database name, or an exception naming the rule. */

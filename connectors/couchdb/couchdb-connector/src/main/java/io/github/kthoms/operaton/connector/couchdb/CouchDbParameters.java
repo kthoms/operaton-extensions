@@ -24,6 +24,7 @@ public final class CouchDbParameters {
     public static final String ALLOW_MISSING = "allowMissing";
     public static final String CONFLICT_ERROR_CODE = "conflictErrorCode";
     public static final String FAIL_ON_ERROR = "failOnError";
+    public static final String ALLOW_OPERATORS_IN_VALUES = "allowOperatorsInValues";
     public static final String SELECTOR = "selector";
     public static final String FIELDS = "fields";
     public static final String SORT = "sort";

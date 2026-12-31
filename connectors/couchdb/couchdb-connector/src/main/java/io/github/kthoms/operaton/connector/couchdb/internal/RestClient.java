@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
 public final class RestClient {
 
     private static final Logger LOG = LoggerFactory.getLogger(RestClient.class);
-    private static final int ERROR_TEXT_LIMIT = 500;
+    private static final int ERROR_TEXT_LIMIT = ServerText.MAX;
 
     /** An answer with a status the caller accepted; {@code body} is a JSON object or array. */
     public record Response(int status, JsonNode body) {}
@@ -68,6 +68,10 @@ public final class RestClient {
         boolean https = "https".equalsIgnoreCase(base.getScheme());
         boolean tlsSettings = p.isInsecureSkipVerify() || notBlank(p.getTrustStore()) || notBlank(p.getKeyStore());
         if (https) {
+            if (p.isInsecureSkipVerify() && notBlank(p.getTrustStore())) {
+                throw new CouchDbConnectorException("Connection '" + connectionName + "': insecure-skip-verify and"
+                        + " trust-store are both set; insecure-skip-verify would ignore the trust store. Remove one");
+            }
             builder.sslContext(TlsContexts.create(p));
             if (p.isInsecureSkipVerify()) {
                 LOG.warn(
@@ -81,6 +85,10 @@ public final class RestClient {
         }
         this.http = builder.build();
         boolean basic = notBlank(p.getUsername());
+        if (basic && p.getUsername().indexOf(':') >= 0) {
+            throw new CouchDbConnectorException("Connection '" + connectionName
+                    + "': username must not contain ':' (Basic authentication separates user name and password by it)");
+        }
         if (basic && p.getPassword() == null) {
             throw new CouchDbConnectorException(
                     "Connection '" + connectionName + "': 'username' is set but 'password' is not");
@@ -131,16 +139,23 @@ public final class RestClient {
         if (text == null || text.isBlank()) {
             throw new CouchDbConnectorException("Connection '" + name + "': url is required");
         }
+        // the url is never echoed: a mistyped one may carry credentials (ftp://app:secret@host, http://app:p@ss@host)
         URI uri;
         try {
             uri = URI.create(text.trim());
         } catch (IllegalArgumentException e) {
-            throw new CouchDbConnectorException("Connection '" + name + "': invalid url '" + text + "'", e);
+            // the parser's message quotes the url, so it is not kept as the cause; the reason without the value is
+            LOG.debug(
+                    "Connection '{}': the url does not parse ({})",
+                    name,
+                    e.getClass().getSimpleName());
+            throw new CouchDbConnectorException("Connection '" + name + "': invalid url (not a URI; expected"
+                    + " http://host:port or https://host:port; the value is not shown, it may contain credentials)");
         }
         if (uri.getHost() == null
                 || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
-            throw new CouchDbConnectorException("Connection '" + name + "': invalid url '" + text
-                    + "' (expected http://host:port or https://host:port)");
+            throw new CouchDbConnectorException("Connection '" + name + "': invalid url (expected http://host:port or"
+                    + " https://host:port; the value is not shown, it may contain credentials)");
         }
         if (uri.getRawUserInfo() != null) {
             throw new CouchDbConnectorException(
@@ -256,13 +271,14 @@ public final class RestClient {
     static String errorText(JsonNode parsed, String raw) {
         if (parsed != null && parsed.path("error").isTextual()) {
             String reason = parsed.path("reason").asText("");
-            return parsed.get("error").asText() + (reason.isEmpty() ? "" : ": " + abbreviate(reason));
+            return ServerText.shorten(parsed.get("error").asText())
+                    + (reason.isEmpty() ? "" : ": " + ServerText.shorten(reason));
         }
         return abbreviate(raw == null ? "" : raw);
     }
 
     private static String abbreviate(String text) {
-        return text.length() > ERROR_TEXT_LIMIT ? text.substring(0, ERROR_TEXT_LIMIT) + "..." : text;
+        return ServerText.shorten(text, ERROR_TEXT_LIMIT);
     }
 
     /** The target for messages: host and path, never the query. */

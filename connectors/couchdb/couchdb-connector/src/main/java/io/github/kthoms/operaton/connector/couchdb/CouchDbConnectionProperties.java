@@ -22,6 +22,12 @@ public class CouchDbConnectionProperties {
     /** Largest valid {@code max-limit}. */
     public static final int MAX_LIMIT_BOUND = 100_000;
 
+    /** Default {@code string-variable-limit}: the width of the engine's text column on Oracle (2000). */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+
+    /** Largest {@code string-variable-limit}: the width of the text column on the other supported databases. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
     private String url;
     private String username;
     private String password;
@@ -31,6 +37,7 @@ public class CouchDbConnectionProperties {
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(30);
     private long maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean insecureSkipVerify;
     private boolean allowInsecureHttp;
     private String trustStore;
@@ -116,6 +123,19 @@ public class CouchDbConnectionProperties {
     /** The largest answer of one request in bytes (1 to 2147483638, default 16 MiB); a larger answer fails the call. */
     public void setMaxResponseBytes(long maxResponseBytes) {
         this.maxResponseBytes = maxResponseBytes;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The longest text output a call may hand the engine as a string variable (1 to 4000, default 2000, the width of
+     * the engine's text column on Oracle). A longer {@code id} is refused before a write, a longer text of a read
+     * fails the call, and CouchDB's {@code warning} is shortened to it.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     /**
@@ -205,6 +225,7 @@ public class CouchDbConnectionProperties {
         copy.connectTimeout = connectTimeout;
         copy.requestTimeout = requestTimeout;
         copy.maxResponseBytes = maxResponseBytes;
+        copy.stringVariableLimit = stringVariableLimit;
         copy.insecureSkipVerify = insecureSkipVerify;
         copy.allowInsecureHttp = allowInsecureHttp;
         copy.trustStore = trustStore;

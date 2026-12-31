@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -68,6 +69,52 @@ class CouchDbClientRegistryTest {
                 "tls",
                 props(p -> p.setUrl("https://couch.example.org:6984"))));
         assertThat(allowed.names()).containsExactlyInAnyOrder("c", "loopback", "tls");
+    }
+
+    @Test
+    void anInvalidUrlIsNeverEchoedBecauseItMayCarryCredentials() {
+        for (String url :
+                List.of("ftp://app:s3cret@host", "http://app:p@ss@host", "http://app:s3cret@[bad", "app:s3cret")) {
+            assertThatThrownBy(() -> new CouchDbClientRegistry(Map.of("c", props(p -> p.setUrl(url)))))
+                    .isInstanceOf(CouchDbConnectorException.class)
+                    .hasMessageContaining("Connection 'c'")
+                    .hasMessageNotContaining("s3cret")
+                    .hasMessageNotContaining("ss@host")
+                    .satisfies(e -> assertThat(e.getCause()).isNull());
+        }
+    }
+
+    @Test
+    void aUsernameWithAColonAndSkipVerifyWithATrustStoreAreRefused() {
+        assertRefused(
+                props(p -> {
+                    p.setUsername("app:x");
+                    p.setPassword("throwaway");
+                }),
+                "username must not contain ':'");
+        assertRefused(
+                props(p -> {
+                    p.setUrl("https://couch.example.org:6984");
+                    p.setInsecureSkipVerify(true);
+                    p.setTrustStore("/etc/ca.p12");
+                }),
+                "insecure-skip-verify and trust-store are both set");
+    }
+
+    @Test
+    void theStringVariableLimitIsBetween1And4000() {
+        assertRefused(
+                props(p -> p.setStringVariableLimit(0)), "string-variable-limit must be between 1 and 4000, but is 0");
+        assertRefused(props(p -> p.setStringVariableLimit(4001)), "string-variable-limit must be between 1 and 4000");
+        assertThat(new CouchDbClientRegistry(Map.of(
+                                "a",
+                                props(p -> p.setStringVariableLimit(1)),
+                                "b",
+                                props(p -> p.setStringVariableLimit(4000))))
+                        .connection("b")
+                        .stringVariableLimit())
+                .isEqualTo(4000);
+        assertThat(new CouchDbConnectionProperties().getStringVariableLimit()).isEqualTo(2000);
     }
 
     @Test

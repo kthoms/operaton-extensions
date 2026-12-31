@@ -16,11 +16,16 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.bpm.engine.variable.type.ValueType;
+import org.operaton.bpm.engine.variable.value.TypedValue;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
 /** The connectors run from BPMN in an embedded engine against a real CouchDB. */
 class CouchDbConnectorEngineIT {
+
+    static final int LIMIT = 200;
+    static final String NO_INDEX_WARNING = "No matching index found, create an index to optimize query time.";
 
     static CouchDbConnectorPlugin plugin;
 
@@ -32,7 +37,15 @@ class CouchDbConnectorEngineIT {
                 plugin = new CouchDbConnectorPlugin();
                 CouchDbConnectionProperties dead = new CouchDbConnectionProperties();
                 dead.setUrl("http://127.0.0.1:1");
-                plugin.setConnections(Map.of("default", CouchDbSupport.properties(), "dead", dead));
+                CouchDbConnectionProperties limit200 = CouchDbSupport.properties();
+                limit200.setStringVariableLimit(LIMIT);
+                CouchDbConnectionProperties limit20 = CouchDbSupport.properties();
+                limit20.setStringVariableLimit(20);
+                plugin.setConnections(Map.of(
+                        "default", CouchDbSupport.properties(),
+                        "dead", dead,
+                        "limit200", limit200,
+                        "limit20", limit20));
                 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
                 configuration.getProcessEnginePlugins().add(new SpinProcessEnginePlugin());
                 configuration.getProcessEnginePlugins().add(plugin);
@@ -157,6 +170,88 @@ class CouchDbConnectorEngineIT {
                 .hasMessageContaining("Revision conflict");
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .isZero();
+    }
+
+    private ProcessInstance longText(String connection, String findConnection, String database, String docId) {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("connection", connection);
+        variables.put("findConnection", findConnection);
+        variables.put("database", database);
+        variables.put("docId", docId);
+        return engine.getRuntimeService().startProcessInstanceByKey("long-text", variables);
+    }
+
+    private TypedValue typed(ProcessInstance instance, String name) {
+        return engine.getRuntimeService().getVariableTyped(instance.getId(), name, true);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/couchdb-long-text.bpmn")
+    void anIdAtTheStringVariableLimitIsStoredAsAStringVariable() {
+        String docId = "d".repeat(LIMIT);
+
+        ProcessInstance instance = longText("limit200", "limit200", CouchDbSupport.newDatabase(), docId);
+
+        TypedValue savedId = typed(instance, "savedId");
+        assertThat(savedId.getType()).isEqualTo(ValueType.STRING);
+        assertThat(savedId.getValue()).isEqualTo(docId);
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "findWarning"))
+                .isEqualTo(NO_INDEX_WARNING);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/couchdb-long-text.bpmn")
+    void anIdOneOverTheLimitIsRefusedBeforeAnythingIsWritten() {
+        String db = CouchDbSupport.newDatabase();
+        String docId = "d".repeat(LIMIT + 1);
+
+        assertThatThrownBy(() -> longText("limit200", "limit200", db, docId))
+                .isInstanceOf(CouchDbConnectorException.class)
+                .hasMessageContaining("The document id has 201 characters, more than the string-variable-limit (200)"
+                        + " of connection 'limit200'");
+        assertThat(CouchDbSupport.document(db, docId)).isNull();
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/couchdb-long-text.bpmn")
+    void anIdInsideTheDocumentIsCheckedAgainstTheLimitAsWell() {
+        String db = CouchDbSupport.newDatabase();
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("connection", "limit200");
+        variables.put("database", db);
+        variables.put("docId", "d".repeat(LIMIT + 1));
+
+        assertThatThrownBy(
+                        () -> engine.getRuntimeService().startProcessInstanceByKey("long-text-in-document", variables))
+                .hasMessageContaining("The document id has 201 characters");
+        assertThat(CouchDbSupport.document(db, "d".repeat(LIMIT + 1))).isNull();
+
+        variables.put("docId", "d".repeat(LIMIT));
+        engine.getRuntimeService().startProcessInstanceByKey("long-text-in-document", variables);
+        assertThat(CouchDbSupport.document(db, "d".repeat(LIMIT))).isNotNull();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/couchdb-long-text.bpmn")
+    void aLimitBelowTheLongestRevisionRefusesWritesBeforeTheCall() {
+        String db = CouchDbSupport.newDatabase();
+
+        assertThatThrownBy(() -> longText("limit20", "limit20", db, "short"))
+                .hasMessageContaining("string-variable-limit 20 of connection 'limit20' is too small for the output"
+                        + " 'rev' (a CouchDB revision has up to 139 characters)");
+        assertThat(CouchDbSupport.document(db, "short")).isNull();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/couchdb-long-text.bpmn")
+    void couchDbsWarningIsShortenedToTheStringVariableLimit() {
+        ProcessInstance instance = longText("limit200", "limit20", CouchDbSupport.newDatabase(), "w-1");
+
+        TypedValue warning = typed(instance, "findWarning");
+        assertThat(warning.getType()).isEqualTo(ValueType.STRING);
+        assertThat(warning.getValue()).isEqualTo(NO_INDEX_WARNING.substring(0, 19) + "\u2026");
     }
 
     @Test

@@ -399,6 +399,45 @@ class CouchDbOperationsIT {
         assertThat(page).containsEntry("count", 0L);
     }
 
+    @Test
+    void aQueryOperatorInsideAPlaceholderValueIsRefusedUnlessAllowed() {
+        inspections();
+
+        assertThatThrownBy(() -> run(
+                        CouchDbOperation.FIND,
+                        in("selector", "{\"site\": {\"$param\": \"site\"}}", "site", Map.of("$ne", "none"))))
+                .hasMessageContaining("Placeholder value 'site' contains the key '$ne'")
+                .hasMessageContaining("allowOperatorsInValues");
+        assertThatThrownBy(() -> run(
+                        CouchDbOperation.PUT,
+                        in(
+                                "id",
+                                "x",
+                                "document",
+                                "{\"tags\": {\"$param\": \"tags\"}}",
+                                "tags",
+                                List.of(Map.of("ok", Map.of("$regex", ".*"))))))
+                .hasMessageContaining("contains the key '$regex'");
+        assertThat(CouchDbSupport.document(db, "x")).isNull();
+        // a plain structure is fine, and so is an operator the model explicitly trusts
+        assertThat(run(
+                        CouchDbOperation.FIND,
+                        in(
+                                "selector",
+                                "{\"site\": {\"$param\": \"site\"}}",
+                                "site",
+                                Map.of("$in", List.of("S-2")),
+                                "allowOperatorsInValues",
+                                true)))
+                .containsEntry("count", 1L);
+        assertThat(run(
+                        CouchDbOperation.PUT,
+                        in("id", "y", "document", "{\"tags\": {\"$param\": \"tags\"}}", "tags", List.of("a", "b"))))
+                .containsEntry("id", "y");
+        assertThatThrownBy(() -> run(CouchDbOperation.GET, in("id", "y", "allowOperatorsInValues", true)))
+                .hasMessageContaining("Input 'allowOperatorsInValues' is not read by this operation");
+    }
+
     // ------------------------------------------------------------------ view
 
     @Test

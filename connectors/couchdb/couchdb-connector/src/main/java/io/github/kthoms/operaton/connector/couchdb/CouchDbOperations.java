@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.couchdb;
 
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.ALLOW_EMPTY;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.ALLOW_MISSING;
+import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.ALLOW_OPERATORS_IN_VALUES;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.CONFLICTS;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.CONFLICT_ERROR_CODE;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.CONNECTION;
@@ -60,10 +61,12 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.kthoms.operaton.connector.couchdb.internal.JsonValues;
 import io.github.kthoms.operaton.connector.couchdb.internal.RestClient;
+import io.github.kthoms.operaton.connector.couchdb.internal.ServerText;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -116,11 +119,18 @@ public final class CouchDbOperations {
                 }
             }
             Map<String, Object> placeholders = placeholderValues(inputs);
+            if (!bool(ALLOW_OPERATORS_IN_VALUES, inputs.get(ALLOW_OPERATORS_IN_VALUES), false)) {
+                rejectOperatorsInValues(placeholders);
+            }
             rejectUnreferencedInputs(inputs);
             CouchDbConnection connection = registry.connection(connectionName);
             connectionName = connection.name();
             String database = database(connection, inputs);
-            return switch (operation) {
+            boolean inEngine = CouchDbConnectors.currentConfiguration() != null;
+            if (inEngine) {
+                checkTextOutputsFit(operation, connection);
+            }
+            Map<String, Object> outputs = switch (operation) {
                 case GET -> get(connection, database, inputs);
                 case PUT -> put(connection, database, inputs, placeholders);
                 case DELETE -> delete(connection, database, inputs);
@@ -128,6 +138,7 @@ public final class CouchDbOperations {
                 case FIND -> find(connection, database, inputs, placeholders);
                 case VIEW -> view(connection, database, inputs, placeholders);
             };
+            return inEngine ? storable(operation, outputs, connection) : outputs;
         } catch (CouchDbConnectorException e) {
             throw new CouchDbConnectorException(
                     operation.connectorId() + (connectionName == null ? "" : " on connection '" + connectionName + "'")
@@ -135,6 +146,116 @@ public final class CouchDbOperations {
                     e.getStatus(),
                     e);
         }
+    }
+
+    /**
+     * A placeholder value that is a map, a list or a Spin JSON value is inserted as structure. A key starting with
+     * {@code $} inside it is a Mango operator ({@code {"$ne": null}}, {@code {"$regex": ".*"}}) that would widen a
+     * selector to documents the model never meant to reach, so it is refused unless the call sets
+     * {@code allowOperatorsInValues}. Text values are always JSON strings and need no check.
+     */
+    private static void rejectOperatorsInValues(Map<String, Object> placeholders) {
+        for (Map.Entry<String, Object> entry : placeholders.entrySet()) {
+            Object value = entry.getValue();
+            if (value == null || value instanceof CharSequence) {
+                continue;
+            }
+            JsonNode node = JsonValues.toNode("parameter '" + entry.getKey() + "'", value);
+            String key = node == null ? null : operatorKey(node);
+            if (key != null) {
+                throw new CouchDbConnectorException("Placeholder value '" + entry.getKey() + "' contains the key '"
+                        + ServerText.shorten(key, 64) + "': a key starting with '$' is a query operator and is not"
+                        + " allowed inside a value; set allowOperatorsInValues to true if the value is trusted");
+            }
+        }
+    }
+
+    /** The first object key starting with {@code $} anywhere in {@code node}, or null. */
+    private static String operatorKey(JsonNode node) {
+        if (node.isObject()) {
+            Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+            while (fields.hasNext()) {
+                Map.Entry<String, JsonNode> field = fields.next();
+                if (field.getKey().startsWith("$")) {
+                    return field.getKey();
+                }
+                String inner = operatorKey(field.getValue());
+                if (inner != null) {
+                    return inner;
+                }
+            }
+        } else if (node.isArray()) {
+            for (JsonNode element : node) {
+                String inner = operatorKey(element);
+                if (inner != null) {
+                    return inner;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The string-variable-limit (CFG-9), checked before the call. A connector's outputs reach process variables
+     * through output mappings ({@code ${id}}), which hand the engine the plain text: a JSON object value would arrive
+     * as a string again, so a text longer than the engine's text column cannot be stored and would fail at flush time
+     * with a database error, after the write. So a write whose {@code id} or {@code rev} output may not fit is refused
+     * before anything is sent. Maps, lists and Spin values are stored as objects and have no such limit.
+     */
+    private static void checkTextOutputsFit(CouchDbOperation operation, CouchDbConnection connection) {
+        if (!operation.outputs().contains(REV)) {
+            return;
+        }
+        int limit = connection.stringVariableLimit();
+        if (limit < CouchDbNames.MAX_REVISION_CHARS) {
+            throw new CouchDbConnectorException("string-variable-limit " + limit + " of connection '"
+                    + connection.name() + "' is too small for the output 'rev' (a CouchDB revision has up to "
+                    + CouchDbNames.MAX_REVISION_CHARS + " characters); raise string-variable-limit");
+        }
+    }
+
+    /**
+     * Refuses, before a write inside an engine command, a document id whose {@code id} output would not fit the
+     * string-variable-limit (see {@link #checkTextOutputsFit}).
+     */
+    private static void checkIdFits(CouchDbConnection connection, String id) {
+        int limit = connection.stringVariableLimit();
+        if (id != null && id.length() > limit && CouchDbConnectors.currentConfiguration() != null) {
+            throw new CouchDbConnectorException("The document id has " + id.length() + " characters, more than the"
+                    + " string-variable-limit (" + limit + ") of connection '" + connection.name() + "'; the output"
+                    + " 'id' could not be stored as a process variable. Use a shorter id or raise"
+                    + " string-variable-limit (at most " + CouchDbConnectionProperties.MAX_STRING_VARIABLE_LIMIT + ")");
+        }
+    }
+
+    /**
+     * After the call, a text output longer than the string-variable-limit (only an id CouchDB generated, or the id of
+     * a read, can get here): a write is confirmed, so the output is logged and left unset (ERR-9); a
+     * read changed nothing, so it fails.
+     */
+    private static Map<String, Object> storable(
+            CouchDbOperation operation, Map<String, Object> outputs, CouchDbConnection connection) {
+        int limit = connection.stringVariableLimit();
+        boolean write = operation == CouchDbOperation.PUT || operation == CouchDbOperation.DELETE;
+        for (Map.Entry<String, Object> entry : outputs.entrySet()) {
+            if (entry.getValue() instanceof String text && text.length() > limit) {
+                if (!write) {
+                    throw new CouchDbConnectorException("The output '" + entry.getKey() + "' has " + text.length()
+                            + " characters, more than the string-variable-limit (" + limit + ") of connection '"
+                            + connection.name() + "'; raise string-variable-limit");
+                }
+                LOG.warn(
+                        "{} on connection '{}': CouchDB confirmed the write, but the output '{}' has {} characters,"
+                                + " more than the string-variable-limit ({}); it is left unset",
+                        operation.connectorId(),
+                        connection.name(),
+                        entry.getKey(),
+                        text.length(),
+                        limit);
+                entry.setValue(null);
+            }
+        }
+        return outputs;
     }
 
     /**
@@ -198,12 +319,12 @@ public final class CouchDbOperations {
      */
     private static void missingDocument(
             RestClient.Response response, String id, String database, String rev, boolean allowMissing) {
-        String reason = response.body().path("reason").asText("");
+        String reason = ServerText.shorten(response.body().path("reason").asText(""));
         if (!"not_found".equals(response.body().path("error").asText())
                 || !(reason.equals("missing") || reason.equals("deleted"))) {
             throw new CouchDbConnectorException(
                     "CouchDB answered HTTP 404 for document '" + id + "' in database '" + database + "': "
-                            + response.body().path("error").asText("not_found")
+                            + ServerText.shorten(response.body().path("error").asText("not_found"))
                             + (reason.isEmpty() ? "" : ": " + reason)
                             + (reason.startsWith("Database does not exist") ? " (create the database first)" : ""),
                     404,
@@ -239,6 +360,7 @@ public final class CouchDbOperations {
             throw new CouchDbConnectorException("Input 'id' and the document's '_id' differ; give one of them");
         }
         String id = inputId != null ? inputId : documentId;
+        checkIdFits(c, id);
         String inputRev = optionalRevision(in);
         String documentRev = textField(document, "_rev");
         if (documentRev != null) {
@@ -286,6 +408,7 @@ public final class CouchDbOperations {
             throw new CouchDbConnectorException(
                     "Input 'rev' is required: CouchDB deletes only the revision that was read");
         }
+        checkIdFits(c, id);
         boolean allowMissing = bool(ALLOW_MISSING, in.get(ALLOW_MISSING), false);
         String conflictErrorCode = text(in.get(CONFLICT_ERROR_CODE));
         RestClient.Response response;
@@ -392,10 +515,14 @@ public final class CouchDbOperations {
         for (int i = 0; i < items.size(); i++) {
             JsonNode item = items.get(i);
             Map<String, Object> result = new LinkedHashMap<>();
-            result.put("id", item.path("id").isTextual() ? item.get("id").asText() : null);
+            result.put(
+                    "id",
+                    item.path("id").isTextual()
+                            ? ServerText.shorten(item.get("id").asText(), CouchDbNames.MAX_ID_BYTES)
+                            : null);
             if (item.path("error").isTextual()) {
-                String error = item.get("error").asText();
-                String reason = item.path("reason").asText("");
+                String error = ServerText.shorten(item.get("error").asText());
+                String reason = ServerText.shorten(item.path("reason").asText(""));
                 result.put("error", error);
                 result.put("reason", reason);
                 Map<String, Object> failure = new LinkedHashMap<>();
@@ -409,7 +536,11 @@ public final class CouchDbOperations {
                 }
             } else {
                 written++;
-                result.put("rev", item.path("rev").isTextual() ? item.get("rev").asText() : null);
+                result.put(
+                        "rev",
+                        item.path("rev").isTextual()
+                                ? ServerText.shorten(item.get("rev").asText(), CouchDbNames.MAX_REVISION_CHARS)
+                                : null);
             }
             results.add(result);
         }
@@ -516,7 +647,13 @@ public final class CouchDbOperations {
             out.put(COUNT, (long) page.size());
             out.put(HAS_MORE, hasMore);
         }
-        out.put(WARNING, body.path("warning").isTextual() ? body.get("warning").asText() : null);
+        // server text of no fixed length: shortened, also to the string-variable-limit, so that it always fits
+        out.put(
+                WARNING,
+                body.path("warning").isTextual()
+                        ? ServerText.shorten(
+                                body.get("warning").asText(), Math.min(ServerText.MAX, c.stringVariableLimit()))
+                        : null);
         return out;
     }
 

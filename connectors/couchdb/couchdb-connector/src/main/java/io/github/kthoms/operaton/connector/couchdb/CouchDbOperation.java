@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.couchdb;
 
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.ALLOW_EMPTY;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.ALLOW_MISSING;
+import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.ALLOW_OPERATORS_IN_VALUES;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.COMMON;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.CONFLICTS;
 import static io.github.kthoms.operaton.connector.couchdb.CouchDbParameters.CONFLICT_ERROR_CODE;
@@ -51,12 +52,25 @@ import java.util.Set;
 /** The operations of the connector: its connector id, the inputs it reads and the outputs it produces. */
 public enum CouchDbOperation {
     GET("couchdb-get", Set.of(ID, REV, ALLOW_MISSING, RESULT_AS), Set.of(FOUND, RESULT, ID, REV)),
-    PUT("couchdb-put", Set.of(ID, REV, DOCUMENT, CONFLICT_ERROR_CODE), Set.of(ID, REV)),
+    PUT("couchdb-put", Set.of(ID, REV, DOCUMENT, CONFLICT_ERROR_CODE, ALLOW_OPERATORS_IN_VALUES), Set.of(ID, REV)),
     DELETE("couchdb-delete", Set.of(ID, REV, ALLOW_MISSING, CONFLICT_ERROR_CODE), Set.of(DELETED, ID, REV)),
-    BULK("couchdb-bulk", Set.of(DOCUMENTS, FAIL_ON_ERROR), Set.of(WRITTEN, FAILED, FAILURES, CONFLICTS, RESULTS)),
+    BULK(
+            "couchdb-bulk",
+            Set.of(DOCUMENTS, FAIL_ON_ERROR, ALLOW_OPERATORS_IN_VALUES),
+            Set.of(WRITTEN, FAILED, FAILURES, CONFLICTS, RESULTS)),
     FIND(
             "couchdb-find",
-            Set.of(SELECTOR, FIELDS, SORT, LIMIT, SKIP, USE_INDEX, RESULT_FORMAT, RESULT_AS, ALLOW_EMPTY),
+            Set.of(
+                    SELECTOR,
+                    FIELDS,
+                    SORT,
+                    LIMIT,
+                    SKIP,
+                    USE_INDEX,
+                    RESULT_FORMAT,
+                    RESULT_AS,
+                    ALLOW_EMPTY,
+                    ALLOW_OPERATORS_IN_VALUES),
             Set.of(RESULT, COUNT, HAS_MORE, WARNING)),
     VIEW(
             "couchdb-view",
@@ -75,7 +89,8 @@ public enum CouchDbOperation {
                     REDUCE,
                     GROUP,
                     GROUP_LEVEL,
-                    RESULT_AS),
+                    RESULT_AS,
+                    ALLOW_OPERATORS_IN_VALUES),
             Set.of(RESULT, COUNT, HAS_MORE, TOTAL_ROWS, OFFSET));
 
     private final String connectorId;

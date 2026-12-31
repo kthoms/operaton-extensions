@@ -113,6 +113,17 @@ class RestClientTest {
     }
 
     @Test
+    void couchDbsErrorAndReasonAreShortenedInTheMessage() throws Exception {
+        String url = start(exchange -> reply(
+                exchange, 400, "{\"error\": \"" + "e".repeat(1000) + "\", \"reason\": \"" + "r".repeat(1000) + "\"}"));
+
+        assertThatThrownBy(() -> client(props(url)).execute("GET", "/db/doc", null, Set.of()))
+                .hasMessageContaining("e".repeat(299) + "\u2026: " + "r".repeat(299) + "\u2026")
+                .hasMessageNotContaining("e".repeat(300))
+                .hasMessageNotContaining("r".repeat(300));
+    }
+
+    @Test
     void aForeignErrorPageIsAbbreviatedAndAForeignSuccessIsRefused() throws Exception {
         String url = start(exchange -> {
             if (exchange.getRequestURI().getPath().equals("/error")) {
@@ -127,7 +138,7 @@ class RestClientTest {
 
         assertThatThrownBy(() -> client.execute("GET", "/error", null, Set.of()))
                 .hasMessageContaining("returned HTTP 502: <html>xxx")
-                .hasMessageEndingWith("...");
+                .hasMessageEndingWith("\u2026");
         assertThatThrownBy(() -> client.execute("GET", "/html", null, Set.of()))
                 .hasMessageContaining("returned HTTP 200 with unreadable JSON");
         assertThatThrownBy(() -> client.execute("GET", "/empty", null, Set.of()))

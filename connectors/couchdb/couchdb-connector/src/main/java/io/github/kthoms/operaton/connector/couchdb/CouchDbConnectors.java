@@ -64,7 +64,7 @@ public final class CouchDbConnectors {
             // never another engine's connections: in a JVM with several engines the shared ones may belong to any
             throw new CouchDbConnectorException("No CouchDB connections are configured for process engine '"
                     + configuration.getProcessEngineName()
-                    + "'; register an CouchDbConnectorPlugin with connections");
+                    + "'; register a CouchDbConnectorPlugin with connections");
         }
         CouchDbOperations shared = SHARED.get();
         if (shared != null) {
@@ -75,7 +75,7 @@ public final class CouchDbConnectors {
     }
 
     /** The configuration of the engine whose command is running, or null outside a command. */
-    private static ProcessEngineConfigurationImpl currentConfiguration() {
+    static ProcessEngineConfigurationImpl currentConfiguration() {
         try {
             return Context.getProcessEngineConfiguration();
         } catch (IllegalStateException e) {

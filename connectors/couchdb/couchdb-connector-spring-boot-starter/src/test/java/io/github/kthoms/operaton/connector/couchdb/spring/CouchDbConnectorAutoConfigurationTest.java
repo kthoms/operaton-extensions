@@ -66,6 +66,7 @@ class CouchDbConnectorAutoConfigurationTest {
         source.put(P + "connections.default.connect-timeout", "2s");
         source.put(P + "connections.default.request-timeout", "1m");
         source.put(P + "connections.default.max-response-bytes", "65536");
+        source.put(P + "connections.default.string-variable-limit", "4000");
         source.put(P + "connections.default.insecure-skip-verify", "true");
         source.put(P + "connections.default.allow-insecure-http", "true");
         source.put(P + "connections.default.trust-store", "/etc/ca.p12");
@@ -90,6 +91,7 @@ class CouchDbConnectorAutoConfigurationTest {
         assertThat(bound.getConnectTimeout()).isEqualTo(Duration.ofSeconds(2));
         assertThat(bound.getRequestTimeout()).isEqualTo(Duration.ofMinutes(1));
         assertThat(bound.getMaxResponseBytes()).isEqualTo(65_536L);
+        assertThat(bound.getStringVariableLimit()).isEqualTo(4000);
         assertThat(bound.isInsecureSkipVerify()).isTrue();
         assertThat(bound.isAllowInsecureHttp()).isTrue();
         assertThat(bound.getTrustStore()).isEqualTo("/etc/ca.p12");
@@ -107,6 +109,18 @@ class CouchDbConnectorAutoConfigurationTest {
             assertThat(context.getStartupFailure()).hasRootCauseInstanceOf(CouchDbConnectorException.class);
             assertThat(rootMessage(context.getStartupFailure())).contains("invalid url");
         });
+    }
+
+    @Test
+    void aStringVariableLimitOutOfRangeFailsTheStartupNamingTheProperty() {
+        runner.withPropertyValues(
+                        P + "connections.default.url=http://localhost:5984",
+                        P + "connections.default.string-variable-limit=4001")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(rootMessage(context.getStartupFailure()))
+                            .contains("Connection 'default': string-variable-limit must be between 1 and 4000");
+                });
     }
 
     private static String rootMessage(Throwable t) {

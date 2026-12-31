@@ -76,6 +76,32 @@ class CouchDbConnectorPluginTest {
     }
 
     @Test
+    void thePluginClosesTheRegistryItBuiltButNotOneItWasGiven() {
+        CouchDbConnectorPlugin owning = plugin();
+        assertThatThrownBy(owning::registry)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not been initialised");
+        ProcessEngine engine =
+                configuration("couch-" + UUID.randomUUID(), owning).buildProcessEngine();
+        CouchDbClientRegistry built = owning.registry();
+        engine.close();
+        owning.close();
+        assertThat(built.isClosed()).isTrue();
+        assertThatThrownBy(() -> built.connection(null)).isInstanceOf(IllegalStateException.class);
+        owning.close();
+
+        CouchDbClientRegistry given = new CouchDbClientRegistry(Map.of());
+        CouchDbConnectorPlugin borrowing = new CouchDbConnectorPlugin(given);
+        assertThat(borrowing.registry()).isSameAs(given);
+        ProcessEngine second =
+                configuration("couch-" + UUID.randomUUID(), borrowing).buildProcessEngine();
+        second.close();
+        borrowing.close();
+        borrowing.close();
+        assertThat(given.isClosed()).isFalse();
+    }
+
+    @Test
     void closeIsIdempotentAndAPrebuiltRegistryStaysWithItsOwner() {
         CouchDbConnectorPlugin plugin = plugin();
         plugin.close();
