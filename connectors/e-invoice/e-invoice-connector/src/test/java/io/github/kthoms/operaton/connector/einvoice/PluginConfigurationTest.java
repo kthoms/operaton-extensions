@@ -133,19 +133,28 @@ class PluginConfigurationTest {
 
     @Test
     void aParseTimeoutOrCapBelowOneNamesTheSettingWhenTheServiceIsCreated() {
-        String[] names = {"parseTimeoutMillis", "parseTimeoutMillis", "maxConcurrentParses", "maxConcurrentParses"};
+        String[] names = {
+            "parseTimeoutMillis",
+            "parseTimeoutMillis",
+            "maxConcurrentParses",
+            "maxConcurrentParses",
+            "maxConcurrentParses",
+            "maxConcurrentParses"
+        };
         List<Consumer<EInvoiceConnectorPlugin>> invalid = List.of(
                 p -> p.setParseTimeoutMillis(0),
                 p -> p.setParseTimeoutMillis(-1),
                 p -> p.setMaxConcurrentParses(0),
-                p -> p.setMaxConcurrentParses(-1));
+                p -> p.setMaxConcurrentParses(-1),
+                p -> p.setMaxConcurrentParses(1001),
+                p -> p.setMaxConcurrentParses(Integer.MAX_VALUE));
         for (int i = 0; i < invalid.size(); i++) {
             EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
             invalid.get(i).accept(plugin);
             assertThatThrownBy(plugin::getService)
                     .as("invalid setting #%d", i)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining(names[i] + " must be positive");
+                    .hasMessageMatching("(?s).*" + names[i] + " must be (positive|between 1 and 1000, got .*).*");
         }
     }
 

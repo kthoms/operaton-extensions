@@ -91,8 +91,8 @@ public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin impleme
     }
 
     /**
-     * The largest number of parses that run at the same time in this engine; default 4. Validated when the service
-     * is created: below 1 stops the engine at startup.
+     * The largest number of parses that run at the same time in this engine; default 4, 1 to 1000.
+     * Validated when the service is created: a value outside 1..1000 stops the engine at startup.
      */
     public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
         checkNotFrozen();

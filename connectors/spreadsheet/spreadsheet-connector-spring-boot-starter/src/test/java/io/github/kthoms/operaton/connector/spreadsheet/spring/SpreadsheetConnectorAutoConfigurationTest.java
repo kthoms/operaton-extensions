@@ -73,8 +73,10 @@ class SpreadsheetConnectorAutoConfigurationTest {
             {"parse-timeout=0s", "parse-timeout must be at least 1 ms"},
             {"parse-timeout=-1s", "parse-timeout must be at least 1 ms"},
             {"parse-timeout=500us", "parse-timeout must be at least 1 ms"},
-            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1"},
-            {"max-concurrent-parses=-2", "max-concurrent-parses must be at least 1, got -2"}
+            {"max-concurrent-parses=0", "max-concurrent-parses must be between 1 and 1000"},
+            {"max-concurrent-parses=-2", "max-concurrent-parses must be between 1 and 1000, got -2"},
+            {"max-concurrent-parses=1001", "max-concurrent-parses must be between 1 and 1000, got 1001"},
+            {"max-concurrent-parses=2147483647", "max-concurrent-parses must be between 1 and 1000, got 2147483647"}
         };
         for (String[] property : invalid) {
             runner.withPropertyValues("operaton.extensions.connector.spreadsheet." + property[0])

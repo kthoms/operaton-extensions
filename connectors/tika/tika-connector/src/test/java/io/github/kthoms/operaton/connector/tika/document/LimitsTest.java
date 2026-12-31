@@ -170,7 +170,7 @@ class LimitsTest {
         assertThatThrownBy(() -> new TikaService.Settings(1, 1, 0, 1, 1, 1))
                 .hasMessageContaining("parseTimeoutMillis must be positive, got 0");
         assertThatThrownBy(() -> new TikaService.Settings(1, 1, 1, 0, 1, 1))
-                .hasMessageContaining("maxConcurrentParses must be positive, got 0");
+                .hasMessageContaining("maxConcurrentParses must be between 1 and 1000, got 0");
         assertThatThrownBy(() -> new TikaService.Settings(1, 1, 1, 1, 0, 1))
                 .hasMessageContaining("maxMetadataEntries must be positive, got 0");
         assertThatThrownBy(() -> new TikaService.Settings(1, 1, 1, 1, 1, -1))
