@@ -33,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -301,10 +302,81 @@ class VaultKubernetesAuthTest {
                     .hasMessageContaining("waiting for the login of another thread took longer than PT0.4S")
                     .hasMessageNotContaining("hvs.k8s-slow")
                     .hasMessageNotContaining("service-account-1");
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+            Duration waited = Duration.ofNanos(System.nanoTime() - started);
+            // a bound, not an immediate failure: the wait lasts (about) the 400 ms deadline
+            assertThat(waited).isGreaterThanOrEqualTo(Duration.ofMillis(300)).isLessThan(Duration.ofSeconds(2));
 
             assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo("hvs.k8s-slow");
             assertThat(authenticator.token()).isEqualTo("hvs.k8s-slow");
+            vault.verify(1, postRequestedFor(urlEqualTo("/v1/auth/kubernetes/login")));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void theLoginLockIsReleasedAfterAFailedLogin() throws Exception {
+        vault.stubFor(post(urlEqualTo("/v1/auth/kubernetes/login"))
+                .willReturn(aResponse().withStatus(500).withBody("{\"errors\":[\"boom\"]}")));
+        VaultConfig config = kubernetes();
+        VaultAuthenticator authenticator =
+                new VaultAuthenticator(config, new VaultHttp(config.address(), config.requestTimeout()), now::get);
+        assertThatThrownBy(authenticator::token)
+                .isInstanceOf(SecretsProviderException.class)
+                .hasMessageContaining("Vault Kubernetes login failed: HTTP 500")
+                .hasMessageNotContaining("service-account");
+
+        stubSlowLogin(0); // the endpoint recovers
+        ExecutorService other = Executors.newSingleThreadExecutor();
+        try {
+            // another thread must not block on a lock the failed login left behind, nor see a poisoned cache
+            assertThat(other.submit(authenticator::token).get(5, TimeUnit.SECONDS))
+                    .isEqualTo("hvs.k8s-slow");
+        } finally {
+            other.shutdownNow();
+        }
+        vault.verify(2, postRequestedFor(urlEqualTo("/v1/auth/kubernetes/login")));
+    }
+
+    @Test
+    void anInterruptedWaiterFailsLoudlyAndKeepsTheInterruptFlag() throws Exception {
+        stubSlowLogin(2500);
+        VaultConfig config = kubernetes();
+        VaultAuthenticator authenticator = new VaultAuthenticator(
+                config, new VaultHttp(config.address(), config.requestTimeout()), now::get, Duration.ofSeconds(30));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> holder = pool.submit(authenticator::token);
+            awaitLoginInFlight();
+
+            AtomicReference<String> message = new AtomicReference<>();
+            AtomicReference<Boolean> flag = new AtomicReference<>();
+            Thread waiter = new Thread(() -> {
+                try {
+                    authenticator.token();
+                    message.set("no exception");
+                } catch (SecretsProviderException e) {
+                    message.set(e.getMessage());
+                } finally {
+                    flag.set(Thread.interrupted()); // reads and clears the flag
+                }
+            });
+            waiter.start();
+            long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (waiter.getState() != Thread.State.TIMED_WAITING) {
+                assertThat(System.nanoTime() - until)
+                        .as("waiter blocked on the lock")
+                        .isNegative();
+                Thread.sleep(10);
+            }
+            waiter.interrupt();
+            waiter.join(5000);
+
+            assertThat(waiter.isAlive()).isFalse();
+            assertThat(message.get())
+                    .isEqualTo("Vault Kubernetes login: interrupted while waiting for the login of another thread");
+            assertThat(flag.get()).as("interrupt flag restored").isTrue();
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo("hvs.k8s-slow");
             vault.verify(1, postRequestedFor(urlEqualTo("/v1/auth/kubernetes/login")));
         } finally {
             pool.shutdownNow();

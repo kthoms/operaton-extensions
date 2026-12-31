@@ -15,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.github.kthoms.operaton.connector.msgraph.internal.Json;
 import java.io.IOException;
@@ -127,7 +128,9 @@ class TokenProviderTest {
                             "waiting for the token request of another job would exceed max-call-duration PT0.4S")
                     .hasMessageNotContaining(GraphStub.CLIENT_SECRET)
                     .hasMessageNotContaining(GraphStub.TOKEN);
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+            assertThat(Duration.ofNanos(System.nanoTime() - started))
+                    .isGreaterThanOrEqualTo(Duration.ofMillis(300))
+                    .isLessThan(Duration.ofSeconds(2));
 
             assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(GraphStub.TOKEN);
             assertThat(tokens.token()).isEqualTo(GraphStub.TOKEN);
@@ -135,6 +138,114 @@ class TokenProviderTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private static void awaitTokenRequestInFlight() throws InterruptedException {
+        long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (GraphStub.SERVER
+                .findAll(postRequestedFor(urlEqualTo(GraphStub.TOKEN_PATH)))
+                .isEmpty()) {
+            assertThat(System.nanoTime() - until).as("token request in flight").isNegative();
+            Thread.sleep(10);
+        }
+    }
+
+    private static void stubSlowToken(int delayMillis) {
+        GraphStub.SERVER.stubFor(post(urlEqualTo(GraphStub.TOKEN_PATH))
+                .willReturn(aResponse()
+                        .withFixedDelay(delayMillis)
+                        .withBody("{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"" + GraphStub.TOKEN
+                                + "\"}")));
+    }
+
+    private TokenProvider longLockWaitProvider() {
+        GraphAccountConfig config = GraphStub.app();
+        config.validate("t");
+        return new TokenProvider(
+                "t",
+                config,
+                new HttpCaller("test", config, d -> {}),
+                clock,
+                new InMemoryRefreshTokenStore(),
+                Duration.ofSeconds(30));
+    }
+
+    @Test
+    void anInterruptedWaiterFailsLoudlyAndKeepsTheInterruptFlag() throws Exception {
+        stubSlowToken(1500);
+        TokenProvider tokens = longLockWaitProvider();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> holder =
+                    pool.submit(() -> tokens.token(new CallBudget(Duration.ofSeconds(30), Duration.ofSeconds(10))));
+            awaitTokenRequestInFlight();
+            Thread[] waiterThread = new Thread[1];
+            Future<Object[]> waiter = pool.submit(() -> {
+                waiterThread[0] = Thread.currentThread();
+                try {
+                    tokens.token(new CallBudget(Duration.ofSeconds(30), Duration.ofSeconds(10)));
+                    throw new AssertionError("the waiter was not interrupted");
+                } catch (GraphException e) {
+                    // read and clear the flag, so the pool thread is not left interrupted
+                    return new Object[] {e.getMessage(), Thread.interrupted()};
+                }
+            });
+            long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (waiterThread[0] == null
+                    || (waiterThread[0].getState() != Thread.State.TIMED_WAITING
+                            && waiterThread[0].getState() != Thread.State.WAITING)) {
+                assertThat(System.nanoTime() - until).as("waiter blocked").isNegative();
+                Thread.sleep(10);
+            }
+            waiterThread[0].interrupt();
+
+            Object[] result = waiter.get(30, TimeUnit.SECONDS);
+            assertThat(result[0])
+                    .isEqualTo("Interrupted while waiting for the access token of Microsoft Graph account 't'");
+            assertThat(result[1]).isEqualTo(true);
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(GraphStub.TOKEN);
+            GraphStub.SERVER.verify(1, postRequestedFor(urlEqualTo(GraphStub.TOKEN_PATH)));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void theLockIsReleasedAfterAFailedTokenRequest() throws Exception {
+        GraphStub.SERVER.stubFor(post(urlEqualTo(GraphStub.TOKEN_PATH))
+                .inScenario("token")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(400).withBody("{\"error\":\"invalid_request\"}"))
+                .willSetStateTo("recovered"));
+        GraphStub.SERVER.stubFor(post(urlEqualTo(GraphStub.TOKEN_PATH))
+                .inScenario("token")
+                .whenScenarioStateIs("recovered")
+                .willReturn(aResponse()
+                        .withBody("{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"" + GraphStub.TOKEN
+                                + "\"}")));
+        TokenProvider tokens = longLockWaitProvider();
+
+        assertThatThrownBy(() -> tokens.token(new CallBudget(Duration.ofSeconds(30), Duration.ofSeconds(10))))
+                .isInstanceOf(GraphException.class)
+                .hasMessageContaining("HTTP 400");
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            // another thread: a lock the failed call kept would make it wait out this budget
+            assertThat(pool.submit(() -> tokens.token(new CallBudget(Duration.ofSeconds(5), Duration.ofSeconds(5))))
+                            .get(30, TimeUnit.SECONDS))
+                    .isEqualTo(GraphStub.TOKEN);
+        } finally {
+            pool.shutdownNow();
+        }
+        GraphStub.SERVER.verify(2, postRequestedFor(urlEqualTo(GraphStub.TOKEN_PATH)));
+    }
+
+    @Test
+    void theCachedTokenRecordDoesNotPrintTheToken() {
+        String printed = new TokenProvider.Cached("t0ps3cret-value", Instant.EPOCH).toString();
+
+        assertThat(printed).doesNotContain("t0ps3cret-value").contains("***");
     }
 
     @Test

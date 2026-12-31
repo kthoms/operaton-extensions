@@ -60,7 +60,13 @@ final class TokenProvider {
 
     private static final Duration TOKEN_MAX_RETRY_WAIT = Duration.ofSeconds(10);
 
-    private record Cached(String token, Instant expiresAt) {}
+    record Cached(String token, Instant expiresAt) {
+        /** Masks the secret: a record prints its components by default. */
+        @Override
+        public String toString() {
+            return "Cached[token=***, expiresAt=" + expiresAt + "]";
+        }
+    }
 
     private final String account;
     private final GraphAccountConfig config;

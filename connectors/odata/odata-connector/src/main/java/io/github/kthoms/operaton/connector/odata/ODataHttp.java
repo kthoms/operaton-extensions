@@ -82,7 +82,13 @@ final class ODataHttp {
         }
     }
 
-    private record AccessToken(String value, Instant expiry) {}
+    record AccessToken(String value, Instant expiry) {
+        /** Masks the secret: a record prints its components by default. */
+        @Override
+        public String toString() {
+            return "AccessToken[value=***, expiry=" + expiry + "]";
+        }
+    }
 
     private final String name;
     private final ODataServiceConfig config;
@@ -101,6 +107,9 @@ final class ODataHttp {
     private final Object stateLock = new Object();
 
     private volatile AccessToken accessToken;
+    /** Counts {@link #forgetToken()} calls; read and changed under {@link #stateLock}. */
+    private long forgetGeneration;
+
     private volatile String csrfToken;
 
     ODataHttp(String name, ODataServiceConfig config, Sleeper sleeper, Clock clock) {
@@ -508,9 +517,17 @@ final class ODataHttp {
             if (current != null) {
                 return current;
             }
+            long generation;
+            synchronized (stateLock) {
+                generation = forgetGeneration;
+            }
             AccessToken fetched = fetchToken(deadlineNanos);
             synchronized (stateLock) {
-                accessToken = fetched;
+                // a forgetToken() issued while the request was in flight wins: this call still uses the token it
+                // fetched, but the next call requests a new one
+                if (generation == forgetGeneration) {
+                    accessToken = fetched;
+                }
             }
             return fetched;
         } finally {
@@ -543,9 +560,13 @@ final class ODataHttp {
         }
     }
 
-    /** Drops the cached access token, so the next call requests a new one. */
+    /**
+     * Drops the cached access token, so the next call requests a new one. Never waits for a token request in flight;
+     * the call that made that request still uses its token, but the token is not cached.
+     */
     void forgetToken() {
         synchronized (stateLock) {
+            forgetGeneration++;
             accessToken = null;
         }
     }

@@ -104,8 +104,8 @@ final class VaultAuthenticator {
     }
 
     /**
-     * Waits for the login of another thread for at most {@code vaultRequestTimeout}: no longer than this thread's
-     * own login request could take. A secret lookup has no deadline of its own, so the request timeout is the bound.
+     * Waits for the login of another thread for at most {@code vaultRequestTimeout}, the same bound as one login
+     * request, and then fails; this thread starts no login of its own meanwhile. A secret lookup has no deadline of its own, so the request timeout is the bound.
      */
     private void acquireLogin() {
         try {

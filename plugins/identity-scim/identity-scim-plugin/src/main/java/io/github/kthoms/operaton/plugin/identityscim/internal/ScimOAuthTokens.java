@@ -38,8 +38,7 @@ import org.slf4j.LoggerFactory;
  * Fetches and caches an OAuth 2.0 access token (client credentials grant) for the SCIM requests.
  *
  * <p>Thread-safe: token requests are serialized so that concurrent identity queries share one; a thread that waits
- * for the token request of another thread waits at most the request timeout (no longer than its own token request
- * could take) and then fails. The token request is made outside the monitor, so {@link #invalidate()} never waits
+ * for the token request of another thread waits at most the request timeout and then fails. The token request is made outside the monitor, so {@link #invalidate(String)} never waits
  * for the network.
  */
 final class ScimOAuthTokens implements ScimAuthenticator {
@@ -121,7 +120,14 @@ final class ScimOAuthTokens implements ScimAuthenticator {
     }
 
     @Override
-    public synchronized void invalidate() {
+    public synchronized void invalidate(String rejected) {
+        if (token != null && ("Bearer " + token).equals(rejected)) {
+            token = null;
+        }
+    }
+
+    @Override
+    public synchronized void clear() {
         token = null;
     }
 

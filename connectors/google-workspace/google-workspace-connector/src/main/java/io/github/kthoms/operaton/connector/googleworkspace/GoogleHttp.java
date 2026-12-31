@@ -76,7 +76,7 @@ final class GoogleHttp {
     private volatile AccessToken accessToken;
 
     /** An access token and when it expires; {@link #toString()} never shows the token. */
-    private record AccessToken(String value, Instant expiry) {
+    record AccessToken(String value, Instant expiry) {
         @Override
         public String toString() {
             return "AccessToken[value=***, expiry=" + expiry + "]";
@@ -339,7 +339,7 @@ final class GoogleHttp {
     }
 
     /** Drops {@code rejected} (a token Google answered 401 to), unless another call already replaced it. */
-    private synchronized void invalidateToken(AccessToken rejected) {
+    synchronized void invalidateToken(AccessToken rejected) {
         if (accessToken == rejected) {
             accessToken = null;
         }

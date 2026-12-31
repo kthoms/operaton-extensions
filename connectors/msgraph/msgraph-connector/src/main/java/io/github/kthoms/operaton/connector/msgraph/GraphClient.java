@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
  * into a {@link GraphApiException}. Paths are relative to the account's {@code base-url} and
  * already percent-encoded.
  *
- * <p>Thread-safe: this class holds no mutable state besides the synchronized {@link TokenProvider}
+ * <p>Thread-safe: this class holds no mutable state besides the thread-safe {@link TokenProvider}
  * and the immutable {@link GraphAccountConfig}.
  */
 public final class GraphClient {

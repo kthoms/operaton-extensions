@@ -38,7 +38,8 @@ final class TokenProvider {
     private final PrivateKey key;
 
     private final ReentrantLock lock = new ReentrantLock();
-    // guarded by this (short sections only; the token request is made outside the monitor)
+    // after construction guarded by this (short sections only; the token request is made outside the monitor);
+    // the constructor writes `cached` once, before the object is shared
     private String cached;
     private Instant expiresAt;
 

@@ -69,7 +69,13 @@ final class SalesforceHttp {
     }
 
     /** A cached access token and the instance URL it belongs to. */
-    private record Session(String accessToken, String instanceUrl, Instant expiry) {}
+    record Session(String accessToken, String instanceUrl, Instant expiry) {
+        /** Masks the access token: a record's default text would print it. */
+        @Override
+        public String toString() {
+            return "Session[accessToken=***, instanceUrl=" + instanceUrl + ", expiry=" + expiry + "]";
+        }
+    }
 
     private final String org;
     private final SalesforceOrgConfig config;
@@ -83,6 +89,8 @@ final class SalesforceHttp {
     private final Object stateLock = new Object();
 
     private volatile Session session;
+    /** Bumped by {@link #forgetToken()}; guarded by {@link #stateLock}. */
+    private int generation;
 
     SalesforceHttp(String org, SalesforceOrgConfig config, JwtSigner signer, Sleeper sleeper, Clock clock) {
         this.org = org;
@@ -354,9 +362,15 @@ final class SalesforceHttp {
             if (current != null) {
                 return current;
             }
+            int generationBefore;
+            synchronized (stateLock) {
+                generationBefore = generation;
+            }
             Session fetched = fetchToken(deadline);
             synchronized (stateLock) {
-                session = fetched;
+                if (generation == generationBefore) { // a forgetToken() during the request wins over its result
+                    session = fetched;
+                }
             }
             return fetched;
         } finally {
@@ -386,9 +400,13 @@ final class SalesforceHttp {
         }
     }
 
-    /** Drops the cached access token, so the next call requests a new one. */
+    /**
+     * Drops the cached access token, so the next call requests a new one. It never waits for a token request
+     * in flight: that request still serves its own call, but its result is not cached.
+     */
     void forgetToken() {
         synchronized (stateLock) {
+            generation++;
             session = null;
         }
     }

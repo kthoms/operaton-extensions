@@ -141,7 +141,9 @@ class ConcurrentTokenTest {
                             "waiting for the token request of another call would exceed max-call-duration")
                     .hasMessageNotContaining(Fixture.CLIENT_SECRET)
                     .hasMessageNotContaining("slow-token");
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+            Duration waited = Duration.ofNanos(System.nanoTime() - started);
+            assertThat(waited).isLessThan(Duration.ofSeconds(2));
+            assertThat(waited).isGreaterThanOrEqualTo(Duration.ofMillis(300)); // it waited for its deadline
 
             assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200);
             assertThat(http.call(
@@ -155,13 +157,138 @@ class ConcurrentTokenTest {
                     .isEqualTo(200);
             assertThat(server.findAll(postRequestedFor(urlPathEqualTo("/oauth_token.do"))))
                     .hasSize(1);
-            // forgetting the token does not wait for a token request either
-            long forgetStarted = System.nanoTime();
-            http.forgetToken();
-            assertThat(Duration.ofNanos(System.nanoTime() - forgetStarted)).isLessThan(Duration.ofSeconds(1));
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private static final String TOKEN = "/oauth_token.do";
+
+    private static ServiceNowHttp http() {
+        ServiceNowInstanceConfig config = Fixture.clientCredentials("http://localhost:" + server.port());
+        return new ServiceNowHttp("itsm", config, new Fixture.RecordingSleeper(), Clock.systemUTC());
+    }
+
+    private static int read(ServiceNowHttp http, Instant deadline) {
+        return http.call("GET", TABLE + "/incident/" + INCIDENT, "get incident", null, true, deadline)
+                .status();
+    }
+
+    private static void stubIncident() {
+        server.stubFor(get(urlPathEqualTo(TABLE + "/incident/" + INCIDENT))
+                .willReturn(json(200, "{\"result\":" + incident(INCIDENT, "INC1", "x") + "}")));
+    }
+
+    private static void awaitTokenRequestInFlight() throws InterruptedException {
+        long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (server.findAll(postRequestedFor(urlPathEqualTo(TOKEN))).isEmpty()) {
+            assertThat(System.nanoTime() - until).as("token request in flight").isNegative();
+            Thread.sleep(10);
+        }
+    }
+
+    private static void stubSlowToken(int delayMillis) {
+        server.stubFor(post(urlPathEqualTo(TOKEN))
+                .willReturn(json(200, "{\"access_token\":\"slow-token\",\"token_type\":\"Bearer\",\"expires_in\":1799}")
+                        .withFixedDelay(delayMillis)));
+        stubIncident();
+    }
+
+    @Test
+    void forgetTokenDuringATokenRequestDoesNotWaitAndTheStaleResultIsNotCached() throws Exception {
+        stubSlowToken(2500);
+        ServiceNowHttp http = http();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> holder = pool.submit(() -> read(http, Instant.now().plusSeconds(30)));
+            awaitTokenRequestInFlight();
+            long started = System.nanoTime();
+            http.forgetToken();
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200); // the call in flight still gets its token
+            assertThat(server.findAll(postRequestedFor(urlPathEqualTo(TOKEN)))).hasSize(1);
+            // the forget won: the next call requests a new token
+            assertThat(read(http, Instant.now().plusSeconds(30))).isEqualTo(200);
+            assertThat(server.findAll(postRequestedFor(urlPathEqualTo(TOKEN)))).hasSize(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aFailedTokenRequestReleasesTheLockForTheNextThread() throws Exception {
+        server.stubFor(post(urlPathEqualTo(TOKEN))
+                .inScenario("token")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willReturn(json(400, "{\"error\":\"invalid_grant\"}"))
+                .willSetStateTo("ok"));
+        server.stubFor(post(urlPathEqualTo(TOKEN))
+                .inScenario("token")
+                .whenScenarioStateIs("ok")
+                .willReturn(json(200, "{\"access_token\":\"t2\",\"token_type\":\"Bearer\",\"expires_in\":1799}")));
+        stubIncident();
+        ServiceNowHttp http = http();
+
+        assertThatThrownBy(() -> read(http, Instant.now().plusSeconds(30)))
+                .isInstanceOf(ServiceNowException.class)
+                .hasMessageContaining("Cannot obtain an access token");
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            assertThat(pool.submit(() -> read(http, Instant.now().plusSeconds(5)))
+                            .get(30, TimeUnit.SECONDS))
+                    .isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(server.findAll(postRequestedFor(urlPathEqualTo(TOKEN)))).hasSize(2);
+    }
+
+    @Test
+    void anInterruptedWaiterFailsLoudlyAndKeepsTheInterruptFlag() throws Exception {
+        stubSlowToken(2500);
+        ServiceNowHttp http = http();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> holder = pool.submit(() -> read(http, Instant.now().plusSeconds(30)));
+            awaitTokenRequestInFlight();
+            java.util.concurrent.atomic.AtomicReference<Thread> waiterThread =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.atomic.AtomicBoolean flagKept = new java.util.concurrent.atomic.AtomicBoolean();
+            Future<String> waiter = pool.submit(() -> {
+                waiterThread.set(Thread.currentThread());
+                try {
+                    read(http, Instant.now().plusSeconds(30));
+                    return "no exception";
+                } catch (ServiceNowException e) {
+                    flagKept.set(Thread.currentThread().isInterrupted());
+                    Thread.interrupted(); // clear it for the pool thread
+                    return e.getMessage();
+                }
+            });
+            while (waiterThread.get() == null) {
+                Thread.sleep(10);
+            }
+            Thread.sleep(200); // the waiter is blocked in tryLock
+            waiterThread.get().interrupt();
+
+            assertThat(waiter.get(30, TimeUnit.SECONDS))
+                    .isEqualTo("Interrupted while waiting for the token request of ServiceNow instance 'itsm'");
+            assertThat(flagKept).isTrue();
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(server.findAll(postRequestedFor(urlPathEqualTo(TOKEN)))).hasSize(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void theSessionTextMasksTheAuthorizationHeader() {
+        ServiceNowHttp.Session session =
+                new ServiceNowHttp.Session("Bearer secret-bearer-value", Instant.parse("2026-01-01T00:00:00Z"));
+
+        assertThat(session.toString()).doesNotContain("secret-bearer-value").contains("***");
     }
 
     @Test

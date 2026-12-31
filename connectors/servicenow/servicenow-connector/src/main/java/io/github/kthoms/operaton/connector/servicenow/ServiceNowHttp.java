@@ -74,7 +74,13 @@ final class ServiceNowHttp {
     }
 
     /** A cached authorization header value (bearer token) and when it is no longer used. */
-    private record Session(String authorization, Instant expiry) {}
+    record Session(String authorization, Instant expiry) {
+        /** Masks the Authorization header value: a record's default text would print it. */
+        @Override
+        public String toString() {
+            return "Session[authorization=***, expiry=" + expiry + "]";
+        }
+    }
 
     private final String instance;
     private final ServiceNowInstanceConfig config;
@@ -88,6 +94,8 @@ final class ServiceNowHttp {
     private final Object stateLock = new Object();
 
     private volatile Session session;
+    /** Bumped by {@link #forgetToken()}; guarded by {@link #stateLock}. */
+    private int generation;
 
     ServiceNowHttp(String instance, ServiceNowInstanceConfig config, Sleeper sleeper, Clock clock) {
         this.instance = instance;
@@ -326,9 +334,15 @@ final class ServiceNowHttp {
             if (current != null) {
                 return current;
             }
+            int generationBefore;
+            synchronized (stateLock) {
+                generationBefore = generation;
+            }
             Session fetched = fetchToken(deadline);
             synchronized (stateLock) {
-                session = fetched;
+                if (generation == generationBefore) { // a forgetToken() during the request wins over its result
+                    session = fetched;
+                }
             }
             return fetched;
         } finally {
@@ -358,9 +372,13 @@ final class ServiceNowHttp {
         }
     }
 
-    /** Drops the cached access token, so the next call requests a new one. */
+    /**
+     * Drops the cached access token, so the next call requests a new one. It never waits for a token request
+     * in flight: that request still serves its own call, but its result is not cached.
+     */
     void forgetToken() {
         synchronized (stateLock) {
+            generation++;
             session = null;
         }
     }

@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -113,7 +114,9 @@ class GoogleHttpTokenLockTest {
                             "waiting for the token request of another call would exceed max-call-duration PT0.4S")
                     .hasMessageNotContaining(Fixture.ACCESS_TOKEN)
                     .hasMessageNotContaining("PRIVATE KEY");
-            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+            assertThat(Duration.ofNanos(System.nanoTime() - started))
+                    .isGreaterThanOrEqualTo(Duration.ofMillis(300))
+                    .isLessThan(Duration.ofSeconds(2));
 
             assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200);
             config.setMaxCallDuration(Duration.ofSeconds(60));
@@ -122,6 +125,135 @@ class GoogleHttpTokenLockTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private static GoogleHttp.AccessToken cachedToken(GoogleHttp http) throws ReflectiveOperationException {
+        java.lang.reflect.Field field = GoogleHttp.class.getDeclaredField("accessToken");
+        field.setAccessible(true);
+        return (GoogleHttp.AccessToken) field.get(http);
+    }
+
+    @Test
+    void anInvalidationDoesNotWaitForATokenRequestInFlightAndKeepsANewerToken() throws Exception {
+        stubSlowToken(300);
+        GoogleHttp http = http(Fixture.account(wm.baseUrl()));
+        assertThat(read(http)).isEqualTo(200);
+        GoogleHttp.AccessToken rejected = cachedToken(http);
+        assertThat(rejected).isNotNull();
+        clock.advance(Duration.ofHours(2)); // the cached token expires
+        stubSlowToken(2500);
+        wm.resetRequests();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> holder = pool.submit(() -> read(http));
+            awaitTokenRequestInFlight();
+
+            long started = System.nanoTime();
+            http.invalidateToken(rejected);
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+            assertThat(cachedToken(http)).isNull();
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            GoogleHttp.AccessToken newer = cachedToken(http);
+            assertThat(newer).isNotNull().isNotSameAs(rejected);
+            http.invalidateToken(rejected); // a late 401 of the old token
+            assertThat(cachedToken(http)).isSameAs(newer);
+            assertThat(read(http)).isEqualTo(200);
+            wm.verify(1, postRequestedFor(urlPathEqualTo("/token")));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void theTokenRecordDoesNotPrintTheToken() {
+        String printed = new GoogleHttp.AccessToken("t0ps3cret-value", java.time.Instant.EPOCH).toString();
+
+        assertThat(printed).doesNotContain("t0ps3cret-value").contains("***");
+    }
+
+    @Test
+    void anInterruptedWaiterFailsLoudlyAndKeepsTheInterruptFlag() throws Exception {
+        stubSlowToken(1500);
+        GoogleAccountConfig config = Fixture.account(wm.baseUrl());
+        config.setRequestTimeout(Duration.ofSeconds(10));
+        config.setMaxCallDuration(Duration.ofSeconds(60));
+        GoogleHttp http = http(config);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> holder = pool.submit(() -> read(http));
+            awaitTokenRequestInFlight();
+            Thread[] waiterThread = new Thread[1];
+            Future<Object[]> waiter = pool.submit(() -> {
+                waiterThread[0] = Thread.currentThread();
+                try {
+                    read(http);
+                    throw new AssertionError("the waiter was not interrupted");
+                } catch (GoogleWorkspaceException e) {
+                    // read and clear the flag, so the pool thread is not left interrupted
+                    return new Object[] {e.getMessage(), Thread.interrupted()};
+                }
+            });
+            long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (waiterThread[0] == null
+                    || (waiterThread[0].getState() != Thread.State.TIMED_WAITING
+                            && waiterThread[0].getState() != Thread.State.WAITING)) {
+                assertThat(System.nanoTime() - until).as("waiter blocked").isNegative();
+                Thread.sleep(10);
+            }
+            waiterThread[0].interrupt();
+
+            Object[] result = waiter.get(30, TimeUnit.SECONDS);
+            assertThat(result[0]).isEqualTo("Interrupted while waiting for the token request of Google account 'main'");
+            assertThat(result[1]).isEqualTo(true);
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            wm.verify(1, postRequestedFor(urlPathEqualTo("/token")));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void theLockIsReleasedAfterAFailedTokenRequest() throws Exception {
+        wm.stubFor(post("/token")
+                .inScenario("token")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse()
+                        .withStatus(400)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"invalid_grant\"}"))
+                .willSetStateTo("recovered"));
+        wm.stubFor(post("/token")
+                .inScenario("token")
+                .whenScenarioStateIs("recovered")
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"access_token\":\"" + Fixture.ACCESS_TOKEN
+                                + "\",\"expires_in\":3599,\"token_type\":\"Bearer\"}")));
+        wm.stubFor(get(urlPathEqualTo(VALUES))
+                .withHeader("Authorization", equalTo("Bearer " + Fixture.ACCESS_TOKEN))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{}")));
+        GoogleAccountConfig config = Fixture.account(wm.baseUrl());
+        config.setRequestTimeout(Duration.ofSeconds(2));
+        config.setMaxCallDuration(Duration.ofSeconds(60));
+        GoogleHttp http = http(config);
+
+        assertThatThrownBy(() -> read(http))
+                .isInstanceOf(GoogleWorkspaceException.class)
+                .hasMessageContaining("Cannot obtain an access token")
+                .hasMessageContaining("HTTP 400");
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            config.setMaxCallDuration(Duration.ofSeconds(5));
+            // another thread: a lock the failed call kept would make it wait out this budget
+            assertThat(pool.submit(() -> read(http)).get(30, TimeUnit.SECONDS)).isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+        wm.verify(2, postRequestedFor(urlPathEqualTo("/token")));
     }
 
     private static void awaitTokenRequestInFlight() throws InterruptedException {
