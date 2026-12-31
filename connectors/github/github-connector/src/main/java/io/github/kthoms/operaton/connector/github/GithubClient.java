@@ -22,7 +22,7 @@ import java.util.Optional;
  * every non-2xx answer into a {@link GithubApiException}. Paths are relative to the account's
  * {@code base-url} and already percent-encoded.
  *
- * <p>Thread-safe: this class holds no mutable state besides the synchronized {@link TokenProvider}
+ * <p>Thread-safe: this class holds no mutable state besides the thread-safe {@link TokenProvider}
  * and the immutable {@link GithubAccountConfig}.
  */
 public final class GithubClient {

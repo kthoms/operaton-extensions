@@ -36,6 +36,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,7 +48,10 @@ import org.slf4j.LoggerFactory;
  * of HTTP 429 and (for calls that can be repeated) 502, 503 and 504, and error messages that never
  * contain a secret, a token or entity data. Redirects are never followed and a request never
  * leaves the origin of the service root, so credentials cannot be sent to another host.
- * Thread-safe: the {@link HttpClient} is, and the token caches are guarded by locks.
+ * Thread-safe: the {@link HttpClient} is, and each cached token is one volatile field. The OAuth
+ * token requests and the CSRF token requests are each serialized so that concurrent calls share
+ * one; a call that waits for the token request of another call waits no longer than its own
+ * deadline ({@code max-call-duration}) and then fails. No monitor is held across a network call.
  */
 final class ODataHttp {
 
@@ -89,9 +93,14 @@ final class ODataHttp {
     private volatile boolean closed;
     private final URI root;
     private final String staticAuthorization;
-    private final Object tokenLock = new Object();
+    /** Serializes the OAuth token requests; taken with a wait bounded by the caller's deadline. */
+    private final ReentrantLock tokenLock = new ReentrantLock();
+    /** Serializes the CSRF token requests; taken with a wait bounded by the caller's deadline. */
+    private final ReentrantLock csrfLock = new ReentrantLock();
+    /** Guards the short changes of {@link #accessToken} and {@link #csrfToken}; never held across a network call. */
+    private final Object stateLock = new Object();
+
     private volatile AccessToken accessToken;
-    private final Object csrfLock = new Object();
     private volatile String csrfToken;
 
     ODataHttp(String name, ODataServiceConfig config, Sleeper sleeper, Clock clock) {
@@ -233,6 +242,7 @@ final class ODataHttp {
         int retries = 0;
         while (true) {
             AccessToken usedToken = null;
+            String usedCsrfToken = null;
             HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                     .header("Accept", "application/json")
                     .header("OData-Version", "4.0")
@@ -246,7 +256,8 @@ final class ODataHttp {
             config.getHeaders().forEach(request::header);
             extraHeaders.forEach(request::header);
             if (config.isCsrfProtection() && modifying) {
-                request.header("X-CSRF-Token", csrfToken(deadlineNanos));
+                usedCsrfToken = csrfToken(deadlineNanos);
+                request.header("X-CSRF-Token", usedCsrfToken);
             }
             if (jsonBody != null) {
                 request.header("Content-Type", "application/json; charset=utf-8")
@@ -279,8 +290,11 @@ final class ODataHttp {
                                     .orElse(""))) {
                 csrfRefreshed = true;
                 LOG.debug("{} answered HTTP 403 with a CSRF token request; fetching a new token once", what);
-                synchronized (csrfLock) {
-                    csrfToken = null;
+                synchronized (stateLock) {
+                    // a token another call fetched in the meantime stays
+                    if (usedCsrfToken != null && usedCsrfToken.equals(csrfToken)) {
+                        csrfToken = null;
+                    }
                 }
                 continue;
             }
@@ -484,36 +498,68 @@ final class ODataHttp {
     // --- OAuth 2.0 client credentials ---------------------------------------------------------
 
     private AccessToken token(long deadlineNanos) {
-        AccessToken current = accessToken;
-        if (current != null && clock.instant().isBefore(current.expiry())) {
+        AccessToken current = validToken();
+        if (current != null) {
             return current;
         }
-        synchronized (tokenLock) {
-            current = accessToken;
-            if (current != null && clock.instant().isBefore(current.expiry())) {
+        acquire(tokenLock, deadlineNanos, "the token request");
+        try {
+            current = validToken(); // another call may have requested it while this one waited
+            if (current != null) {
                 return current;
             }
-            accessToken = fetchToken(deadlineNanos);
-            return accessToken;
+            AccessToken fetched = fetchToken(deadlineNanos);
+            synchronized (stateLock) {
+                accessToken = fetched;
+            }
+            return fetched;
+        } finally {
+            tokenLock.unlock();
+        }
+    }
+
+    /** The cached access token while it has not expired; else null. */
+    private AccessToken validToken() {
+        AccessToken current = accessToken;
+        return current != null && clock.instant().isBefore(current.expiry()) ? current : null;
+    }
+
+    /**
+     * Waits for {@code lock} for at most the time left until {@code deadlineNanos}; never past it.
+     *
+     * @param request what the lock serializes, for the message
+     */
+    private void acquire(ReentrantLock lock, long deadlineNanos, String request) {
+        try {
+            if (!lock.tryLock(Math.max(deadlineNanos - System.nanoTime(), 0L), TimeUnit.NANOSECONDS)) {
+                throw new ODataException("OData service '" + name + "': waiting for " + request
+                        + " of another call would exceed max-call-duration " + config.getMaxCallDuration()
+                        + "; the job fails and the engine's retry cycle takes over");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ODataException(
+                    "Interrupted while waiting for " + request + " of OData service '" + name + "'", e);
         }
     }
 
     /** Drops the cached access token, so the next call requests a new one. */
     void forgetToken() {
-        synchronized (tokenLock) {
+        synchronized (stateLock) {
             accessToken = null;
         }
     }
 
     /** Drops the token that answered 401, unless another thread already replaced it. */
     private void invalidate(AccessToken used) {
-        synchronized (tokenLock) {
+        synchronized (stateLock) {
             if (accessToken == used) {
                 accessToken = null;
             }
         }
     }
 
+    /** Requests an access token; called with {@link #tokenLock} held and never under a monitor. */
     private AccessToken fetchToken(long deadlineNanos) {
         String what = "the token endpoint of OData service '" + name + "'";
         StringBuilder form = new StringBuilder("grant_type=client_credentials");
@@ -628,14 +674,23 @@ final class ODataHttp {
         if (current != null) {
             return current;
         }
-        synchronized (csrfLock) {
-            if (csrfToken == null) {
-                csrfToken = fetchCsrfToken(deadlineNanos);
+        acquire(csrfLock, deadlineNanos, "the CSRF token request");
+        try {
+            current = csrfToken; // another call may have fetched it while this one waited
+            if (current != null) {
+                return current;
             }
-            return csrfToken;
+            String fetched = fetchCsrfToken(deadlineNanos);
+            synchronized (stateLock) {
+                csrfToken = fetched;
+            }
+            return fetched;
+        } finally {
+            csrfLock.unlock();
         }
     }
 
+    /** Fetches a CSRF token; called with {@link #csrfLock} held and never under a monitor. */
     private String fetchCsrfToken(long deadlineNanos) {
         String what = "the CSRF token request of OData service '" + name + "'";
         HttpRequest.Builder request = HttpRequest.newBuilder(root)

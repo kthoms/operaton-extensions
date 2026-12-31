@@ -27,9 +27,11 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -226,22 +228,104 @@ class AppAuthTest {
 
     @Test
     void concurrentCallsRequestOneInstallationToken() throws Exception {
-        stubInstallationToken("ghs_installation-one", "2026-12-06T11:00:00Z");
+        // the token answer is delayed, so that every thread arrives while the first token request is in flight
+        GithubStub.SERVER.stubFor(post(urlEqualTo(TOKEN_PATH))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withFixedDelay(300)
+                        .withBody("{\"token\":\"ghs_installation-one\",\"expires_at\":\"2026-12-06T11:00:00Z\"}")));
         stubApi("ghs_installation-one");
         GithubClient client = client();
+        CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
             List<Future<Integer>> results = new ArrayList<>();
             for (int i = 0; i < 16; i++) {
-                results.add(pool.submit(() -> client.get(API, Map.of()).status()));
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return client.get(API, Map.of()).status();
+                }));
             }
+            start.countDown();
             for (Future<Integer> result : results) {
-                assertThat(result.get()).isEqualTo(200);
+                assertThat(result.get(30, TimeUnit.SECONDS)).isEqualTo(200);
             }
         } finally {
             pool.shutdownNow();
         }
         GithubStub.SERVER.verify(1, postRequestedFor(urlEqualTo(TOKEN_PATH)));
+    }
+
+    @Test
+    void aCallWaitingForAnotherCallsTokenRequestIsBoundedByItsOwnMaxCallDuration() throws Exception {
+        GithubStub.SERVER.stubFor(post(urlEqualTo(TOKEN_PATH))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withFixedDelay(2500)
+                        .withBody("{\"token\":\"ghs_slow\",\"expires_at\":\"2026-12-06T11:00:00Z\"}")));
+        GithubAccountConfig config = GithubStub.app();
+        HttpCaller http = new HttpCaller("GitHub account 'app'", config, new RecordingSleeper(), clock);
+        TokenProvider tokens = new TokenProvider("app", config, GithubStub.url(), http);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> holder =
+                    pool.submit(() -> tokens.token(new CallBudget(Duration.ofSeconds(30), Duration.ofSeconds(10))));
+            awaitTokenRequestInFlight();
+            long started = System.nanoTime();
+
+            assertThatThrownBy(() -> tokens.token(new CallBudget(Duration.ofMillis(400), Duration.ofMillis(400))))
+                    .isInstanceOf(GithubException.class)
+                    .hasMessageContaining("waiting for the installation token request of another call would exceed"
+                            + " max-call-duration PT0.4S")
+                    .hasMessageNotContaining("ghs_slow")
+                    .hasMessageNotContaining("BEGIN");
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo("ghs_slow");
+            // the waiter's failure did not start a second request, and the token is now shared
+            assertThat(tokens.token(new CallBudget(Duration.ofSeconds(5), Duration.ofSeconds(5))))
+                    .isEqualTo("ghs_slow");
+            GithubStub.SERVER.verify(1, postRequestedFor(urlEqualTo(TOKEN_PATH)));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void invalidateDoesNotWaitForATokenRequestInFlight() throws Exception {
+        GithubStub.SERVER.stubFor(post(urlEqualTo(TOKEN_PATH))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withFixedDelay(2500)
+                        .withBody("{\"token\":\"ghs_slow\",\"expires_at\":\"2026-12-06T11:00:00Z\"}")));
+        GithubAccountConfig config = GithubStub.app();
+        HttpCaller http = new HttpCaller("GitHub account 'app'", config, new RecordingSleeper(), clock);
+        TokenProvider tokens = new TokenProvider("app", config, GithubStub.url(), http);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> holder =
+                    pool.submit(() -> tokens.token(new CallBudget(Duration.ofSeconds(30), Duration.ofSeconds(10))));
+            awaitTokenRequestInFlight();
+            long started = System.nanoTime();
+            tokens.invalidate("ghs_other");
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo("ghs_slow");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Waits until the token request of another thread has reached the stub, for at most five seconds. */
+    private static void awaitTokenRequestInFlight() throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (GithubStub.SERVER
+                .findAll(postRequestedFor(urlEqualTo(TOKEN_PATH)))
+                .isEmpty()) {
+            if (System.nanoTime() - deadline > 0) {
+                throw new AssertionError("the token request did not reach the stub within five seconds");
+            }
+            Thread.sleep(10);
+        }
     }
 
     @Test

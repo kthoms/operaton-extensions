@@ -10,8 +10,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
 
 /**
@@ -25,7 +28,9 @@ import java.util.function.LongSupplier;
  *
  * <p>API: https://developer.hashicorp.com/vault/api-docs/auth/kubernetes#login
  *
- * <p>Thread-safe: the login is synchronized.
+ * <p>Thread-safe: logins are serialized so that concurrent lookups share one; a thread that waits for the login of
+ * another thread waits at most {@code vaultRequestTimeout} and then fails. The login request is made outside the
+ * monitor, so {@link #invalidate(String)} never waits for the network.
  */
 final class VaultAuthenticator {
 
@@ -35,14 +40,27 @@ final class VaultAuthenticator {
     private final VaultConfig config;
     private final VaultHttp http;
     private final LongSupplier nanoClock;
+    private final Duration loginWait;
 
+    /** Serializes the Kubernetes logins; taken with a wait bounded by {@code vaultRequestTimeout}. */
+    private final ReentrantLock loginLock = new ReentrantLock();
+    // guarded by this (short sections only; the login request is made outside the monitor)
     private String loginToken;
     private long refreshAtNanos;
 
     VaultAuthenticator(VaultConfig config, VaultHttp http, LongSupplier nanoClock) {
+        this(config, http, nanoClock, config.requestTimeout());
+    }
+
+    /**
+     * @param loginWait how long a thread waits for the login of another thread; {@code vaultRequestTimeout} in
+     *     production, shorter in tests
+     */
+    VaultAuthenticator(VaultConfig config, VaultHttp http, LongSupplier nanoClock, Duration loginWait) {
         this.config = config;
         this.http = http;
         this.nanoClock = nanoClock;
+        this.loginWait = loginWait;
     }
 
     /** Whether a 403 can be cured by a new login or by reading the token file again. */
@@ -55,20 +73,51 @@ final class VaultAuthenticator {
      *
      * @return the Vault token
      */
-    synchronized String token() {
+    String token() {
         if (config.authMethod() == VaultConfig.AuthMethod.TOKEN) {
             if (config.tokenFile() == null) {
                 return config.token();
             }
-            if (loginToken == null) {
-                loginToken = VaultTokenFile.read(config.tokenFile());
+            synchronized (this) { // a local file read, no network call
+                if (loginToken == null) {
+                    loginToken = VaultTokenFile.read(config.tokenFile());
+                }
+                return loginToken;
             }
-            return loginToken;
         }
-        if (loginToken == null || nanoClock.getAsLong() - refreshAtNanos >= 0) {
-            login();
+        String valid = valid();
+        if (valid != null) {
+            return valid;
         }
-        return loginToken;
+        acquireLogin();
+        try {
+            valid = valid(); // another thread may have logged in while this one waited
+            return valid != null ? valid : login();
+        } finally {
+            loginLock.unlock();
+        }
+    }
+
+    /** The token of the last login while it need not be renewed; else null. */
+    private synchronized String valid() {
+        return loginToken != null && nanoClock.getAsLong() - refreshAtNanos < 0 ? loginToken : null;
+    }
+
+    /**
+     * Waits for the login of another thread for at most {@code vaultRequestTimeout}: no longer than this thread's
+     * own login request could take. A secret lookup has no deadline of its own, so the request timeout is the bound.
+     */
+    private void acquireLogin() {
+        try {
+            if (!loginLock.tryLock(loginWait.toNanos(), TimeUnit.NANOSECONDS)) {
+                throw new SecretsProviderException("Vault Kubernetes login: waiting for the login of another thread"
+                        + " took longer than " + loginWait + " (vaultRequestTimeout); the secret lookup fails");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SecretsProviderException(
+                    "Vault Kubernetes login: interrupted while waiting for the login of another thread", e);
+        }
     }
 
     /**
@@ -83,7 +132,8 @@ final class VaultAuthenticator {
         }
     }
 
-    private void login() {
+    /** Logs in over the network; called with {@link #loginLock} held and never under the monitor. */
+    private String login() {
         String role = config.kubernetesRole();
         String mount = config.kubernetesAuthMount();
         Map<String, String> body = new LinkedHashMap<>();
@@ -112,8 +162,13 @@ final class VaultAuthenticator {
         long leaseSeconds = Math.min(lease.asLong(), 315_360_000L);
         long now = nanoClock.getAsLong();
         // lease 0 means the token does not expire; it is replaced only after a 403
-        refreshAtNanos = leaseSeconds == 0 ? now + Long.MAX_VALUE / 2 : now + leaseSeconds * 800_000_000L;
-        loginToken = clientToken.asText();
+        long refreshAt = leaseSeconds == 0 ? now + Long.MAX_VALUE / 2 : now + leaseSeconds * 800_000_000L;
+        String token = clientToken.asText();
+        synchronized (this) {
+            refreshAtNanos = refreshAt;
+            loginToken = token;
+        }
+        return token;
     }
 
     private String readJwt() {

@@ -45,7 +45,8 @@ import org.slf4j.LoggerFactory;
  * {@code .../v2-oauth2-auth-code-flow#refresh-the-access-token}.
  *
  * <p>Thread-safe: token acquisition is serialised, so concurrent jobs share one token request (a job
- * waits a bounded time for it, and the request has a short retry budget). A token is renewed five
+ * waits for it at most request-timeout and never past its own max-call-duration, and the request has a short
+ * retry budget). A token is renewed five
  * minutes before it expires, or at half its lifetime when that is shorter. Tokens, secrets and assertions are never logged
  * and never part of an exception message.
  */
@@ -104,8 +105,9 @@ final class TokenProvider {
 
     /**
      * A valid access token, requested when none is cached or the cached one is about to expire. Token
-     * requests are serialised so concurrent jobs share one; a job waits at most {@code lockWait} for the
-     * request of another job and then fails, instead of blocking behind a slow token endpoint.
+     * requests are serialised so concurrent jobs share one; a job waits for the request of another job at
+     * most {@code lockWait} and never longer than the rest of its own {@code max-call-duration}, and then
+     * fails, instead of blocking behind a slow token endpoint.
      */
     String token() {
         return token(new CallBudget(config.getMaxCallDuration(), config.getRequestTimeout()));
@@ -117,13 +119,22 @@ final class TokenProvider {
         if (current != null && clock.instant().isBefore(current.expiresAt())) {
             return current.token();
         }
+        // never wait past the call's own max-call-duration, even when lockWait is longer than what is left of it
+        Duration left = budget.max().minus(budget.elapsed());
+        boolean budgetBound = left.compareTo(lockWait) < 0;
+        Duration wait = budgetBound ? left : lockWait;
         boolean acquired;
         try {
-            acquired = lock.tryLock(lockWait.toMillis(), TimeUnit.MILLISECONDS);
+            acquired = lock.tryLock(Math.max(wait.toNanos(), 0L), TimeUnit.NANOSECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GraphException(
                     "Interrupted while waiting for the access token of Microsoft Graph account '" + account + "'", e);
+        }
+        if (!acquired && budgetBound) {
+            throw new GraphException("Microsoft Graph account '" + account
+                    + "': waiting for the token request of another job would exceed max-call-duration "
+                    + budget.max() + "; the job fails and the engine's retry cycle takes over");
         }
         if (!acquired) {
             throw new GraphException("Gave up after " + lockWait + " waiting for another job to get the access token"

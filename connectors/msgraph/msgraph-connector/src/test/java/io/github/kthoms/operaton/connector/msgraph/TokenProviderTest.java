@@ -26,11 +26,15 @@ import java.security.KeyStore;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +87,54 @@ class TokenProviderTest {
                     URLDecoder.decode(kv[0], StandardCharsets.UTF_8), URLDecoder.decode(kv[1], StandardCharsets.UTF_8));
         }
         return form;
+    }
+
+    @Test
+    void aJobWaitingForAnotherJobsTokenRequestIsBoundedByItsOwnMaxCallDuration() throws Exception {
+        GraphStub.SERVER.stubFor(post(urlEqualTo(GraphStub.TOKEN_PATH))
+                .willReturn(aResponse()
+                        .withFixedDelay(2500)
+                        .withBody("{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"" + GraphStub.TOKEN
+                                + "\"}")));
+        GraphAccountConfig config = GraphStub.app();
+        config.validate("t");
+        // lockWait is far longer than the waiting job's budget: the budget must win
+        TokenProvider tokens = new TokenProvider(
+                "t",
+                config,
+                new HttpCaller("test", config, d -> {}),
+                clock,
+                new InMemoryRefreshTokenStore(),
+                Duration.ofSeconds(30));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> holder =
+                    pool.submit(() -> tokens.token(new CallBudget(Duration.ofSeconds(30), Duration.ofSeconds(10))));
+            long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (GraphStub.SERVER
+                    .findAll(postRequestedFor(urlEqualTo(GraphStub.TOKEN_PATH)))
+                    .isEmpty()) {
+                assertThat(System.nanoTime() - until)
+                        .as("token request in flight")
+                        .isNegative();
+                Thread.sleep(10);
+            }
+            long started = System.nanoTime();
+
+            assertThatThrownBy(() -> tokens.token(new CallBudget(Duration.ofMillis(400), Duration.ofMillis(400))))
+                    .isInstanceOf(GraphException.class)
+                    .hasMessageContaining(
+                            "waiting for the token request of another job would exceed max-call-duration PT0.4S")
+                    .hasMessageNotContaining(GraphStub.CLIENT_SECRET)
+                    .hasMessageNotContaining(GraphStub.TOKEN);
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(GraphStub.TOKEN);
+            assertThat(tokens.token()).isEqualTo(GraphStub.TOKEN);
+            GraphStub.SERVER.verify(1, postRequestedFor(urlEqualTo(GraphStub.TOKEN_PATH)));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

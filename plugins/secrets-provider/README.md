@@ -251,7 +251,8 @@ secrets.invalidateAll();
 * **Kubernetes** (`auth-method: kubernetes`): the plugin logs in at `POST /v1/auth/<auth-mount>/login` with the
   `role` and the pod's service account token (`jwt-path`, read again at every login, so rotated projected tokens
   work), keeps the client token, logs in again after four fifths of its lease, and once more when Vault answers
-  403. API: [Kubernetes auth method](https://developer.hashicorp.com/vault/api-docs/auth/kubernetes#login).
+  403. Concurrent lookups share one login; a lookup that waits for the login of another thread waits at most
+  `request-timeout` (no longer than its own login could take) and then fails. API: [Kubernetes auth method](https://developer.hashicorp.com/vault/api-docs/auth/kubernetes#login).
 
 Every request has a deadline (`request-timeout`, default 10 seconds) that covers the whole answer; answers are read
 up to 1 MiB and parsed with a nesting limit of 64; redirects are not followed. An address with a path

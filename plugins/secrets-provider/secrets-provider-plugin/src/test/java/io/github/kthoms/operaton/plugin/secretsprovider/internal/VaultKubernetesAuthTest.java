@@ -25,6 +25,13 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -216,5 +223,91 @@ class VaultKubernetesAuthTest {
         now.set(Long.MAX_VALUE / 4); // a lease of 0 does not expire
         assertThat(custom.lookup(SecretName.parse("crm/api-token")).value()).isEqualTo("team-value");
         vault.verify(1, postRequestedFor(urlEqualTo("/v1/auth/k8s/prod/login")));
+    }
+
+    private VaultConfig kubernetes() {
+        return new VaultConfig(
+                URI.create(vault.baseUrl() + "/"),
+                "secret",
+                VaultConfig.AuthMethod.KUBERNETES,
+                null,
+                null,
+                "operaton",
+                "kubernetes",
+                jwt,
+                Duration.ofSeconds(10));
+    }
+
+    private void stubSlowLogin(int delayMillis) {
+        vault.stubFor(post(urlEqualTo("/v1/auth/kubernetes/login"))
+                .willReturn(okJson(login("hvs.k8s-slow", 3600)).withFixedDelay(delayMillis)));
+    }
+
+    private static void awaitLoginInFlight() throws InterruptedException {
+        long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (vault.findAll(postRequestedFor(urlEqualTo("/v1/auth/kubernetes/login")))
+                .isEmpty()) {
+            assertThat(System.nanoTime() - until).as("login in flight").isNegative();
+            Thread.sleep(10);
+        }
+    }
+
+    @Test
+    void concurrentLookupsShareOneLogin() throws Exception {
+        stubSlowLogin(300); // every thread arrives while the first login is in flight
+        VaultConfig config = kubernetes();
+        VaultAuthenticator authenticator =
+                new VaultAuthenticator(config, new VaultHttp(config.address(), config.requestTimeout()), now::get);
+        int threads = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<String>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return authenticator.token();
+                }));
+            }
+            start.countDown();
+            for (Future<String> result : results) {
+                assertThat(result.get(30, TimeUnit.SECONDS)).isEqualTo("hvs.k8s-slow");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        vault.verify(1, postRequestedFor(urlEqualTo("/v1/auth/kubernetes/login")));
+    }
+
+    @Test
+    void aLookupWaitingForTheLoginOfAnotherThreadIsBoundedAndInvalidateNeverWaits() throws Exception {
+        stubSlowLogin(2500);
+        VaultConfig config = kubernetes();
+        // production waits vaultRequestTimeout; a shorter wait keeps the test fast and shows that it is a bound
+        VaultAuthenticator authenticator = new VaultAuthenticator(
+                config, new VaultHttp(config.address(), config.requestTimeout()), now::get, Duration.ofMillis(400));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> holder = pool.submit(authenticator::token);
+            awaitLoginInFlight();
+
+            long invalidateStarted = System.nanoTime();
+            authenticator.invalidate("hvs.stale");
+            assertThat(Duration.ofNanos(System.nanoTime() - invalidateStarted)).isLessThan(Duration.ofSeconds(1));
+
+            long started = System.nanoTime();
+            assertThatThrownBy(authenticator::token)
+                    .isInstanceOf(SecretsProviderException.class)
+                    .hasMessageContaining("waiting for the login of another thread took longer than PT0.4S")
+                    .hasMessageNotContaining("hvs.k8s-slow")
+                    .hasMessageNotContaining("service-account-1");
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo("hvs.k8s-slow");
+            assertThat(authenticator.token()).isEqualTo("hvs.k8s-slow");
+            vault.verify(1, postRequestedFor(urlEqualTo("/v1/auth/kubernetes/login")));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

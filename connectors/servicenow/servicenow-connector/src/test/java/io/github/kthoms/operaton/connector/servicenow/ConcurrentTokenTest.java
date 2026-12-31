@@ -15,9 +15,13 @@ import static io.github.kthoms.operaton.connector.servicenow.Fixture.incident;
 import static io.github.kthoms.operaton.connector.servicenow.Fixture.json;
 import static io.github.kthoms.operaton.connector.servicenow.Fixture.params;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +35,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Many job executor threads share one client: the OAuth token is fetched once, not once per thread. */
+/**
+ * Many job executor threads share one client: the OAuth token is fetched once, not once per thread, and a call that
+ * waits for the token request of another call waits no longer than its own deadline.
+ */
 class ConcurrentTokenTest {
 
     private static final int THREADS = 8;
@@ -68,6 +75,90 @@ class ConcurrentTokenTest {
             for (Future<Map<String, Object>> result : results) {
                 assertThat(result.get(30, TimeUnit.SECONDS)).containsEntry("status", 200);
             }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void concurrentFirstCallsFetchExactlyOneTokenWhileItIsInFlight() throws Exception {
+        // the token answer is delayed, so that every thread arrives while the first token request runs
+        server.stubFor(Fixture.tokenStub(Fixture.ACCESS_TOKEN)
+                .willReturn(json(
+                                200,
+                                "{\"access_token\":\"" + Fixture.ACCESS_TOKEN
+                                        + "\",\"token_type\":\"Bearer\",\"expires_in\":1799}")
+                        .withFixedDelay(300)));
+        server.stubFor(get(urlPathEqualTo(TABLE + "/incident/" + INCIDENT))
+                .willReturn(json(200, "{\"result\":" + incident(INCIDENT, "INC1", "x") + "}")));
+
+        callConcurrently(Fixture.client(Fixture.clientCredentials("http://localhost:" + server.port())));
+
+        assertThat(server.findAll(postRequestedFor(urlPathEqualTo("/oauth_token.do"))))
+                .hasSize(1);
+    }
+
+    @Test
+    void aCallWaitingForAnotherCallsTokenRequestIsBoundedByItsOwnDeadline() throws Exception {
+        server.stubFor(post(urlPathEqualTo("/oauth_token.do"))
+                .willReturn(json(200, "{\"access_token\":\"slow-token\",\"token_type\":\"Bearer\",\"expires_in\":1799}")
+                        .withFixedDelay(2500)));
+        String path = TABLE + "/incident/" + INCIDENT;
+        server.stubFor(get(urlPathEqualTo(path))
+                .withHeader("Authorization", equalTo("Bearer slow-token"))
+                .willReturn(json(200, "{\"result\":" + incident(INCIDENT, "INC1", "x") + "}")));
+        ServiceNowInstanceConfig config = Fixture.clientCredentials("http://localhost:" + server.port());
+        ServiceNowHttp http = new ServiceNowHttp("itsm", config, new Fixture.RecordingSleeper(), Clock.systemUTC());
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> holder = pool.submit(() -> http.call(
+                            "GET",
+                            path,
+                            "get incident",
+                            null,
+                            true,
+                            Instant.now().plusSeconds(30))
+                    .status());
+            long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+            while (server.findAll(postRequestedFor(urlPathEqualTo("/oauth_token.do")))
+                    .isEmpty()) {
+                assertThat(System.nanoTime() - until)
+                        .as("token request in flight")
+                        .isNegative();
+                Thread.sleep(10);
+            }
+            long started = System.nanoTime();
+
+            assertThatThrownBy(() -> http.call(
+                            "GET",
+                            path,
+                            "get incident",
+                            null,
+                            true,
+                            Instant.now().plusMillis(400)))
+                    .isInstanceOf(ServiceNowException.class)
+                    .hasMessageContaining(
+                            "waiting for the token request of another call would exceed max-call-duration")
+                    .hasMessageNotContaining(Fixture.CLIENT_SECRET)
+                    .hasMessageNotContaining("slow-token");
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(http.call(
+                                    "GET",
+                                    path,
+                                    "get incident",
+                                    null,
+                                    true,
+                                    Instant.now().plusSeconds(30))
+                            .status())
+                    .isEqualTo(200);
+            assertThat(server.findAll(postRequestedFor(urlPathEqualTo("/oauth_token.do"))))
+                    .hasSize(1);
+            // forgetting the token does not wait for a token request either
+            long forgetStarted = System.nanoTime();
+            http.forgetToken();
+            assertThat(Duration.ofNanos(System.nanoTime() - forgetStarted)).isLessThan(Duration.ofSeconds(1));
         } finally {
             pool.shutdownNow();
         }

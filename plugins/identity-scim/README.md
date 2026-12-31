@@ -142,7 +142,7 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `authenticationType` (`authentication-type`) | `bearer` | `none`, `bearer`, `basic` or `oauth2` (client credentials). |
 | `bearerToken` (`bearer-token`) | | Token for `bearer`. |
 | `username`, `password` | | Service account for `basic`. |
-| `oauth2TokenUrl`, `oauth2ClientId`, `oauth2ClientSecret`, `oauth2Scope` (`oauth2.token-url`, …) | | Client credentials for `oauth2`. The token is fetched on first use, reused, renewed 30 s (at most half its lifetime) before it expires, and once after a 401. |
+| `oauth2TokenUrl`, `oauth2ClientId`, `oauth2ClientSecret`, `oauth2Scope` (`oauth2.token-url`, …) | | Client credentials for `oauth2`. The token is fetched on first use, reused, renewed 30 s (at most half its lifetime) before it expires, and once after a 401. Concurrent queries share one token request; a query that waits for the token request of another thread waits at most `request-timeout` and then fails. |
 | `userIdAttribute` (`user.id-attribute`) | `userName` | SCIM attribute that becomes the user id. |
 | `userFirstNameAttribute`, `userLastNameAttribute` | `name.givenName`, `name.familyName` | First and last name. |
 | `userEmailAttribute` | `emails.value` | Email. Multi-valued attributes on the path select the `primary` element, else `type=work`, else the first; `emails[type eq "work"].value` selects by a sub-attribute (filters are rewritten to `emails[type eq "work" and value eq "…"]`). Dotted URNs of extension schemas are not supported in paths. |
