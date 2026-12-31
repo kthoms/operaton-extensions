@@ -20,6 +20,8 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * JwtKeyConfig partner = new JwtKeyConfig();
  * partner.setJwksUrl("https://partner.example/.well-known/jwks.json");
  * partner.setAlgorithms(List.of("RS256"));
+ * partner.setIssuer("https://partner.example");
+ * partner.setAudience(List.of("https://us.example/callbacks"));
  * JwtPlugin plugin = new JwtPlugin();
  * plugin.setKeys(Map.of("partner", partner));
  * configuration.getProcessEnginePlugins().add(plugin);

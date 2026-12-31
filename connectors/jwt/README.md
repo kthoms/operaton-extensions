@@ -4,15 +4,15 @@ Signs, verifies, encrypts and decrypts JSON Web Tokens (JWS and JWE) in BPMN ser
 
 ## When to use
 
-Use it when a process has to trust, or be trusted by, another system through a signed token: verify the token of an inbound callback or webhook against the partner's JWK set before acting on its claims, issue a short-lived signed token for an outbound call, seal a token for one recipient (JWE), or open a sealed one. It works through five Connect SPI connectors (`jwt-sign`, `jwt-verify`, `jwt-encrypt`, `jwt-decrypt`, `jwt-decode`) or five `JavaDelegate`s, uses [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt) (Apache-2.0) and supports the algorithm families RS, PS, ES, EdDSA (Ed25519) and HS for signatures, and RSA-OAEP, ECDH-ES, AES key wrap and `dir` for encryption.
+Use it when a process has to trust, or be trusted by, another system through a signed token: verify the token of an inbound callback or webhook against the partner's JWK set before acting on its claims, issue a short-lived signed token for an outbound call, seal a token for one recipient (JWE), or open a sealed one. It works through five Connect SPI connectors (`jwt-sign`, `jwt-verify`, `jwt-encrypt`, `jwt-decrypt`, `jwt-decode`) or five `JavaDelegate`s, uses [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt) (Apache-2.0) and supports the algorithm families RS, PS, ES, EdDSA (Ed25519; `EdDSA` and `Ed25519` are both accepted names) and HS for signatures, and RSA-OAEP, ECDH-ES, AES key wrap and `dir` for encryption.
 
 | Connector | What it does | Rejected token |
 |---|---|---|
 | `jwt-sign` | Issues a signed JWT (JWS) with the claims given, plus `iat`, `exp`, `jti` and the key's `iss`/`aud` | n/a |
 | `jwt-verify` | Checks signature, algorithm, `typ`, `exp`/`nbf` with clock skew, `iss`, `aud` and required claims, and returns the claims | BPMN error `JWT_INVALID` |
 | `jwt-encrypt` | Encrypts claims, or seals a signed JWT (nested JWT), for the key's recipient (JWE) | n/a |
-| `jwt-decrypt` | Decrypts a JWE with the key's private or shared key; checks its claims like `jwt-verify`, or returns the nested signed JWT for `jwt-verify` | BPMN error `JWT_INVALID` |
-| `jwt-decode` | Reads header and claims **without any check**; every result says `verified = false` | `JWT_INVALID` only for a token that cannot be parsed |
+| `jwt-decrypt` | Decrypts a JWE with the key's private or shared key. A non-nested JWE gets its claims checked like `jwt-verify` (it has no signature, see [Security model](#security-model)); a nested JWE returns the signed JWT as `nestedToken`, for `jwt-verify` next | BPMN error `JWT_INVALID` |
+| `jwt-decode` | Reads header and claims **without any check**; every result says `verified = false` | `JWT_INVALID` for a token that cannot be parsed, is longer than 65536 characters, or has malformed claims |
 
 What to expect:
 
@@ -247,7 +247,7 @@ A token that is rejected throws the BPMN error `JWT_INVALID`; its message is `<r
 | `algorithm-not-allowed` | `alg` or `enc` is not in the key's lists |
 | `type-not-allowed` | `typ` is not accepted, for `jwt-verify` and `jwt-decrypt` alike (see `allowed-types`) |
 | `unsupported-header` | `crit` parameters, or `zip` in a JWE |
-| `unknown-key` | The `kid` does not match the key, or the JWK set has no fitting key (fetched again once, rate-limited) |
+| `unknown-key` | The `kid` does not match the key, or the JWK set has no fitting key. A token with an unknown `kid` fetches the set again once, at most every `jwks-refresh-min-interval`: inside that interval a token signed with a rotated partner key is rejected with `unknown-key` and not retried, until the interval has passed or the cache TTL expires. A token without `kid` never triggers a fetch (only the TTL does) |
 | `bad-signature` | The signature does not verify |
 | `decryption-failed` | The token cannot be decrypted with the key |
 | `expired`, `not-yet-valid` | `exp` / `nbf` outside the clock skew; `iat` further in the future than the clock skew |
@@ -260,12 +260,18 @@ Everything else fails the task with a `JwtConnectorException`, which the engine 
 - **Keys are configuration, never input.** Process variables name a key (`key`), they never carry key material or a JWKS URL; credential-like parameter names are refused.
 - **An explicit algorithm list per key** (`algorithms`, required). Refused outright: `none`, `RSA1_5` (padding oracle), `PBES2-*` (password-based), `ES256K`, `Ed448`, and the content encryption `XC20P`. At startup every listed algorithm must fit the key (an HS algorithm needs a shared secret at least as long as the hash, RS/PS an RSA key of at least 2048 bits, ES the matching curve, EdDSA an Ed25519 key, `dir`/AES key wrap a secret of exactly the right length), so an HMAC can never be checked with an RSA public key. A JWK set (`jwks-url`) accepts asymmetric algorithms only.
 - **Claims checks:** `exp` required (unless `require-expiration: false`), `exp`, `nbf` and `iat` with `clock-skew` (default 60 s, at most 10 min; an `iat` further in the future than the skew is rejected), `iss` and `aud` when configured or given, `typ` absent or `JWT` unless `allowed-types` says otherwise (verify and decrypt), `crit` refused.
+- **An encrypted token is not evidence of its sender unless it is nested.** A non-nested JWE decrypted with an asymmetric algorithm (`RSA-OAEP*`, `ECDH-ES*`) proves confidentiality only: anyone with the recipient's public key can create such a token, so its `iss`, `aud` and `exp` claims, which `jwt-decrypt` checks, do not show that the partner sent it. To authenticate the sender, nest a signed JWT (`cty` `JWT`) and verify `nestedToken` with `jwt-verify`. Symmetric algorithms (`dir`, `A*KW`, `A*GCMKW`) authenticate the holder of the shared secret, and nothing more: anyone holding that secret can create the token. `jwt-decrypt` checks no signature, and it checks no claims of a nested JWE.
 - **A JWK set needs `issuer` and `audience`.** The JWK set of an identity provider is usually shared by all its applications and customers: without an issuer and audience check, a token the provider issued for another application verifies. A `jwks-url` key that verifies therefore does not start without `issuer` and a non-empty `audience`. The opt-outs `allow-any-issuer: true` and `allow-any-audience: true` exist for the rare case that really accepts every token of that provider (each logged as a warning at startup, and not combinable with the setting it replaces); **the risk is exactly that tokens meant for other applications are accepted.** A key used only for encryption is exempt. Static keys (`pem`, `jwk`, `secret`) are not forced, because their holder is usually the only issuer, but set `issuer` and `audience` for them too: a shared secret or key pair used for several purposes has the same confusion risk.
 - **`jwt-sign` and `jwt-encrypt` only narrow.** A call may leave out `iss` and `aud` (the key's values are used) or name fewer of the key's `audience` values; a call can neither change `iss` nor name an audience the key does not list.
-- **JWK sets** are fetched only from the configured `jwks-url`, which must be `https` (plain `http` only with `allow-insecure-http: true`, logged as a warning, for tests), without user info; redirects are not followed; an answer is at most 256 KiB and 100 keys; private members of a published key are ignored. The set is cached for `jwks-cache-ttl`; an unknown `kid` fetches it once more, at most every `jwks-refresh-min-interval` (at least 1 s) counted from the last fetch **attempt**, successful or not, so forged `kid`s cannot make the engine hammer the partner, not even while its endpoint is down; a failed fetch is also answered from memory for a few seconds (the smaller of `jwks-refresh-min-interval` and 5 s). Concurrent calls share one fetch and wait for it for at most `request-timeout`; no lock is held during the network call. Each fetch is bounded by `request-timeout`, the body read included.
+- **JWK sets** are fetched only from the configured `jwks-url`, which must be `https` (plain `http` only with `allow-insecure-http: true`, logged as a warning, for tests), without user info; redirects are not followed; an answer is at most 256 KiB and 100 keys; private members of a published key are ignored; an entry that cannot be read, or that uses a key type or curve the connector does not support (for example secp256k1), is skipped, and a set none of whose entries can be read fails. The set is cached for `jwks-cache-ttl`; an unknown `kid` fetches it once more, at most every `jwks-refresh-min-interval` (at least 1 s) counted from the last fetch **attempt**, successful or not, so forged `kid`s cannot make the engine hammer the partner, not even while its endpoint is down; a failed fetch is also answered from memory for at most 5 s (and at most `jwks-refresh-min-interval`). An expired set is never used: when its refetch fails, the call fails with an incident or a failed job, not with `JWT_INVALID`. Concurrent calls share one fetch and wait for it for at most `request-timeout`; no lock is held during the network call. Each fetch is bounded by `request-timeout`, the body read included.
 - **No secrets in messages, logs or `toString()`**: key material and JWKS URLs are masked; exception messages name the key, never the token.
 - **PEM certificates** are checked at startup: a `CERTIFICATE` block that is expired or not yet valid stops the engine (configure the current certificate, or the `PUBLIC KEY` block, which has no validity dates). Certificate chains, revocation and the issuer of the certificate are not checked: the certificate is only a container for the public key.
 - **Replay** is not detected by the connector (it keeps no state): a verified token can be presented again until it expires. Keep lifetimes short, and if a callback must be processed once, use its `jti` (result `jwtId`) as the business key or a correlation key of the process.
+
+### Limitations
+
+- **No proxy for the JWK set.** The JWK set is fetched with a JDK `HttpClient` built without a proxy, and the connector has no proxy setting. A `jwks-url` key therefore needs a direct route to the endpoint; an engine that reaches the partner only through an egress proxy cannot use it.
+- **The JWK set fetch runs inside the engine transaction.** The call that needs a set (verify or encrypt) fetches it synchronously in the engine command that runs the task, so the transaction waits for that fetch for up to `request-timeout` (default 10 s); concurrent calls wait for the same fetch for at most `request-timeout`. An unreachable set therefore holds the transaction for that long before the task fails. The example's `verify` runs in the start transaction, so an unreachable set fails the start.
 
 ## Configuration
 
@@ -278,20 +284,20 @@ Spring Boot properties under `operaton.extensions.connector.jwt.` (the setters o
 | `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable; longer texts become a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases |
 | `keys.<name>.pem` | | PEM text: a PKCS#8 `PRIVATE KEY` (RSA, EC, Ed25519; the RSA public key is derived), a `PUBLIC KEY`, a `CERTIFICATE` (refused when expired or not yet valid), or a private and a public key that belong together. `RSA PRIVATE KEY`/`EC PRIVATE KEY` and encrypted keys are refused (convert with `openssl pkcs8 -topk8 -nocrypt`). Line breaks may be spaces |
 | `keys.<name>.jwk` | | One JSON Web Key (RSA, EC P-256/384/521, OKP Ed25519, oct), public or private |
-| `keys.<name>.secret` | | A shared secret (UTF-8) for HS, `dir` or AES key wrap |
+| `keys.<name>.secret` | | A shared secret (UTF-8) for HS, `dir` or AES key wrap, used exactly as configured: surrounding whitespace is part of the secret, so a secret read from a file that ends in a newline must be stripped by the deployer |
 | `keys.<name>.jwks-url` | | URL of a JWK set (public keys) to verify with or encrypt to. Exactly one of `pem`, `jwk`, `secret`, `jwks-url` per key |
 | `keys.<name>.algorithms` | | Required. The `alg` values the key accepts, e.g. `ES256`, `RS256,PS256`, `RSA-OAEP-256` |
 | `keys.<name>.encryption-methods` | | The `enc` values, required when `algorithms` lists a JWE algorithm (`A128GCM`, `A192GCM`, `A256GCM`, `A128CBC-HS256`, `A192CBC-HS384`, `A256CBC-HS512`) |
 | `keys.<name>.key-id` | | The `kid` written by sign/encrypt; checked against a token's `kid` when both are present; with `jwks-url`, chooses the key to encrypt to |
-| `keys.<name>.issuer` | | `iss` written by sign/encrypt and required by verify/decrypt. **Required with `jwks-url`** (unless `allow-any-issuer`), recommended for every key |
-| `keys.<name>.audience` | | `aud` written by sign/encrypt (a call may name only some of them); verify/decrypt require one of them. **Required with `jwks-url`** (unless `allow-any-audience`), recommended for every key |
+| `keys.<name>.issuer` | | `iss` written by sign/encrypt; verify/decrypt check the token's `iss` against it when it is set (or the call's `issuer` is given). **Required with `jwks-url`** (unless `allow-any-issuer`), recommended for every key |
+| `keys.<name>.audience` | | `aud` written by sign/encrypt (a call may name only some of them); when it is set, verify/decrypt accept only a token whose `aud` contains one of them. **Required with `jwks-url`** (unless `allow-any-audience`), recommended for every key |
 | `keys.<name>.allow-any-issuer` | `false` | Lets a `jwks-url` key that verifies go without `issuer`: accepts a token of any issuer that signs with a key of the set. Logged as a warning. Not together with `issuer` |
 | `keys.<name>.allow-any-audience` | `false` | Lets a `jwks-url` key that verifies go without `audience`: accepts a token issued for any application. Logged as a warning. Not together with `audience` |
 | `keys.<name>.allowed-types` | | Accepted `typ` values. Empty: `typ` absent or `JWT`. Set: `typ` must be one of them |
 | `keys.<name>.require-expiration` | `true` | Whether verify/decrypt require `exp` |
 | `keys.<name>.clock-skew` | `60s` | Tolerance for `exp` and `nbf`, 0 to 10 min |
-| `keys.<name>.token-lifetime` | `5m` | Lifetime of an issued token without `expiresIn`, 1 s to 24 h |
-| `keys.<name>.max-token-lifetime` | `24h` | Longest lifetime sign/encrypt accept, up to 366 days |
+| `keys.<name>.token-lifetime` | `5m` | Lifetime of an issued token without `expiresIn`, 1 s to `max-token-lifetime`; a value above `max-token-lifetime` fails engine start |
+| `keys.<name>.max-token-lifetime` | `24h` | Longest lifetime sign/encrypt accept, 1 s to 366 days; `token-lifetime` must not exceed it (with the defaults, 5m is below 24h) |
 | `keys.<name>.request-timeout` | `10s` | Bound of one JWK set fetch, 1 s to 2 min |
 | `keys.<name>.jwks-cache-ttl` | `5m` | How long a fetched JWK set is used, 1 s to 24 h |
 | `keys.<name>.jwks-refresh-min-interval` | `30s` | Shortest interval between two fetch attempts for an unknown `kid`, counted from the last attempt (failed ones too), 1 s to `jwks-cache-ttl` |
@@ -309,7 +315,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
-Standards: JWT (RFC 7519), JWS (RFC 7515), JWE (RFC 7516), JWK (RFC 7517), JWA (RFC 7518), EdDSA for JOSE (RFC 8037, Ed25519). Nimbus JOSE+JWT 10.11.
+The connector runs on classes of the engine's implementation packages, not on its public API: `JwtPlugin` extends `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` and is registered in the engine's `ProcessEngineConfigurationImpl` plugin list (`JwtPlugin.java`); `JwtKeyRegistry.current()` finds the registry through `org.operaton.bpm.engine.impl.context.Context`, which the connectors (`org.operaton.connect.impl.AbstractConnector`) and the delegates (`delegate/AbstractJwtDelegate.java`) need because they hold no reference to the plugin; `delegate/LongText.java` reads the engine's variable serializers from `ProcessEngineConfigurationImpl`. The Connect SPI interfaces (`org.operaton.connect.spi`) are the public part. A new Operaton minor may change these classes, and the failure is a `NoSuchMethodError` or `NoClassDefFoundError` at engine start or in a running job. Therefore every declared minor is built and tested against its own pinned version: CI's compatibility matrix is generated from the declared minors (`.github/scripts/compat-matrix.sh`), which fails when a declared minor has no `compatibility/operaton-<minor>/` folder. A new minor is declared only after its verified run passes.
+
+Standards: JWT (RFC 7519), JWS (RFC 7515), JWE (RFC 7516), JWK (RFC 7517), JWA (RFC 7518), EdDSA for JOSE (RFC 8037, Ed25519). Nimbus JOSE+JWT 10.11.1.
 
 ## Example
 
@@ -320,7 +328,7 @@ Standards: JWT (RFC 7519), JWS (RFC 7515), JWE (RFC 7516), JWK (RFC 7517), JWA (
 ```bash
 cd connectors/jwt   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
-./mvnw -B -pl jwt-connector -am verify -Doperaton.version=2.0.0   # another pinned minor, see compatibility/
+./mvnw -B -pl jwt-connector -am verify -Doperaton.version=2.0.0   # another Operaton version; the pinned ones are in ../../compatibility/
 ```
 
 External systems and how they are tested: the only external system of the connector is the JWK set endpoint (`jwks-url`). The unit tests run against the JDK `HttpServer`, a protocol-level stub that serves a JWK set over real HTTP on a loopback port; no emulator exists for a plain HTTP JWK set, so a stub of the protocol is the real boundary here. The example's integration test runs WireMock 3.13.2 (serving the shipped mappings) and PostgreSQL 17 as Testcontainers. The JWK and JWK set fixtures are generated when the test JVM starts and have the shapes of RFC 7517 section 5 (JWK set) and the key and header layouts of the RFC 7515 appendix A examples; the Ed25519 signature is checked against the RFC 8037 appendix A test vector.

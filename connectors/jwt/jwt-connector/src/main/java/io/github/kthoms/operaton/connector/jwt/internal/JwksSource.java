@@ -4,7 +4,9 @@
  */
 package io.github.kthoms.operaton.connector.jwt.internal;
 
+import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.util.JSONObjectUtils;
 import io.github.kthoms.operaton.connector.jwt.JwtConnectorException;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -17,7 +19,9 @@ import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -223,13 +227,7 @@ final class JwksSource {
                 || response.body().length > MAX_JWKS_BYTES) {
             throw new JwtConnectorException(label + " is larger than " + MAX_JWKS_BYTES + " bytes");
         }
-        JWKSet set;
-        try {
-            set = JWKSet.parse(new String(response.body(), StandardCharsets.UTF_8));
-        } catch (ParseException e) {
-            // the parser's message can quote the answer: not chained
-            throw new JwtConnectorException(label + " is not a JWK set (RFC 7517 section 5)");
-        }
+        JWKSet set = parseTolerant(label, new String(response.body(), StandardCharsets.UTF_8));
         if (set.getKeys().isEmpty()) {
             throw new JwtConnectorException(label + " has no keys");
         }
@@ -239,6 +237,49 @@ final class JwksSource {
         JWKSet fetched = set.toPublicJWKSet();
         LOG.debug("Fetched {} with {} keys", label, fetched.getKeys().size());
         return fetched;
+    }
+
+    /**
+     * Parses a JWK set entry by entry: one entry the parser cannot read (an unknown key type, an OKP key on a
+     * curve it does not know, a malformed member) is skipped, as a shared set may carry keys this connector
+     * does not use, and must not stop the keys it does. A set with entries of which none can be read fails.
+     */
+    private static JWKSet parseTolerant(String label, String json) {
+        Object keys;
+        try {
+            keys = JSONObjectUtils.parse(json).get("keys");
+        } catch (ParseException e) {
+            // the parser's message can quote the answer: not chained
+            throw new JwtConnectorException(label + " is not a JWK set (RFC 7517 section 5)");
+        }
+        if (!(keys instanceof List<?> entries)) {
+            throw new JwtConnectorException(label + " is not a JWK set (RFC 7517 section 5)");
+        }
+        if (entries.size() > MAX_KEYS) {
+            throw new JwtConnectorException(label + " has " + entries.size() + " keys, more than " + MAX_KEYS);
+        }
+        List<JWK> parsed = new ArrayList<>();
+        int skipped = 0;
+        for (Object entry : entries) {
+            try {
+                if (!(entry instanceof Map<?, ?>)) {
+                    throw new ParseException("not an object", 0);
+                }
+                @SuppressWarnings("unchecked")
+                Map<String, Object> member = (Map<String, Object>) entry;
+                parsed.add(JWK.parse(member));
+            } catch (ParseException | IllegalArgumentException e) {
+                skipped++;
+                LOG.debug(
+                        "{}: skipped an entry that cannot be read: {}",
+                        label,
+                        e.getClass().getSimpleName());
+            }
+        }
+        if (parsed.isEmpty() && skipped > 0) {
+            throw new JwtConnectorException(label + " has " + skipped + " entries, none of which can be read");
+        }
+        return new JWKSet(parsed);
     }
 
     /** Collects the first {@code keep} bytes of a body, then cancels the rest of it (as pagerduty's CappedBody). */

@@ -563,6 +563,18 @@ class OperationsTest {
     }
 
     @Test
+    void claimChecksGivenToDecryptAreRefusedForANestedTokenInsteadOfIgnored() {
+        String signed = sign("ec", Map.of("sub", "order-42"));
+        String encrypted =
+                (String) run("encrypt", "key", "enc-public", "jwt", signed).get("token");
+        for (String parameter : List.of("issuer", "audience", "requiredClaims")) {
+            assertThatThrownBy(() -> run("decrypt", "key", "enc", "jwt", encrypted, parameter, "x"))
+                    .isInstanceOf(BpmnError.class)
+                    .hasMessageContaining("wrong-form: the token is a nested JWT: parameter '" + parameter + "'");
+        }
+    }
+
+    @Test
     void encryptChecksItsParameters() {
         assertThatThrownBy(() -> run("encrypt", "key", "enc-public"))
                 .hasMessageContaining("give exactly one of the parameters 'claims' and 'jwt'");

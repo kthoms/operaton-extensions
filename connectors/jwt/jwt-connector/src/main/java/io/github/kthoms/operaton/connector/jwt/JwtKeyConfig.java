@@ -90,7 +90,9 @@ public class JwtKeyConfig {
     }
 
     public void setSecret(String secret) {
-        this.secret = blankToNull(secret);
+        this.secret = secret == null || secret.isBlank()
+                ? null
+                : secret; // used exactly as configured: whitespace is part of a secret
     }
 
     /** The {@code https} URL of a JWK set (verification and encryption only). */

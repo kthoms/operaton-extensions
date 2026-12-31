@@ -49,7 +49,7 @@ record KeyFacts(Kind kind, Curve curve, int rsaBits, int secretBytes) {
         }
         if (key instanceof ECKey ec) {
             Curve curve = Curve.forECParameterSpec(ec.getParams());
-            if (curve == null) {
+            if (!Curve.P_256.equals(curve) && !Curve.P_384.equals(curve) && !Curve.P_521.equals(curve)) {
                 throw new IllegalArgumentException("an EC key on a curve other than P-256, P-384 and P-521");
             }
             return new KeyFacts(Kind.EC, curve, 0, 0);

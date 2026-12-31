@@ -686,6 +686,16 @@ public final class JwtOperations {
             if (inner == null) {
                 throw invalid(JwtErrors.MALFORMED, "the header says cty JWT, but the payload is not a signed JWT");
             }
+            for (String claimCheck : List.of("issuer", "audience", "requiredClaims")) {
+                if (params.has(claimCheck)) {
+                    // the claims of a nested token are checked by jwt-verify of the inner token, never skipped here;
+                    // the sender controls the cty header, so this is a token rejection, not a configuration error
+                    throw invalid(
+                            JwtErrors.WRONG_FORM,
+                            "the token is a nested JWT: parameter '" + claimCheck
+                                    + "' cannot be checked on it, verify the nestedToken with jwt-verify");
+                }
+            }
             result.put("nested", true);
             result.put("nestedToken", inner.serialize());
         } else {

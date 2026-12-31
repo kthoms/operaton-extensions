@@ -20,16 +20,19 @@ import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
 import io.github.kthoms.operaton.connector.jwt.internal.Ed25519Probe;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -143,6 +146,11 @@ class JwksTest {
         encryptFor.setJwksUrl(url());
         encryptFor.setAllowInsecureHttp(true);
         keys.put("partner-enc", encryptFor);
+        JwtKeyConfig encryptForEc = config("ECDH-ES");
+        encryptForEc.setEncryptionMethods(List.of("A256GCM"));
+        encryptForEc.setJwksUrl(url());
+        encryptForEc.setAllowInsecureHttp(true);
+        keys.put("partner-ec-enc", encryptForEc);
         JwtKeyConfig decryptWith = config("RSA-OAEP-256");
         decryptWith.setEncryptionMethods(List.of("A256GCM"));
         decryptWith.setPem(TestKeys.pem(RSA_OTHER.getPrivate()));
@@ -299,6 +307,69 @@ class JwksTest {
                 .isInstanceOf(JwtConnectorException.class)
                 .hasMessageContaining("has 2 keys for RSA-OAEP-256, exactly one is needed; set key-id to choose one")
                 .hasMessageNotContaining("skipped");
+    }
+
+    /** The generator point of secp256k1: a valid public key on a curve the connector does not support. */
+    static String secp256k1Entry(String use, String kid) {
+        String x = Base64URL.encode(
+                        new BigInteger("79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798", 16)
+                                .toByteArray())
+                .toString();
+        String y = Base64URL.encode(
+                        new BigInteger("483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8", 16)
+                                .toByteArray())
+                .toString();
+        return "{\"kty\":\"EC\",\"crv\":\"secp256k1\",\"use\":\"" + use + "\",\"kid\":\"" + kid + "\",\"x\":\"" + x
+                + "\",\"y\":\"" + y + "\"}";
+    }
+
+    @Test
+    void keysThePartnerPublishesAndTheConnectorCannotUseDoNotStopTheOnesItCan() throws Exception {
+        String unknownKty = "{\"kty\":\"foo\",\"kid\":\"odd\"}";
+        String unknownOkpCurve = "{\"kty\":\"OKP\",\"crv\":\"Foo25519\",\"kid\":\"okp\",\"x\":\"AAAA\"}";
+        String offCurve = "{\"kty\":\"EC\",\"crv\":\"P-256\",\"kid\":\"bad\",\"x\":\"AQ\",\"y\":\"AQ\"}";
+        String good = TestKeys.rsaJwk(RSA, "rsa-1", false).toJSONString();
+        body = "{\"keys\":["
+                + String.join(",", secp256k1Entry("sig", "k1"), unknownKty, unknownOkpCurve, offCurve, good) + "]}";
+        String token = token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate()));
+        assertThat(verify(token).get("verified")).isEqualTo(true);
+        // a kid-less token is tried with every fitting key: the unusable ones are skipped
+        String kidless = token(JWSAlgorithm.RS256, null, new RSASSASigner(RSA.getPrivate()));
+        assertThat(verify(kidless).get("verified")).isEqualTo(true);
+        // a token whose kid names the unusable key is an unknown key, not a failure of the whole set
+        String k1Token = token(JWSAlgorithm.ES256, "k1", new ECDSASigner((ECPrivateKey) EC_P256.getPrivate()));
+        assertRejected(() -> verify(k1Token), "unknown-key", "has no key for the token's kid and algorithm");
+    }
+
+    @Test
+    void aSetOfWhichNoEntryCanBeReadFailsLoudly() throws Exception {
+        body = "{\"keys\":[{\"kty\":\"foo\",\"kid\":\"odd\"},{\"kty\":\"OKP\",\"crv\":\"Foo25519\",\"x\":\"AAAA\"}]}";
+        String token = token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate()));
+        assertThatThrownBy(() -> verify(token))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessage("JWKS of key 'partner' has 2 entries, none of which can be read");
+        clock.advance(FAILURE_CACHE);
+        body = "{\"keys\":\"nope\"}";
+        assertThatThrownBy(() -> verify(token))
+                .hasMessage("JWKS of key 'partner' is not a JWK set (RFC 7517 section 5)");
+    }
+
+    @Test
+    void encryptingForAnEcSetSkipsAKeyOnACurveEcdhEsCannotUse() throws Exception {
+        ECKey p256 = new ECKey.Builder(TestKeys.ecJwk(EC_P256, Curve.P_256, "ec-enc", false))
+                .keyUse(KeyUse.ENCRYPTION)
+                .build();
+        // next to a usable key the unsupported-curve key is skipped: exactly one key is left
+        body = "{\"keys\":[" + secp256k1Entry("enc", "k1") + "," + p256.toJSONString() + "]}";
+        Map<String, Object> encrypted =
+                registry.execute("encrypt", Map.of("key", "partner-ec-enc", "claims", Map.of("sub", "s")), true);
+        assertThat(encrypted.get("keyId")).isEqualTo("ec-enc");
+        // alone it is no key at all: a clear error, not a failure inside the encrypter
+        clock.advance(Duration.ofMinutes(5));
+        body = "{\"keys\":[" + secp256k1Entry("enc", "k1") + "]}";
+        assertThatThrownBy(() -> registry.execute("encrypt", Map.of("key", "partner-ec-enc", "claims", Map.of()), true))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("has 0 keys for ECDH-ES, exactly one is needed");
     }
 
     @Test

@@ -37,6 +37,18 @@ class ConfigTest {
     }
 
     @Test
+    void aSecretIsUsedExactlyAsConfigured() {
+        JwtKeyConfig config = TestKeys.config("HS256");
+        // 30 characters and two spaces: 32 bytes, the legal boundary; trimmed it would be 30 and refused
+        String secret = " 0123456789abcdef0123456789abc ";
+        config.setSecret(secret + " ");
+        assertThat(config.getSecret()).isEqualTo(secret + " ");
+        registry(config);
+        config.setSecret("   ");
+        assertThat(config.getSecret()).as("a blank secret is no secret").isNull();
+    }
+
+    @Test
     void aKeyNeedsExactlyOneSource() {
         JwtKeyConfig none = config("RS256");
         assertThatThrownBy(() -> registry(none))
