@@ -58,15 +58,21 @@ class EndpointTransportTest {
                 "http://127.0.0.1.example.org",
                 "http://localhost.example.org",
                 "http://stack.localhost:8089",
-                "http://[2001:db8::1]:8089",
-                "http://localhost@evil.example",
-                "http://localhost:8089@evil.example"
+                "http://[2001:db8::1]:8089"
             })
     void plainHttpToAnotherHostIsRefusedWithoutTheOptIn(String url) {
         assertThatThrownBy(() -> validated(url, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("plain http")
                 .hasMessageContaining("allow-insecure-http");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost@evil.example", "http://localhost:8089@evil.example"})
+    void aLoopbackLookingUserInfoInFrontOfAnotherHostIsRefusedAsCredentialsInTheUrl(String url) {
+        assertThatThrownBy(() -> validated(url, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not contain credentials");
     }
 
     @Test

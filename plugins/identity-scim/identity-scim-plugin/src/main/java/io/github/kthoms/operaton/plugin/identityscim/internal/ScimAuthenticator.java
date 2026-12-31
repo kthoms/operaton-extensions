@@ -15,12 +15,20 @@ interface ScimAuthenticator {
     String authorizationHeader();
 
     /**
-     * Whether a 401 may be cured by {@link #invalidate()} followed by a new {@link #authorizationHeader()}.
+     * Whether a 401 may be cured by {@link #invalidate(String)} followed by a new {@link #authorizationHeader()}.
      *
      * @return {@code true} for tokens that are fetched and can expire early
      */
     boolean refreshable();
 
-    /** Forgets the current credentials so the next {@link #authorizationHeader()} obtains fresh ones. */
-    void invalidate();
+    /**
+     * Forgets the credentials the server rejected, so the next {@link #authorizationHeader()} obtains fresh ones.
+     * Credentials that were renewed since (another thread already replaced them) are kept.
+     *
+     * @param rejected the header value the rejected request carried
+     */
+    void invalidate(String rejected);
+
+    /** Forgets the current credentials unconditionally (cache clear, close). */
+    void clear();
 }

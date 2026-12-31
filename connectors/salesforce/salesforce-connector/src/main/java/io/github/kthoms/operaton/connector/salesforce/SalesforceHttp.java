@@ -32,6 +32,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,8 +42,10 @@ import org.slf4j.LoggerFactory;
  * JWT bearer grant, cached for {@code token-max-age} and requested anew once after an HTTP 401),
  * the instance URL from the token answer, timeouts that cover the whole exchange, the bounded
  * exponential backoff on retryable answers, and error messages that never contain a secret, a
- * token or record data. Thread-safe: the {@link HttpClient} is, and the token cache is guarded by a
- * lock.
+ * token or record data. Thread-safe: the {@link HttpClient} is, and the cached token is one immutable
+ * value in a volatile field. Token requests are serialized so that concurrent calls share one; a call
+ * that waits for the token request of another call waits no longer than its own deadline
+ * ({@code max-call-duration}) and then fails. No monitor is held across a network call.
  */
 final class SalesforceHttp {
 
@@ -66,7 +69,13 @@ final class SalesforceHttp {
     }
 
     /** A cached access token and the instance URL it belongs to. */
-    private record Session(String accessToken, String instanceUrl, Instant expiry) {}
+    record Session(String accessToken, String instanceUrl, Instant expiry) {
+        /** Masks the access token: a record's default text would print it. */
+        @Override
+        public String toString() {
+            return "Session[accessToken=***, instanceUrl=" + instanceUrl + ", expiry=" + expiry + "]";
+        }
+    }
 
     private final String org;
     private final SalesforceOrgConfig config;
@@ -74,8 +83,14 @@ final class SalesforceHttp {
     private final Sleeper sleeper;
     private final Clock clock;
     private final HttpClient client;
-    private final Object tokenLock = new Object();
+    /** Serializes the token requests; taken with a wait bounded by the caller's deadline. */
+    private final ReentrantLock tokenLock = new ReentrantLock();
+    /** Guards the short changes of {@link #session}; never held across a network call. */
+    private final Object stateLock = new Object();
+
     private volatile Session session;
+    /** Bumped by {@link #forgetToken()}; guarded by {@link #stateLock}. */
+    private int generation;
 
     SalesforceHttp(String org, SalesforceOrgConfig config, JwtSigner signer, Sleeper sleeper, Clock clock) {
         this.org = org;
@@ -337,36 +352,75 @@ final class SalesforceHttp {
     // --- OAuth access token -------------------------------------------------------------------
 
     private Session session(Instant deadline) {
-        Session current = session;
-        if (current != null && clock.instant().isBefore(current.expiry())) {
+        Session current = valid();
+        if (current != null) {
             return current;
         }
-        synchronized (tokenLock) {
-            current = session;
-            if (current != null && clock.instant().isBefore(current.expiry())) {
+        acquireTokenLock(deadline);
+        try {
+            current = valid(); // another call may have requested it while this one waited
+            if (current != null) {
                 return current;
             }
-            session = fetchToken(deadline);
-            return session;
+            int generationBefore;
+            synchronized (stateLock) {
+                generationBefore = generation;
+            }
+            Session fetched = fetchToken(deadline);
+            synchronized (stateLock) {
+                if (generation == generationBefore) { // a forgetToken() during the request wins over its result
+                    session = fetched;
+                }
+            }
+            return fetched;
+        } finally {
+            tokenLock.unlock();
         }
     }
 
-    /** Drops the cached access token, so the next call requests a new one. */
+    /** The cached session while it has not expired; else null. */
+    private Session valid() {
+        Session current = session;
+        return current != null && clock.instant().isBefore(current.expiry()) ? current : null;
+    }
+
+    /** Waits for {@link #tokenLock} for at most the time left until {@code deadline}; never past it. */
+    private void acquireTokenLock(Instant deadline) {
+        Duration left = Duration.between(clock.instant(), deadline);
+        try {
+            if (!tokenLock.tryLock(Math.max(left.toNanos(), 0L), TimeUnit.NANOSECONDS)) {
+                throw new SalesforceException("Salesforce org '" + org
+                        + "': waiting for the token request of another call would exceed max-call-duration "
+                        + config.getMaxCallDuration() + "; the job fails and the engine's retry cycle takes over");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SalesforceException(
+                    "Interrupted while waiting for the token request of Salesforce org '" + org + "'", e);
+        }
+    }
+
+    /**
+     * Drops the cached access token, so the next call requests a new one. It never waits for a token request
+     * in flight: that request still serves its own call, but its result is not cached.
+     */
     void forgetToken() {
-        synchronized (tokenLock) {
+        synchronized (stateLock) {
+            generation++;
             session = null;
         }
     }
 
     /** Drops the session that answered 401, unless another thread already replaced it. */
     private void invalidate(Session used) {
-        synchronized (tokenLock) {
+        synchronized (stateLock) {
             if (session == used) {
                 session = null;
             }
         }
     }
 
+    /** Requests a token; called with {@link #tokenLock} held and never under a monitor. */
     private Session fetchToken(Instant deadline) {
         URI uri = URI.create(config.getLoginUrl() + TOKEN_PATH);
         String what = "the Salesforce token endpoint of org '" + org + "'";

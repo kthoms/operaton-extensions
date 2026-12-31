@@ -57,6 +57,36 @@ class ScimIdentityProviderPluginConfigurationTest {
                 .hasMessageContaining("bearerToken is required (authenticationType=bearer)");
     }
 
+    @Test
+    void rejectsUrlsWithUserInfoWithoutEchoingThePassword() {
+        ScimIdentityProviderPlugin base = valid();
+        base.setBaseUrl("https://client:s3cr3t-pw@scim.example.com/v2");
+        assertThatThrownBy(base::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("baseUrl must not contain credentials")
+                .hasMessageNotContaining("s3cr3t-pw");
+
+        ScimIdentityProviderPlugin oauth = valid();
+        oauth.setAuthenticationType("oauth2");
+        oauth.setOauth2ClientId("id");
+        oauth.setOauth2ClientSecret("secret");
+        oauth.setOauth2TokenUrl("https://client:s3cr3t-pw@idp.example.com/token");
+        assertThatThrownBy(oauth::validate)
+                .hasMessageContaining("oauth2TokenUrl must not contain credentials")
+                .hasMessageNotContaining("s3cr3t-pw");
+
+        ScimIdentityProviderPlugin password = valid();
+        password.setPasswordCheck("oauth-password");
+        password.setPasswordClientId("id");
+        password.setPasswordTokenUrl("https://:s3cr3t-pw@idp.example.com/token");
+        assertThatThrownBy(password::validate)
+                .hasMessageContaining("passwordTokenUrl must not contain credentials")
+                .hasMessageNotContaining("s3cr3t-pw");
+
+        oauth.setOauth2TokenUrl("https://idp.example.com/token");
+        assertThat(oauth.validate().credentials().tokenUrl()).isEqualTo("https://idp.example.com/token");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"scim.example.com", "ftp://scim.example.com", "https://", "https://x/y?a=b", "not a url"})
     void rejectsBaseUrlsThatAreNotHttp(String url) {

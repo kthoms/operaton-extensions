@@ -31,6 +31,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 import javax.net.ssl.SSLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +40,10 @@ import org.slf4j.LoggerFactory;
  * The authenticated HTTP calls of one Google account: the OAuth access token (obtained with the
  * service account's JWT assertion and cached until shortly before it expires), timeouts, the
  * bounded exponential backoff on retryable answers and error messages that never contain a key or
- * a token. Thread-safe: the {@link HttpClient} is, and the token cache is guarded by a lock.
+ * a token. Thread-safe: the {@link HttpClient} is, and the cached token is one immutable value in a
+ * volatile field. Token requests are serialized so that concurrent calls share one; a call that waits
+ * for the token request of another call waits no longer than the rest of its own {@code max-call-duration}
+ * and then fails. No monitor is held across a network call.
  */
 final class GoogleHttp {
 
@@ -66,9 +70,18 @@ final class GoogleHttp {
     private final Sleeper sleeper;
     private final Clock clock;
     private final HttpClient client;
-    private final Object tokenLock = new Object();
-    private volatile String accessToken;
-    private volatile Instant accessTokenExpiry = Instant.EPOCH;
+    /** Serializes the token requests; taken with a wait bounded by the caller's {@code max-call-duration}. */
+    private final ReentrantLock tokenLock = new ReentrantLock();
+    /** The cached token and its expiry, replaced as one value; null when there is none. */
+    private volatile AccessToken accessToken;
+
+    /** An access token and when it expires; {@link #toString()} never shows the token. */
+    record AccessToken(String value, Instant expiry) {
+        @Override
+        public String toString() {
+            return "AccessToken[value=***, expiry=" + expiry + "]";
+        }
+    }
 
     GoogleHttp(String name, GoogleAccountConfig config, ServiceAccountKey key, Sleeper sleeper, Clock clock) {
         this.name = name;
@@ -116,9 +129,10 @@ final class GoogleHttp {
         int retries = 0;
         boolean tokenRefreshed = false;
         while (true) {
+            AccessToken token = accessToken(budget);
             HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                     .timeout(config.getRequestTimeout())
-                    .header("Authorization", "Bearer " + accessToken(budget));
+                    .header("Authorization", "Bearer " + token.value());
             headers.forEach(request::header);
             if (body != null) {
                 request.header("Content-Type", contentType);
@@ -133,7 +147,7 @@ final class GoogleHttp {
             }
             if (response.status() == 401 && !tokenRefreshed) {
                 tokenRefreshed = true;
-                invalidateToken();
+                invalidateToken(token);
                 continue;
             }
             GoogleApiException failure = failure(describe(method, uri), response);
@@ -288,29 +302,54 @@ final class GoogleHttp {
 
     // --- OAuth access token -------------------------------------------------------------------
 
-    private String accessToken(CallBudget budget) {
-        String token = accessToken;
-        if (token != null && clock.instant().isBefore(accessTokenExpiry.minus(TOKEN_SKEW))) {
-            return token;
+    private AccessToken accessToken(CallBudget budget) {
+        AccessToken current = valid();
+        if (current != null) {
+            return current;
         }
-        synchronized (tokenLock) {
-            if (accessToken != null && clock.instant().isBefore(accessTokenExpiry.minus(TOKEN_SKEW))) {
-                return accessToken;
+        acquireTokenLock(budget);
+        try {
+            current = valid(); // another call may have requested it while this one waited
+            return current != null ? current : fetchToken(budget);
+        } finally {
+            tokenLock.unlock();
+        }
+    }
+
+    /** The cached token while it is not about to expire; else null. */
+    private AccessToken valid() {
+        AccessToken current = accessToken;
+        return current != null && clock.instant().isBefore(current.expiry().minus(TOKEN_SKEW)) ? current : null;
+    }
+
+    /** Waits for {@link #tokenLock} for at most the rest of {@code budget}; never past it. */
+    private void acquireTokenLock(CallBudget budget) {
+        long left = budget.max().minus(budget.elapsed()).toNanos();
+        try {
+            if (!tokenLock.tryLock(Math.max(left, 0L), TimeUnit.NANOSECONDS)) {
+                throw new GoogleWorkspaceException("Google account '" + name
+                        + "': waiting for the token request of another call would exceed max-call-duration "
+                        + budget.max() + "; the job fails and the engine's retry cycle takes over");
             }
-            fetchToken(budget);
-            return accessToken;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new GoogleWorkspaceException(
+                    "Interrupted while waiting for the token request of Google account '" + name + "'", e);
         }
     }
 
-    private void invalidateToken() {
-        synchronized (tokenLock) {
+    /** Drops {@code rejected} (a token Google answered 401 to), unless another call already replaced it. */
+    synchronized void invalidateToken(AccessToken rejected) {
+        if (accessToken == rejected) {
             accessToken = null;
-            accessTokenExpiry = Instant.EPOCH;
         }
     }
 
-    /** Exchanges a signed JWT for an access token (RFC 7523 grant); called under {@link #tokenLock}. */
-    private void fetchToken(CallBudget budget) {
+    /**
+     * Exchanges a signed JWT for an access token (RFC 7523 grant). Called with {@link #tokenLock} held and never
+     * under a monitor, so {@link #invalidateToken(AccessToken)} does not wait for the network.
+     */
+    private AccessToken fetchToken(CallBudget budget) {
         long now = clock.instant().getEpochSecond();
         String assertion = key.assertion(config.getScopes(), config.getSubject(), now);
         String form =
@@ -338,9 +377,11 @@ final class GoogleHttp {
                     throw new GoogleWorkspaceException(what + " answered without a positive expires_in");
                 }
                 long expiresIn = n.longValue();
-                accessToken = value;
-                accessTokenExpiry = clock.instant().plusSeconds(expiresIn);
-                return;
+                AccessToken fetched = new AccessToken(value, clock.instant().plusSeconds(expiresIn));
+                synchronized (this) {
+                    accessToken = fetched;
+                }
+                return fetched;
             }
             boolean retryable = status == 429 || TRANSIENT_SERVER_ERRORS.contains(status);
             if (!retryable || retries >= config.getMaxRetries()) {

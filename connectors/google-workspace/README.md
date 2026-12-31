@@ -234,7 +234,7 @@ Spring Boot properties under `operaton.extensions.connector.google-workspace.` (
 | `accounts.<name>.ca-certificate` | | PEM file with CA certificates, alternative to a trust store |
 | `accounts.<name>.key-store`, `key-store-password`, `key-store-type` (`PKCS12`) | none | Client certificate for mutual TLS (rarely needed) |
 
-Everything is validated at startup, including reading and parsing the keys and the TLS stores: an invalid configuration stops the engine. No network call is made before the first operation. The access token is cached per account and refreshed shortly before it expires or after an HTTP 401.
+Everything is validated at startup, including reading and parsing the keys and the TLS stores: an invalid configuration stops the engine. No network call is made before the first operation. The access token is cached per account and refreshed shortly before it expires or after an HTTP 401. Concurrent calls of one account share one token request; a call that waits for the token request of another call waits no longer than the rest of its own `max-call-duration` and then fails, so the job goes to the engine's retry cycle instead of running past its deadline.
 
 ## Compatibility
 
