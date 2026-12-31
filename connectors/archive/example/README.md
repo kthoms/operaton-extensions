@@ -50,7 +50,7 @@ curl -u demo:demo -H 'Content-Type: application/json' \
 
 Incomplete upload: start the process with a ZIP that has only `application-form.pdf`. The instance ends at `submissionIncomplete` with `missingDocuments` = `id-document.pdf`.
 
-Error path: a ZIP with an entry that climbs out of the extraction directory (create it with Python: `python3 -c "import zipfile; z=zipfile.ZipFile('bad.zip','w'); z.writestr('application-form.pdf','x'); z.writestr('../../../etc/cron.d/payload','x'); z.close()"`). `listSubmission` fails, and after its one retry Cockpit shows the incident `Entry 2 has a path with a '..' segment: parent-directory segments are refused (zip slip)`.
+Error path: a ZIP with an entry that climbs out of the extraction directory (create it with Python: `python3 -c "import zipfile; z=zipfile.ZipFile('bad.zip','w'); z.writestr('application-form.pdf','x'); z.writestr('../../../etc/cron.d/payload','x'); z.close()"`). `listSubmission` fails, and after its one retry Cockpit shows the incident `Entry 2 (central directory) has a path with a '..' segment: parent-directory segments are refused (zip slip)`.
 
 ## How it works
 

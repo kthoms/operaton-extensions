@@ -164,9 +164,10 @@ class ArchiveServiceTest {
     @Test
     void zipSlipIsRefusedInZipAndTar() {
         assertThatThrownBy(() -> service.extract(Fixtures.zip("../../evil.sh", text("x")), null, "data"))
-                .hasMessage("Entry 1 has a path with a '..' segment: parent-directory segments are refused (zip slip)");
+                .hasMessage(
+                        "Entry 1 (central directory) has a path with a '..' segment: parent-directory segments are refused (zip slip)");
         assertThatThrownBy(() -> service.extract(Fixtures.zip("/etc/cron.d/evil", text("x")), null, "data"))
-                .hasMessage("Entry 1 has an absolute path: absolute paths are refused (zip slip)");
+                .hasMessage("Entry 1 (central directory) has an absolute path: absolute paths are refused (zip slip)");
         Map<String, byte[]> tar = new LinkedHashMap<>();
         tar.put("ok.txt", text("fine"));
         tar.put("/etc/passwd", text("x"));
@@ -183,7 +184,8 @@ class ArchiveServiceTest {
         assertThatThrownBy(() -> service.create(
                         ArchiveFormat.TAR,
                         List.of(new NamedContent("a.txt", text("1")), new NamedContent("./a.txt", text("2")))))
-                .hasMessage("File 2 has the same path as an earlier entry: duplicate paths are refused");
+                .hasMessage("File 2 has the same path as an earlier entry (compared ignoring case and"
+                        + " Unicode normalization): duplicate paths are refused");
     }
 
     @Test
@@ -192,7 +194,8 @@ class ArchiveServiceTest {
         tar.put("a.txt", text("1"));
         tar.put("./a.txt", text("2"));
         assertThatThrownBy(() -> service.extract(Fixtures.tar(tar), null, "data"))
-                .hasMessage("Entry 2 has the same path as an earlier entry: duplicate paths are refused");
+                .hasMessage("Entry 2 has the same path as an earlier entry (compared ignoring case and"
+                        + " Unicode normalization): duplicate paths are refused");
     }
 
     @Test
@@ -217,11 +220,114 @@ class ArchiveServiceTest {
                 .hasMessage("Entry 1 is encrypted: encrypted archives are refused");
     }
 
+    // ---- security review: tar header bombs, central directory consistency, memory
+
+    @Test
+    void aPaxHeaderBombInATarGzIsRefusedBeforeItIsExpanded() {
+        byte[] bomb = Fixtures.tarGzWithPaxHeader(8 * 1024 * 1024);
+        assertThat(bomb.length).isLessThan(100_000);
+        assertThatThrownBy(() -> service.list(bomb, null, "data"))
+                .isInstanceOf(ArchiveConnectorException.class)
+                .hasMessage("Entry 1 has more than 1048576 bytes of tar header records (PAX or GNU long name): refused"
+                        + " as a possible decompression bomb");
+    }
+
+    @Test
+    void aLongNameBombInATarGzIsRefusedBeforeItIsExpanded() {
+        byte[] bomb = Fixtures.tarGzWithLongName(8 * 1024 * 1024);
+        assertThat(bomb.length).isLessThan(100_000);
+        assertThatThrownBy(() -> service.extract(bomb, ArchiveFormat.TAR_GZ, "data"))
+                .hasMessage("Entry 1 has more than 1048576 bytes of tar header records (PAX or GNU long name): refused"
+                        + " as a possible decompression bomb");
+    }
+
+    @Test
+    void tarHeaderRecordsCountAgainstMaxTotalSizeBeyondTheirAllowance() {
+        // 100 KiB of PAX header: below the per-entry cap, above max-total-size plus the header allowance
+        try (ArchiveService limited = with(1_000_000, 10, 1000, 1000, 100)) {
+            assertThatThrownBy(() -> limited.list(Fixtures.tarGzWithPaxHeader(100 * 1024), null, "data"))
+                    .hasMessage("The archive expands to more than 1000 bytes (max-total-size)");
+        }
+        // a PAX header within the allowance is accepted
+        try (ArchiveService limited = with(1_000_000, 10, 1000, 1000, 100)) {
+            Listing listing = limited.extract(Fixtures.tarGzWithPaxHeader(1000), null, "data");
+            assertThat(listing.files())
+                    .singleElement()
+                    .satisfies(f -> assertThat(f.content()).isEqualTo(text("small")));
+        }
+    }
+
+    @Test
+    void aCentralDirectoryNameIsCheckedAndComparedWithTheLocalHeader() {
+        assertThatThrownBy(() -> service.extract(
+                        Fixtures.zipWithPatchedCentralDirectory("safe.txt", "../x.txt", null, null), null, "data"))
+                .hasMessage("Entry 1 (central directory) has a path with a '..' segment: parent-directory segments are"
+                        + " refused (zip slip)");
+        assertThatThrownBy(() -> service.extract(
+                        Fixtures.zipWithPatchedCentralDirectory("safe.txt", "else.txt", null, null), null, "data"))
+                .hasMessage("Entry 1 differs between its local header and the central directory (name or compression"
+                        + " method): such archives are refused");
+        assertThatThrownBy(() ->
+                        service.list(Fixtures.zipWithPatchedCentralDirectory("safe.txt", null, 0, null), null, "data"))
+                .hasMessage("Entry 1 differs between its local header and the central directory (name or compression"
+                        + " method): such archives are refused");
+        assertThatThrownBy(() ->
+                        service.list(Fixtures.zipWithPatchedCentralDirectory("safe.txt", null, null, 5L), null, "data"))
+                .hasMessage("Entry 1 differs between its local header and the central directory (size): such archives"
+                        + " are refused");
+        // the unpatched archive is accepted
+        assertThat(service.extract(Fixtures.zipWithPatchedCentralDirectory("safe.txt", null, null, null), null, "data")
+                        .files())
+                .singleElement()
+                .satisfies(f -> assertThat(f.content()).isEqualTo(text("safe content")));
+    }
+
+    @Test
+    void aFalseCentralDirectorySizeIsRefusedAndBoundsTheBuffer() {
+        try (ArchiveService limited = with(1_000_000, 10, 1000, 2000, 100)) {
+            assertThatThrownBy(() -> limited.extract(
+                            Fixtures.zipWithPatchedCentralDirectory("safe.txt", null, null, 0x7ffffff0L), null, "data"))
+                    .hasMessage("Entry 1 differs between its local header and the central directory (size): such"
+                            + " archives are refused");
+        }
+        assertThat(ArchiveReader.initialCapacity(-1, 1000, 1000)).isEqualTo(8192);
+        assertThat(ArchiveReader.initialCapacity(0, 1000, 1000)).isZero();
+        assertThat(ArchiveReader.initialCapacity(500, 1000, 1000)).isEqualTo(500);
+        assertThat(ArchiveReader.initialCapacity(0x7ffffff0L, 1000, 5000)).isEqualTo(1000);
+        assertThat(ArchiveReader.initialCapacity(0x7ffffff0L, 5000, 300)).isEqualTo(300);
+        assertThat(ArchiveReader.initialCapacity(10, 5000, -7)).isZero();
+        assertThat(ArchiveReader.initialCapacity(Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE))
+                .isEqualTo(Integer.MAX_VALUE - 8);
+    }
+
+    @Test
+    void aStoredEntryWithADataDescriptorIsRefused() {
+        assertThatThrownBy(() -> service.list(Fixtures.zipStoredWithDataDescriptorFlag(), null, "data"))
+                .hasMessage("Entry 1 is stored uncompressed with a data descriptor: such entries are refused (their end"
+                        + " can only be guessed)");
+    }
+
+    @Test
+    void aZip64OffsetThatOverflowsIsAnInconsistentArchive() {
+        assertThatThrownBy(() -> service.list(Fixtures.zip64WithOverflowingOffset(), ArchiveFormat.ZIP, "data"))
+                .isInstanceOf(ArchiveConnectorException.class)
+                .hasMessage("The ZIP archive's central directory is inconsistent with its end record or its entries");
+    }
+
+    @Test
+    void entriesThatCollideOnACaseInsensitiveFileSystemAreRefused() {
+        Map<String, byte[]> tar = new LinkedHashMap<>();
+        tar.put("Report.txt", text("1"));
+        tar.put("report.TXT", text("2"));
+        assertThatThrownBy(() -> service.extract(Fixtures.tar(tar), null, "data"))
+                .hasMessageStartingWith("Entry 2 has the same path as an earlier entry (compared ignoring case");
+    }
+
     @Test
     void anEntryHiddenFromTheCentralDirectoryIsRefused() {
         assertThatThrownBy(() -> service.extract(Fixtures.zipWithHiddenEntry(), null, "data"))
-                .hasMessage("The ZIP archive has 2 local entries but 1 in its central directory: an entry is hidden"
-                        + " from one of them, which is refused");
+                .hasMessage("The ZIP archive has more local entries than the 1 in its central directory: an entry is"
+                        + " hidden from one of them, which is refused");
         assertThatThrownBy(() -> service.list(Fixtures.zipWithPrefix(), null, "data"))
                 .hasMessage("The ZIP archive's central directory is inconsistent with its end record or its entries");
         assertThatThrownBy(() -> service.list(new byte[] {'P', 'K', 3, 4, 0, 0}, null, "data"))

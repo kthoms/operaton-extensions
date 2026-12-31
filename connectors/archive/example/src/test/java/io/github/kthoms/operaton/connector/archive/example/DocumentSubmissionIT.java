@@ -190,7 +190,8 @@ class DocumentSubmissionIT {
                         found -> found != null);
         assertThat(incident.getActivityId()).isEqualTo("listSubmission");
         assertThat(incident.getIncidentMessage())
-                .isEqualTo("Entry 2 has a path with a '..' segment: parent-directory segments are refused (zip slip)")
+                .isEqualTo(
+                        "Entry 2 (central directory) has a path with a '..' segment: parent-directory segments are refused (zip slip)")
                 .doesNotContain("cron");
         assertThat(runtimeService.getVariable(id, "submissionEntries")).isNull();
     }

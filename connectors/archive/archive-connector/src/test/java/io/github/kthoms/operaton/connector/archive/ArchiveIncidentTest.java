@@ -59,11 +59,21 @@ class ArchiveIncidentTest {
                 Arguments.of(
                         "zip slip (..)",
                         Fixtures.zip(slipAfterGoodEntry),
-                        "Entry 2 has a path with a '..' segment: parent-directory segments are refused (zip slip)"),
+                        "Entry 2 (central directory) has a path with a '..' segment: parent-directory segments are refused (zip slip)"),
                 Arguments.of(
                         "zip slip (absolute)",
                         Fixtures.tar(Map.of("/etc/evil-payload", text("x"))),
                         "Entry 1 has an absolute path: absolute paths are refused (zip slip)"),
+                Arguments.of(
+                        "PAX header bomb (tar.gz)",
+                        Fixtures.tarGzWithPaxHeader(4 * 1024 * 1024),
+                        "Entry 1 has more than 1048576 bytes of tar header records (PAX or GNU long name): refused as"
+                                + " a possible decompression bomb"),
+                Arguments.of(
+                        "central directory name differs from the local header (zip)",
+                        Fixtures.zipWithPatchedCentralDirectory("evil-payload", "../x-payload", null, null),
+                        "Entry 1 (central directory) has a path with a '..' segment: parent-directory segments are"
+                                + " refused (zip slip)"),
                 Arguments.of(
                         "symbolic link (zip)",
                         Fixtures.zipWithSymlink("evil-payload", "/etc/passwd"),

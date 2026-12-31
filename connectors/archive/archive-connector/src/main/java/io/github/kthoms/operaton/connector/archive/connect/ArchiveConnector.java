@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.archive.connect;
 
+import io.github.kthoms.operaton.connector.archive.internal.EngineAccess;
 import io.github.kthoms.operaton.connector.archive.operation.ArchiveAction;
 import io.github.kthoms.operaton.connector.archive.operation.ArchiveOperation;
 import io.github.kthoms.operaton.connector.archive.service.ArchiveConnectorException;
@@ -13,8 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
-import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
-import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.connect.impl.AbstractConnector;
 import org.operaton.connect.impl.AbstractRequestInvocation;
 import org.operaton.connect.spi.ConnectorRequest;
@@ -80,8 +79,7 @@ public class ArchiveConnector extends AbstractConnector<ArchiveRequest, ArchiveR
     }
 
     private static DelegateExecution currentExecution() {
-        BpmnExecutionContext context = Context.getBpmnExecutionContext();
-        return context == null ? null : context.getExecution();
+        return EngineAccess.currentExecution();
     }
 
     private static final class Invocation extends AbstractRequestInvocation<Map<String, Object>> {

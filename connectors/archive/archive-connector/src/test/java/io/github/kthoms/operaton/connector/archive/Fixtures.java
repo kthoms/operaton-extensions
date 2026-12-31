@@ -173,6 +173,122 @@ public final class Fixtures {
         }
     }
 
+    /** A gzipped tar whose one small file carries a PAX header record with a value of the given length. */
+    public static byte[] tarGzWithPaxHeader(int valueLength) {
+        return tarGzWithEntry(
+                tar -> {
+                    TarArchiveEntry entry = new TarArchiveEntry("small.txt", true);
+                    entry.addPaxHeader("comment", "a".repeat(valueLength));
+                    return entry;
+                },
+                TarArchiveOutputStream.LONGFILE_POSIX);
+    }
+
+    /** A gzipped tar whose one small file has a name of the given length, written as a GNU long-name record. */
+    public static byte[] tarGzWithLongName(int nameLength) {
+        // the GNU long-name record written by hand: the library's own writer encodes a long name in quadratic time
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (TarArchiveOutputStream tar =
+                    new TarArchiveOutputStream(new GzipCompressorOutputStream(out), StandardCharsets.UTF_8.name())) {
+                TarArchiveEntry longName = new TarArchiveEntry("././@LongLink", TarConstants.LF_GNUTYPE_LONGNAME);
+                longName.setSize(nameLength + 1L);
+                tar.putArchiveEntry(longName);
+                byte[] chunk = new byte[64 * 1024];
+                Arrays.fill(chunk, (byte) 'n');
+                for (int left = nameLength; left > 0; left -= chunk.length) {
+                    tar.write(chunk, 0, Math.min(left, chunk.length));
+                }
+                tar.write(0);
+                tar.closeArchiveEntry();
+                TarArchiveEntry entry = new TarArchiveEntry("short.txt", true);
+                byte[] content = text("small");
+                entry.setSize(content.length);
+                tar.putArchiveEntry(entry);
+                tar.write(content);
+                tar.closeArchiveEntry();
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static byte[] tarGzWithEntry(
+            java.util.function.Function<TarArchiveOutputStream, TarArchiveEntry> entryOf, int longFileMode) {
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (TarArchiveOutputStream tar =
+                    new TarArchiveOutputStream(new GzipCompressorOutputStream(out), StandardCharsets.UTF_8.name())) {
+                tar.setLongFileMode(longFileMode);
+                TarArchiveEntry entry = entryOf.apply(tar);
+                byte[] content = text("small");
+                entry.setSize(content.length);
+                tar.putArchiveEntry(entry);
+                tar.write(content);
+                tar.closeArchiveEntry();
+            }
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * A ZIP of one entry whose central directory record is patched: {@code centralName} replaces the name (same
+     * length), {@code method} the compression method and {@code size} the uncompressed size, each when not null.
+     */
+    public static byte[] zipWithPatchedCentralDirectory(String name, String centralName, Integer method, Long size) {
+        byte[] zip = zip(name, text("safe content"));
+        int central = indexOf(zip, new byte[] {'P', 'K', 1, 2});
+        if (centralName != null) {
+            byte[] raw = centralName.getBytes(StandardCharsets.UTF_8);
+            if (raw.length != u16(zip, central + 28)) {
+                throw new IllegalArgumentException("the central name must have the length of the local name");
+            }
+            System.arraycopy(raw, 0, zip, central + 46, raw.length);
+        }
+        if (method != null) {
+            zip[central + 10] = (byte) (int) method;
+            zip[central + 11] = (byte) (method >> 8);
+        }
+        if (size != null) {
+            for (int i = 0; i < 4; i++) {
+                zip[central + 24 + i] = (byte) (size >> (8 * i));
+            }
+        }
+        return zip;
+    }
+
+    /** A ZIP of one stored (uncompressed) entry whose local header claims a data descriptor (flag bit 3). */
+    public static byte[] zipStoredWithDataDescriptorFlag() {
+        byte[] zip = zipWithMethod(ZipArchiveEntry.STORED);
+        int local = indexOf(zip, new byte[] {'P', 'K', 3, 4});
+        zip[local + 6] |= 0x08;
+        int central = indexOf(zip, new byte[] {'P', 'K', 1, 2});
+        zip[central + 8] |= 0x08;
+        return zip;
+    }
+
+    /**
+     * Only the zip64 end records: an end record deferring to zip64, a locator and a zip64 end record whose central
+     * directory offset plus size overflows a long.
+     */
+    public static byte[] zip64WithOverflowingOffset() {
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(56 + 20 + 22).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buffer.putInt(0x06064b50)
+                .putLong(44)
+                .putShort((short) 45)
+                .putShort((short) 45)
+                .putInt(0)
+                .putInt(0);
+        buffer.putLong(1).putLong(1).putLong(100).putLong(Long.MAX_VALUE - 10);
+        buffer.putInt(0x07064b50).putInt(0).putLong(0).putInt(1);
+        buffer.putInt(0x06054b50).putShort((short) 0).putShort((short) 0).putShort((short) 0xffff);
+        buffer.putShort((short) 0xffff).putInt(0xffffffff).putInt(0xffffffff).putShort((short) 0);
+        return buffer.array();
+    }
+
     /** A tar archive with one entry of the given type flag ({@link TarConstants#LF_SYMLINK}, ...). */
     public static byte[] tarWithSpecialEntry(String name, byte linkFlag) {
         try {

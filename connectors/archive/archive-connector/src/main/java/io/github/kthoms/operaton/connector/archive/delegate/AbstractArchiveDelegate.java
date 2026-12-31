@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.archive.delegate;
 
+import io.github.kthoms.operaton.connector.archive.internal.EngineAccess;
 import io.github.kthoms.operaton.connector.archive.internal.JsonValues;
 import io.github.kthoms.operaton.connector.archive.operation.ArchiveAction;
 import io.github.kthoms.operaton.connector.archive.operation.ArchiveOperation;
@@ -18,7 +19,6 @@ import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
-import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
@@ -64,7 +64,7 @@ abstract class AbstractArchiveDelegate implements JavaDelegate {
         }
         check(parameters);
         Map<String, Object> outputs = ArchiveAction.execute(service, operation, parameters, execution);
-        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        ProcessEngineConfigurationImpl configuration = EngineAccess.processEngineConfiguration();
         outputs.forEach((name, value) -> {
             if (name.equals("files")) {
                 return;

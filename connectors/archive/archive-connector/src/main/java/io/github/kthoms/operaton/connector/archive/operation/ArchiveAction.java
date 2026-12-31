@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.archive.operation;
 
 import io.github.kthoms.operaton.connector.archive.internal.Contents;
+import io.github.kthoms.operaton.connector.archive.internal.EngineAccess;
 import io.github.kthoms.operaton.connector.archive.internal.JsonValues;
 import io.github.kthoms.operaton.connector.archive.internal.Values;
 import io.github.kthoms.operaton.connector.archive.service.ArchiveConnectorException;
@@ -25,7 +26,6 @@ import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.VariableScope;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
-import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.Variables;
 import org.operaton.bpm.engine.variable.value.BytesValue;
 import org.operaton.bpm.engine.variable.value.FileValue;
@@ -328,7 +328,7 @@ public final class ArchiveAction {
     }
 
     private static ProcessEngineConfigurationImpl configuration() {
-        return Context.getProcessEngineConfiguration();
+        return EngineAccess.processEngineConfiguration();
     }
 
     /** Counts the files of a creation and their total size while they are read, so no input is read past a limit. */

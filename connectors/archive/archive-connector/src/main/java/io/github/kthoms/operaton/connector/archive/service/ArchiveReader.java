@@ -5,14 +5,15 @@
 package io.github.kthoms.operaton.connector.archive.service;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.zip.ZipEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
@@ -29,6 +30,19 @@ final class ArchiveReader {
 
     private static final int CHUNK = 8192;
     private static final int TAR_MAGIC_OFFSET = 257;
+
+    /**
+     * The most bytes of tar header records one entry may have: its 512-byte header plus PAX and GNU long-name or
+     * long-link records. A legitimate entry needs a few KiB (names are refused above 1024 characters anyway); the
+     * library reads these records into memory before it returns the entry, so they are bounded here.
+     */
+    static final int TAR_MAX_HEADER_BYTES = 1024 * 1024;
+
+    /** Tar bytes per entry that are not content: header, PAX record and padding; they do not count against max-total-size. */
+    static final int TAR_HEADER_ALLOWANCE = 4096;
+
+    /** Tar bytes after the last entry: the end-of-archive blocks and the padding to a full record. */
+    static final int TAR_END_ALLOWANCE = 20 * 1024;
 
     private final ArchiveSettings settings;
     private final Runnable cancellationCheck;
@@ -105,8 +119,8 @@ final class ArchiveReader {
         try {
             switch (format) {
                 case ZIP -> readZip(archive);
-                case TAR -> readTar(raw);
-                case TAR_GZ -> readTar(gunzip(raw));
+                case TAR -> readTar(new TarBudget(raw));
+                case TAR_GZ -> readTar(new TarBudget(gunzip(raw)));
                 case GZIP -> readGzip(gzipFallbackName);
             }
         } catch (ArchiveConnectorException e) {
@@ -120,34 +134,83 @@ final class ArchiveReader {
 
     private void readZip(byte[] archive) throws IOException {
         // the central directory first: links are marked only there, and its entry count bounds what is streamed
-        int central = ZipCentralDirectory.check(archive, settings.maxEntries());
-        try (ZipArchiveInputStream zip = new ZipArchiveInputStream(raw, StandardCharsets.UTF_8.name(), true, true)) {
+        List<ZipCentralDirectory.Record> central = ZipCentralDirectory.check(archive, settings.maxEntries());
+        // names exactly as stored (no Unicode extra field), so they can be compared with the central directory;
+        // stored entries with a data descriptor are refused: their end can only be guessed from a signature
+        try (ZipArchiveInputStream zip = new ZipArchiveInputStream(raw, StandardCharsets.UTF_8.name(), false, false)) {
             ZipArchiveEntry entry;
-            while ((entry = nextZipEntry(zip)) != null) {
+            Streamed previous = null;
+            while (true) {
+                entry = nextZipEntry(zip);
+                // a data descriptor is read when the next entry is requested: only now are the previous sizes known
+                if (previous != null) {
+                    previous.verify();
+                }
+                if (entry == null) {
+                    break;
+                }
                 String label = label();
+                if (count > central.size()) {
+                    throw hiddenEntry(count, central.size());
+                }
+                ZipCentralDirectory.Record record = central.get(count - 1);
                 if (entry.getGeneralPurposeBit().usesEncryption()
                         || entry.getGeneralPurposeBit().usesStrongEncryption()) {
                     throw new ArchiveConnectorException(
                             "%s is encrypted: encrypted archives are refused".formatted(label));
                 }
-                if (entry.isUnixSymlink()) {
-                    throw new ArchiveConnectorException("%s is a symbolic link: links are refused".formatted(label));
+                if (entry.getMethod() == ZipEntry.STORED
+                        && entry.getGeneralPurposeBit().usesDataDescriptor()) {
+                    throw new ArchiveConnectorException(("%s is stored uncompressed with a data descriptor: such"
+                                    + " entries are refused (their end can only be guessed)")
+                            .formatted(label));
                 }
                 if (!zip.canReadEntryData(entry)) {
                     ZipMethod method = ZipMethod.getMethodByCode(entry.getMethod());
                     throw new ArchiveConnectorException("%s uses the unsupported compression method %s"
                             .formatted(label, method == null ? "code " + entry.getMethod() : method.name()));
                 }
+                if (!Arrays.equals(entry.getRawName(), record.rawName()) || entry.getMethod() != record.method()) {
+                    throw mismatch(label, "name or compression method");
+                }
                 long time = entry.getTime();
-                accept(entry.getName(), entry.isDirectory(), time < 0 ? null : Instant.ofEpochMilli(time), zip);
+                long size = accept(
+                        entry.getName(),
+                        entry.isDirectory(),
+                        time < 0 ? null : Instant.ofEpochMilli(time),
+                        zip,
+                        record.size());
+                previous = new Streamed(entry, record, size, label);
             }
         }
-        if (count != central) {
-            throw new ArchiveConnectorException(
-                    "The ZIP archive has %d local entries but %d in its central directory: an entry is hidden from one"
-                                    .formatted(count, central)
-                            + " of them, which is refused");
+        if (count != central.size()) {
+            throw hiddenEntry(count, central.size());
         }
+    }
+
+    private static ArchiveConnectorException hiddenEntry(int local, int central) {
+        String counts = local > central
+                ? "more local entries than the %d in its central directory".formatted(central)
+                : "%d local entries but %d in its central directory".formatted(local, central);
+        return new ArchiveConnectorException(
+                "The ZIP archive has %s: an entry is hidden from one of them, which is refused".formatted(counts));
+    }
+
+    /** A streamed ZIP entry, compared with its central directory record once its sizes are known. */
+    private record Streamed(ZipArchiveEntry entry, ZipCentralDirectory.Record record, long size, String label) {
+        void verify() {
+            if (size != record.size()
+                    || entry.getSize() != record.size()
+                    || entry.getCompressedSize() != record.compressedSize()) {
+                throw mismatch(label, "size");
+            }
+        }
+    }
+
+    private static ArchiveConnectorException mismatch(String label, String what) {
+        return new ArchiveConnectorException(
+                "%s differs between its local header and the central directory (%s): such archives are refused"
+                        .formatted(label, what));
     }
 
     private ZipArchiveEntry nextZipEntry(ZipArchiveInputStream zip) throws IOException {
@@ -159,11 +222,13 @@ final class ArchiveReader {
         return entry;
     }
 
-    private void readTar(InputStream in) throws IOException {
+    private void readTar(TarBudget in) throws IOException {
         try (TarArchiveInputStream tar = new TarArchiveInputStream(in, StandardCharsets.UTF_8.name())) {
             while (true) {
                 cancellationCheck.run();
+                in.startHeaders(count + 1);
                 TarArchiveEntry entry = tar.getNextEntry();
+                in.endHeaders();
                 if (entry == null) {
                     return;
                 }
@@ -184,7 +249,7 @@ final class ArchiveReader {
                 Instant modified = entry.getLastModifiedTime() == null
                         ? null
                         : entry.getLastModifiedTime().toInstant();
-                accept(entry.getName(), entry.isDirectory(), modified, tar);
+                accept(entry.getName(), entry.isDirectory(), modified, tar, entry.getSize());
             }
         }
     }
@@ -199,7 +264,8 @@ final class ArchiveReader {
                     name == null || name.isEmpty() ? fallbackName : name,
                     false,
                     time <= 0 ? null : Instant.ofEpochMilli(time),
-                    gzip);
+                    gzip,
+                    -1);
         }
     }
 
@@ -223,24 +289,48 @@ final class ArchiveReader {
         return "Entry " + count;
     }
 
-    private void accept(String name, boolean directory, Instant modified, InputStream content) throws IOException {
+    /**
+     * Checks the path, expands the content against the limits and records the entry.
+     *
+     * @param sizeHint the size the archive declares, or -1; only sizes the buffer, never trusted for a limit
+     * @return the expanded size
+     */
+    private long accept(String name, boolean directory, Instant modified, InputStream content, long sizeHint)
+            throws IOException {
         String label = label();
         String path = paths.check(name, label, directory);
-        ByteArrayOutputStream kept = keepContent && !directory ? new ByteArrayOutputStream() : null;
+        Buffer kept = keepContent && !directory ? new Buffer(initialCapacity(sizeHint)) : null;
         long size = expand(content, label, kept);
         if (path.isEmpty()) {
             // the root directory entry ("./"): counted against max-entries, not listed
-            return;
+            return size;
         }
         ArchiveEntry entry = new ArchiveEntry(path, directory, size, modified);
         entries.add(entry);
         if (kept != null) {
-            files.add(new ExtractedFile(entry, kept.toByteArray()));
+            files.add(new ExtractedFile(entry, kept.toArray()));
         }
+        return size;
+    }
+
+    private int initialCapacity(long sizeHint) {
+        return initialCapacity(sizeHint, settings.maxEntryBytes(), settings.maxTotalBytes() - total);
+    }
+
+    /**
+     * The first buffer size of an entry: the declared size, bounded by what the limits still allow, so a false header
+     * cannot allocate more than a true one could fill; {@value #CHUNK} when no size is declared.
+     */
+    static int initialCapacity(long sizeHint, long maxEntryBytes, long remainingTotalBytes) {
+        if (sizeHint < 0) {
+            return CHUNK;
+        }
+        long allowed = Math.min(maxEntryBytes, Math.max(0, remainingTotalBytes));
+        return (int) Math.min(Math.min(sizeHint, allowed), Buffer.MAX_CAPACITY);
     }
 
     /** Reads one entry to its end, counting it against the limits; keeps the bytes when {@code kept} is given. */
-    private long expand(InputStream content, String label, ByteArrayOutputStream kept) throws IOException {
+    private long expand(InputStream content, String label, Buffer kept) throws IOException {
         byte[] buffer = new byte[CHUNK];
         long size = 0;
         int n;
@@ -257,8 +347,7 @@ final class ArchiveReader {
                         "%s expands to more than %d bytes (max-entry-size)".formatted(label, settings.maxEntryBytes()));
             }
             if (total > settings.maxTotalBytes()) {
-                throw new ArchiveConnectorException("The archive expands to more than %d bytes (max-total-size)"
-                        .formatted(settings.maxTotalBytes()));
+                throw tooLarge();
             }
             if (total > ArchiveSettings.RATIO_CHECK_MIN_BYTES
                     && total > (long) settings.maxCompressionRatio() * Math.max(1, raw.count())) {
@@ -268,7 +357,108 @@ final class ArchiveReader {
                                 .formatted(settings.maxCompressionRatio()));
             }
             if (kept != null) {
-                kept.write(buffer, 0, n);
+                kept.write(buffer, n);
+            }
+        }
+    }
+
+    private ArchiveConnectorException tooLarge() {
+        return new ArchiveConnectorException(
+                "The archive expands to more than %d bytes (max-total-size)".formatted(settings.maxTotalBytes()));
+    }
+
+    /**
+     * The content of one entry: grows from its initial capacity and hands its array over without a copy when it is
+     * full, so an entry of a correctly declared size needs its size once, not three times (doubling plus copy).
+     */
+    private static final class Buffer {
+        static final int MAX_CAPACITY = Integer.MAX_VALUE - 8;
+        private byte[] data;
+        private int length;
+
+        Buffer(int capacity) {
+            data = new byte[capacity];
+        }
+
+        void write(byte[] bytes, int n) {
+            if (length + n > data.length) {
+                long grown = Math.max((long) length + n, Math.min((long) data.length * 2, MAX_CAPACITY));
+                if (grown > MAX_CAPACITY) {
+                    throw new ArchiveConnectorException("An entry is larger than a Java array can hold");
+                }
+                data = Arrays.copyOf(data, Math.max((int) grown, CHUNK));
+            }
+            System.arraycopy(bytes, 0, data, length, n);
+            length += n;
+        }
+
+        byte[] toArray() {
+            return length == data.length ? data : Arrays.copyOf(data, length);
+        }
+    }
+
+    /**
+     * Sits between the decompressor and the tar reader and counts every tar byte, so the records the library expands
+     * on its own (PAX headers, GNU long names and links, sparse maps) are bounded too: the header records of one entry
+     * by {@value #TAR_MAX_HEADER_BYTES} bytes, and the whole stream by {@code max-total-size} plus
+     * {@value #TAR_HEADER_ALLOWANCE} bytes per entry and {@value #TAR_END_ALLOWANCE} bytes at the end. Checks for
+     * cancellation on every read.
+     */
+    private final class TarBudget extends FilterInputStream {
+        private long read;
+        private long headersStart = -1;
+        private int headerEntry;
+
+        TarBudget(InputStream in) {
+            super(in);
+        }
+
+        void startHeaders(int entry) {
+            headersStart = read;
+            headerEntry = entry;
+        }
+
+        void endHeaders() {
+            headersStart = -1;
+        }
+
+        @Override
+        public int read() throws IOException {
+            byte[] one = new byte[1];
+            int n = read(one, 0, 1);
+            return n <= 0 ? -1 : one[0] & 0xff;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            cancellationCheck.run();
+            int n = super.read(b, off, len);
+            if (n > 0) {
+                count(n);
+            }
+            return n;
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            cancellationCheck.run();
+            long skipped = super.skip(n);
+            if (skipped > 0) {
+                count(skipped);
+            }
+            return skipped;
+        }
+
+        private void count(long n) {
+            read += n;
+            if (headersStart >= 0 && read - headersStart > TAR_MAX_HEADER_BYTES) {
+                throw new ArchiveConnectorException(("Entry %d has more than %d bytes of tar header records (PAX or"
+                                + " GNU long name): refused as a possible decompression bomb")
+                        .formatted(headerEntry, TAR_MAX_HEADER_BYTES));
+            }
+            // compared as a difference, so a max-total-size near Long.MAX_VALUE cannot overflow
+            if (read - settings.maxTotalBytes() > (count + 1L) * TAR_HEADER_ALLOWANCE + TAR_END_ALLOWANCE) {
+                throw tooLarge();
             }
         }
     }
