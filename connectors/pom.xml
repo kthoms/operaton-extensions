@@ -99,6 +99,7 @@
     <module>aws-kinesis</module>
     <module>airtable</module>
     <module>shopify</module>
+    <module>archive</module>
     <!-- extensions:end -->
   </modules>
 </project>
