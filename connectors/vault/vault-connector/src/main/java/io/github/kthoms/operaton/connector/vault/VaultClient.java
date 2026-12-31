@@ -329,7 +329,7 @@ public final class VaultClient {
         if (data == null || data.isEmpty()) {
             throw new VaultConnectorException("vault-kv-write: input 'data' is required and must not be empty");
         }
-        Integer cas = params.integer("cas", 0, MAX_KV_VERSION);
+        Integer cas = params.guardInteger("cas", 0, MAX_KV_VERSION);
         String errorCode = errorCode(params);
         Map<String, Object> body = new LinkedHashMap<>();
         if (cas != null) {
@@ -341,7 +341,7 @@ public final class VaultClient {
                 what, () -> call("POST", "v1/" + config.getKvMount() + "/data/" + path, body, what, deadline, true));
         if (!answer.ok()) {
             if (cas != null && answer.status() == 400 && mentionsCas(answer.errors())) {
-                throw casMismatch(what, answer, errorCode);
+                throw casMismatch(what, answer, errorCode, true);
             }
             throw http.failure(what, answer);
         }
@@ -365,8 +365,8 @@ public final class VaultClient {
 
     private Map<String, Object> kvDelete(Params params, Instant deadline) {
         String path = params.requiredPath("path");
-        Integer cas = params.integer("cas", 1, MAX_KV_VERSION);
-        List<Integer> versions = params.integers("versions", 1, MAX_KV_VERSION);
+        Integer cas = params.guardInteger("cas", 1, MAX_KV_VERSION);
+        List<Integer> versions = params.guardIntegers("versions", 1, MAX_KV_VERSION);
         String errorCode = errorCode(params);
         if (cas != null && versions != null) {
             throw new VaultConnectorException("vault-kv-delete: give at most one of the inputs 'cas' and 'versions'");
@@ -391,7 +391,7 @@ public final class VaultClient {
                         400,
                         null,
                         List.of("check-and-set version " + cas + " is not the current version " + current.intValue()));
-                throw casMismatch(what, mismatch, errorCode);
+                throw casMismatch(what, mismatch, errorCode, false);
             }
             versions = List.of(cas);
         }
@@ -422,9 +422,17 @@ public final class VaultClient {
         return errors.stream().anyMatch(e -> e.contains("check-and-set"));
     }
 
-    private RuntimeException casMismatch(String what, VaultHttp.Answer answer, String errorCode) {
-        String message = http.message(what, answer) + " (check-and-set: the secret has another current version;"
-                + " nothing was changed)";
+    /**
+     * @param writeAttempt {@code true} for a write that Vault refused: a retried job whose first attempt was applied
+     *     but whose answer was lost gets this refusal for its own earlier write, so the message cannot claim that
+     *     nothing was changed (a delete's version check is made before anything is sent and can)
+     */
+    private RuntimeException casMismatch(String what, VaultHttp.Answer answer, String errorCode, boolean writeAttempt) {
+        String message = http.message(what, answer) + " (check-and-set: the secret has another current version"
+                + (writeAttempt
+                        ? "; if an earlier attempt of this call was applied and only its answer was lost, that"
+                                + " attempt wrote it; otherwise this write changed nothing)"
+                        : "; nothing was changed)");
         if (errorCode != null) {
             return new BpmnError(errorCode, message);
         }
@@ -432,6 +440,7 @@ public final class VaultClient {
     }
 
     private static String errorCode(Params params) {
+        params.refuseEmptyGuard("casMismatchErrorCode");
         String code = params.text("casMismatchErrorCode");
         if (code == null) {
             return null;
@@ -481,6 +490,7 @@ public final class VaultClient {
                         what,
                         name);
                 answer = http.send(method, path, body, fresh, what, deadline, lenient);
+                auth.repeatAnswered(fresh, answer.status() == 403);
             }
         }
         return answer;

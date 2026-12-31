@@ -88,6 +88,51 @@ class VaultAuthTest {
     }
 
     @Test
+    void aRefusalOfTheTokenAGivenRefusalGaveIsNotAnsweredWithALoginWithinThirtySeconds() {
+        fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.t\",\"lease_duration\":0}}");
+        fake.on("/v1/auth/token/lookup-self", 403, "{\"errors\":[\"permission denied\"]}");
+        fake.on("/v1/auth/token/revoke-self", 403, "{\"errors\":[\"permission denied\"]}");
+        VaultAuth auth = auth();
+        String token = auth.token(deadline());
+
+        // the first refusal: lookup says 403, one login; the repeated request is refused again
+        assertThat(auth.renewAfterRefusal(token, deadline())).isEqualTo(token);
+        assertThat(logins()).isEqualTo(2);
+        auth.repeatAnswered(token, true);
+
+        // within 30 s: a policy denial, no lookup, no login
+        assertThat(auth.renewAfterRefusal(token, deadline())).isNull();
+        nanos.set(29_999_999_999L);
+        assertThat(auth.renewAfterRefusal(token, deadline())).isNull();
+        assertThat(count("/v1/auth/token/lookup-self")).isEqualTo(1);
+        assertThat(logins()).isEqualTo(2);
+
+        // at 30 s a token that was revoked meanwhile is replaced again
+        nanos.set(30_000_000_000L);
+        assertThat(auth.renewAfterRefusal(token, deadline())).isEqualTo(token);
+        assertThat(count("/v1/auth/token/lookup-self")).isEqualTo(2);
+        assertThat(logins()).isEqualTo(3);
+    }
+
+    @Test
+    void aRepeatThatSucceedsClearsTheBackOffAndAnotherTokensAnswerIsIgnored() {
+        fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.t\",\"lease_duration\":0}}");
+        fake.on("/v1/auth/token/lookup-self", 403, "{\"errors\":[\"permission denied\"]}");
+        fake.on("/v1/auth/token/revoke-self", 403, "{\"errors\":[\"permission denied\"]}");
+        VaultAuth auth = auth();
+        String token = auth.token(deadline());
+        assertThat(auth.renewAfterRefusal(token, deadline())).isEqualTo(token);
+        auth.repeatAnswered(token, true);
+
+        auth.repeatAnswered("hvs.other", false); // not the current token: ignored, the back-off stays
+        assertThat(auth.renewAfterRefusal(token, deadline())).isNull();
+
+        auth.repeatAnswered(token, false); // the repeat succeeded: the refusal was a real invalidation
+        assertThat(auth.renewAfterRefusal(token, deadline())).isEqualTo(token);
+        assertThat(logins()).isEqualTo(3);
+    }
+
+    @Test
     void aValidTokenThatIsRefusedIsAPolicyDenialAndIsNotReplaced() {
         fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}");
         fake.on("/v1/auth/token/lookup-self", 200, "{\"data\":{\"id\":\"hvs.one\"}}");

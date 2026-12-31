@@ -176,6 +176,34 @@ final class Params {
         return toInt(name, value, min, max);
     }
 
+    /**
+     * Like {@link #integer(String, int, int)} for an input that is a guard (a check-and-set or a version list): an
+     * input that is given but null or empty is refused, because dropping it would turn a guarded change into an
+     * unguarded one.
+     */
+    Integer guardInteger(String name, int min, int max) {
+        refuseEmptyGuard(name);
+        return integer(name, min, max);
+    }
+
+    /** Like {@link #integers(String, int, int)}, refusing a given but null or empty guard, see {@link #guardInteger}. */
+    List<Integer> guardIntegers(String name, int min, int max) {
+        refuseEmptyGuard(name);
+        return integers(name, min, max);
+    }
+
+    /** Refuses {@code name} when it is given but null or empty (a guard that would silently not apply). */
+    void refuseEmptyGuard(String name) {
+        if (values.containsKey(name)) {
+            Object value = values.get(name);
+            if (value == null || value.toString().isBlank()) {
+                throw new VaultConnectorException(operation + ": input '" + name
+                        + "' is given but empty; leave the input out to run without it, an empty value is refused so"
+                        + " that a guard is never dropped silently");
+            }
+        }
+    }
+
     /** A list of whole numbers given as a list, a JSON array text or comma-separated text; {@code null} when absent. */
     List<Integer> integers(String name, int min, int max) {
         Object value = values.get(name);

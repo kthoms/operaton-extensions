@@ -143,4 +143,58 @@ class VaultRefusalTest {
         assertThat(count(LOGIN)).isEqualTo(2);
         assertThat(count(ENCRYPT)).isEqualTo(2);
     }
+
+    @Test
+    void aRoleWithoutTheDefaultPolicyDoesNotLogInForEveryJob() {
+        // such a role cannot call lookup-self (403) even with a valid token: that must not read as "invalid token"
+        logins();
+        fake.on(ENCRYPT, 403, "{\"errors\":[\"permission denied\"]}");
+        fake.on(LOOKUP, 403, "{\"errors\":[\"permission denied\"]}");
+        fake.on(REVOKE, 403, "{\"errors\":[\"permission denied\"]}");
+        VaultRegistry registry = registry();
+
+        for (int i = 0; i < 6; i++) {
+            assertThatThrownBy(() -> encrypt(registry))
+                    .isInstanceOfSatisfying(
+                            VaultApiException.class,
+                            e -> assertThat(e.getStatus()).isEqualTo(403));
+        }
+
+        // the first refusal costs one new login; the refusals after it, within the back-off, cost none
+        assertThat(count(LOGIN)).isEqualTo(2);
+        assertThat(count(LOOKUP)).isEqualTo(1);
+        assertThat(tokensOf(ENCRYPT))
+                .containsExactly("hvs.t1", "hvs.t2", "hvs.t2", "hvs.t2", "hvs.t2", "hvs.t2", "hvs.t2");
+    }
+
+    @Test
+    void concurrentCallsShareOneLogin() throws Exception {
+        logins();
+        fake.on(ENCRYPT, 200, CIPHERTEXT);
+        VaultRegistry registry = registry();
+        int threads = 12;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<?>> done = new java.util.ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                done.add(pool.submit(() -> {
+                    start.await();
+                    encrypt(registry);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (java.util.concurrent.Future<?> f : done) {
+                f.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(count(LOGIN)).isEqualTo(1);
+        assertThat(count(ENCRYPT)).isEqualTo(threads);
+        assertThat(tokensOf(ENCRYPT)).containsOnly("hvs.t1");
+        assertThat(count(REVOKE)).isZero();
+    }
 }

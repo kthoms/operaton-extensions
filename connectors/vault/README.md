@@ -35,8 +35,8 @@ once). Per operation:
 | Operation | Changes Vault | Run again |
 |---|---|---|
 | `vault-encrypt`, `vault-rewrap`, `vault-sign`, `vault-hmac`, `vault-verify`, `vault-decrypt`, `vault-kv-read` | no (encrypt can create a missing key, see [Keys](#keys-and-policies)) | safe; encrypt and rewrap return a different ciphertext each time (both decrypt to the same value), HMAC and Ed25519 signatures are the same |
-| `vault-kv-write` | yes | writes a new version each time; with `cas` the repeat fails with a check-and-set mismatch instead |
-| `vault-kv-delete` | yes | deleting the latest version again deletes the version before it; give `versions` or `cas` to delete exactly one version |
+| `vault-kv-write` | yes | writes a new version each time; with `cas` the repeat fails with a check-and-set mismatch instead (also when the first attempt was applied and only its answer was lost: then the mismatch is that attempt's own write) |
+| `vault-kv-delete` | yes | deleting the latest version again deletes nothing more (the latest version stays the one already deleted; an earlier version is deleted only with `versions` or `cas`), but without `versions` or `cas` the call deletes whatever is the latest version at that moment, a newer one included; give `versions` or `cas` to delete exactly one version |
 
 Details: [Transient values](#transient-values), [Errors and retries](#errors-and-retries).
 
@@ -88,7 +88,7 @@ which the Operaton starter applies; beans of the application replace either. Set
 `operaton.extensions.connector.vault.enabled=false` to switch the starter off.
 
 Shared engine / distribution: put `vault-connector` and Jackson (`jackson-databind`, `jackson-core`,
-`jackson-annotations`, 2.15 or newer) into the shared `lib/`. `bpm-platform.xml` converts plugin properties to text,
+`jackson-annotations`, the version this build pins, 2.23.1) into the shared `lib/`. `bpm-platform.xml` converts plugin properties to text,
 numbers and booleans only, so it **cannot set the `connections` map**. Write a small subclass and register it by its
 class name with no properties:
 
@@ -212,8 +212,10 @@ like credentials or endpoints (`token`, `password`, `secret`, `secret_id`, `role
 | kv-write | `data` | map or JSON object text, required | | The secret's fields; values text, numbers, booleans, null, lists, maps. |
 | kv-write | `cas` | whole number ≥ 0 | | Check-and-set: write only if the current version is `cas` (`0`: only if the secret does not exist). |
 | kv-delete | `cas` | whole number ≥ 1 | | Check-and-set: delete only if the current version is `cas`, and then exactly that version (there is no version 0 to delete). |
-| kv-write, kv-delete | `casMismatchErrorCode` | text | | With `cas`: throw a `BpmnError` with this code on a mismatch instead of failing the task. |
+| kv-write, kv-delete | `casMismatchErrorCode` | text | | With `cas`: throw a `BpmnError` with this code on a mismatch instead of failing the task. For kv-write a mismatch after a retried job can be the earlier attempt's own write (its answer was lost). |
 | kv-delete | `versions` | list or comma-separated whole numbers | latest | Delete (soft) these versions; at most one of `cas` and `versions`. |
+
+An input `cas`, `versions` or `casMismatchErrorCode` that is given but empty or null (an expression that evaluates to nothing) is refused; leave the input out to run without it. A guard is never dropped silently.
 
 ### Outputs
 
@@ -232,8 +234,9 @@ Map them with output parameters (`${ciphertext}` and so on); they are never secr
 ### Transient values
 
 Decrypted plaintext and KV values are set by the connector itself as transient variables
-(`Variables.stringValue(value, true)` and `Variables.untypedValue(value, true)`) in the scope of the service task's
-execution, as `execution.setVariable` does. A transient variable lives until the end of the current transaction: the
+(`Variables.stringValue(value, true)` and `Variables.untypedValue(value, true)`) with `execution.setVariable`: an
+existing variable of that name is overwritten where it lives, a new name is created in the process instance's scope, so
+parallel branches of one transaction that use the same `resultVariable` overwrite each other (use one name per branch). A transient variable lives until the end of the current transaction: the
 next activities up to the next wait state or asynchronous continuation read it, and then it is gone. It is never written
 to `ACT_RU_VARIABLE`, `ACT_HI_VARIABLE`, `ACT_HI_DETAIL` or `ACT_GE_BYTEARRAY`; the engine tests scan every `ACT_`
 table and the log for the plaintext and find none.
@@ -309,6 +312,10 @@ only the capabilities they use), and use separate connections for processes with
   path "transit/hmac/kyc-fingerprint"  { capabilities = ["update"] }
   ```
 
+- KV v2 capabilities (mount `secret`): `vault-kv-read` needs `read` on `secret/data/<path>`; `vault-kv-write` needs
+  `create` and `update` on `secret/data/<path>`; `vault-kv-delete` without `versions` or `cas` needs `delete` on
+  `secret/data/<path>`, with `versions` `update` on `secret/delete/<path>`, and with `cas` both `read` on
+  `secret/metadata/<path>` (to see the current version) and `update` on `secret/delete/<path>`.
 - Rotate keys in Vault (`vault write -f transit/keys/<key>/rotate`) and rewrap stored ciphertexts with `vault-rewrap`
   (for example in a maintenance process); set `min_decryption_version` only once no ciphertext of an older version is
   left.
@@ -387,7 +394,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.2 | yes |
 
 Vault: tested against HashiCorp Vault 2.2.2 (`hashicorp/vault:2.2.2`, development mode and development TLS mode). The
-endpoints used (Transit, KV v2, AppRole login) are stable since Vault 1.x.
+endpoints used (Transit, KV v2, AppRole login) are documented for earlier Vault versions too, but no earlier version is
+tested here; the connector requires the `key_version` that Vault 2.2.2 and OpenBao 2.4.4 return from encrypt, rewrap and
+sign, and fails the call on a server that does not send it.
 
 OpenBao: tested against OpenBao 2.4.4 (`openbao/openbao:2.4.4`, `OpenBaoIT`): every Transit and KV operation, AppRole,
 and a namespace (OpenBao has namespaces in its open-source edition). Vault Enterprise namespaces are sent the same way

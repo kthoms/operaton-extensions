@@ -37,8 +37,17 @@ final class VaultAuth {
     private final VaultHttp http;
     private final LongSupplier nanoClock;
 
+    /**
+     * A token that a refusal replaced, and whose repeated request was refused again, is not replaced a second time
+     * within this time: a role without the default policy cannot call {@code lookup-self} even with a valid token, so
+     * the lookup would read every policy denial as an invalid token and every job would log in again.
+     */
+    private static final long REFUSAL_RELOGIN_BACKOFF_NANOS = 30_000_000_000L;
+
     private String loginToken;
     private long refreshAtNanos;
+    private boolean repeatDenied;
+    private long repeatDeniedAtNanos;
 
     VaultAuth(String connection, VaultConnectionProperties config, VaultHttp http, LongSupplier nanoClock) {
         this.connection = connection;
@@ -60,6 +69,7 @@ final class VaultAuth {
         if (loginToken == null || nanoClock.getAsLong() - refreshAtNanos >= 0) {
             String old = loginToken;
             login(deadline);
+            repeatDenied = false;
             if (old != null) {
                 revoke(old, deadline, true);
             }
@@ -80,6 +90,13 @@ final class VaultAuth {
             // another thread has logged in since the request was sent
             return loginToken;
         }
+        if (repeatDenied && nanoClock.getAsLong() - repeatDeniedAtNanos < REFUSAL_RELOGIN_BACKOFF_NANOS) {
+            LOG.debug(
+                    "Vault connection '{}': 403 again for a token that a refusal gave less than 30 s ago;"
+                            + " treated as a policy denial, not logging in again",
+                    connection);
+            return null;
+        }
         if (!tokenIsInvalid(refused, deadline)) {
             LOG.debug(
                     "Vault connection '{}': 403, but the token is valid (a policy denial); not logging in again",
@@ -87,8 +104,21 @@ final class VaultAuth {
             return null;
         }
         login(deadline);
+        repeatDenied = false;
         revoke(refused, deadline, false);
         return loginToken;
+    }
+
+    /**
+     * Tells how the request that was repeated with the token from {@link #renewAfterRefusal} was answered: a 403
+     * again means the first refusal was a policy denial that the token lookup could not tell apart (the role may not
+     * call {@code lookup-self}), so the next refusals within the back-off are not answered with another login.
+     */
+    synchronized void repeatAnswered(String token, boolean denied) {
+        if (token != null && token.equals(loginToken)) {
+            repeatDenied = denied;
+            repeatDeniedAtNanos = nanoClock.getAsLong();
+        }
     }
 
     /** {@code GET auth/token/lookup-self}: 403 means the token itself is invalid; any other failure is not proof. */

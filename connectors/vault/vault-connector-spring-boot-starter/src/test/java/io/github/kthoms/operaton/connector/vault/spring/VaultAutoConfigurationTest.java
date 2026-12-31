@@ -53,7 +53,8 @@ class VaultAutoConfigurationTest {
 
     @Test
     void bindsEveryProperty(@TempDir Path dir) throws Exception {
-        Path ca = Files.writeString(dir.resolve("ca.pem"), "unused");
+        Path ca = dir.resolve("ca.pem");
+        Files.copy(new org.springframework.core.io.ClassPathResource("test-ca.pem").getInputStream(), ca);
         String kyc = PREFIX + "connections.kyc.";
         runner.withPropertyValues(
                         PREFIX + "default-connection=kyc",
@@ -65,6 +66,7 @@ class VaultAutoConfigurationTest {
                         kyc + "approle.secret-id=secret-1",
                         kyc + "transit-mount=team-transit",
                         kyc + "kv-mount=team-kv",
+                        kyc + "tls-ca-file=" + ca,
                         kyc + "allow-insecure-http=true",
                         kyc + "connect-timeout=2s",
                         kyc + "request-timeout=15s",
@@ -85,7 +87,7 @@ class VaultAutoConfigurationTest {
                     assertThat(config.getApprole().getSecretId()).isEqualTo("secret-1");
                     assertThat(config.getTransitMount()).isEqualTo("team-transit");
                     assertThat(config.getKvMount()).isEqualTo("team-kv");
-                    assertThat(config.getTlsCaFile()).isNull();
+                    assertThat(config.getTlsCaFile()).isEqualTo(ca.toString());
                     assertThat(config.isAllowInsecureHttp()).isTrue();
                     assertThat(config.getConnectTimeout()).isEqualTo(Duration.ofSeconds(2));
                     assertThat(config.getRequestTimeout()).isEqualTo(Duration.ofSeconds(15));

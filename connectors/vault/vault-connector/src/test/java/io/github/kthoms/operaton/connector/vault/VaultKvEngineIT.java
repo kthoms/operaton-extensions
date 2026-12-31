@@ -151,8 +151,69 @@ class VaultKvEngineIT {
                         e -> assertThat(e.getStatus()).isEqualTo(400))
                 .hasMessage("Vault KV write of 'secret/cas/new' (connection 'default') failed with HTTP 400:"
                         + " check-and-set parameter did not match the current version (check-and-set: the secret has"
-                        + " another current version; nothing was changed)");
+                        + " another current version; if an earlier attempt of this call was applied and only its"
+                        + " answer was lost, that attempt wrote it; otherwise this write changed nothing)");
         assertThat(vault.read("cas/new").path("v").asText()).isEqualTo("2");
+    }
+
+    @Test
+    void anEmptyGuardIsRefusedInsteadOfDroppedSilently() {
+        vault.put("guard/s", Map.of("v", "1"));
+        vault.put("guard/s", Map.of("v", "2"));
+
+        for (Object empty : new Object[] {"", "  "}) {
+            assertThatThrownBy(() -> support.call(
+                            VaultOperation.KV_WRITE, inputs("path", "guard/s", "data", Map.of("v", "x"), "cas", empty)))
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessageContaining("vault-kv-write: input 'cas' is given but empty");
+            assertThatThrownBy(() -> support.call(VaultOperation.KV_DELETE, inputs("path", "guard/s", "cas", empty)))
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessageContaining("vault-kv-delete: input 'cas' is given but empty");
+            assertThatThrownBy(
+                            () -> support.call(VaultOperation.KV_DELETE, inputs("path", "guard/s", "versions", empty)))
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessageContaining("vault-kv-delete: input 'versions' is given but empty");
+            assertThatThrownBy(() -> support.call(
+                            VaultOperation.KV_WRITE,
+                            inputs(
+                                    "path",
+                                    "guard/s",
+                                    "data",
+                                    Map.of("v", "x"),
+                                    "cas",
+                                    "2",
+                                    "casMismatchErrorCode",
+                                    empty)))
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessageContaining("input 'casMismatchErrorCode' is given but empty");
+        }
+
+        // nothing was written or deleted by any of them
+        assertThat(vault.read("guard/s").path("v").asText()).isEqualTo("2");
+    }
+
+    @Test
+    void deletingTheLatestVersionAgainDeletesNothingMore() {
+        vault.put("del/again", Map.of("v", "1"));
+        vault.put("del/again", Map.of("v", "2"));
+
+        support.call(VaultOperation.KV_DELETE, inputs("path", "del/again"));
+        support.call(VaultOperation.KV_DELETE, inputs("path", "del/again"));
+
+        // the README says so: a repeat is a no-op, version 1 is not touched
+        assertThat(vault.metadata("del/again")
+                        .path("versions")
+                        .path("1")
+                        .path("deletion_time")
+                        .asText())
+                .isEmpty();
+        assertThat(vault.metadata("del/again")
+                        .path("versions")
+                        .path("2")
+                        .path("deletion_time")
+                        .asText())
+                .isNotEmpty();
+        assertThat(vault.metadata("del/again").path("current_version").asInt()).isEqualTo(2);
     }
 
     @Test
