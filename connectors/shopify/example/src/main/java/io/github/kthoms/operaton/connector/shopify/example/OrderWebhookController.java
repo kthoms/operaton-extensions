@@ -31,8 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>The signature proves that Shopify sent the body, not that this is the first time it arrives: Shopify
  * retries a delivery, and whoever captured a genuine delivery can send it again with any {@code
- * X-Shopify-Webhook-Id}, which the signature does not cover. The business key is therefore built from signed
- * content only, the topic and the order's global id ({@code orders/create:gid://shopify/Order/…}), and a
+ * X-Shopify-Webhook-Id}, which the signature does not cover. The {@code X-Shopify-Topic} header is not signed either, so it is checked
+ * against the expected topic and the body's id must be an order's global id. The business key is built from the
+ * signed order id ({@code orders/create:gid://shopify/Order/…}), and a
  * second delivery for the same order is acknowledged as a duplicate without starting a second fulfilment.
  * The check and the start run under one lock, so two deliveries arriving at once in this application start
  * one instance; several instances of the application behind a load balancer need a shared unique constraint
@@ -43,6 +44,7 @@ public class OrderWebhookController {
 
     static final String PROCESS = "order-fulfilment";
     static final String TOPIC = "orders/create";
+    static final String ORDER_GID_PREFIX = "gid://shopify/Order/";
 
     /** Larger than any order webhook Shopify sends; a larger body is refused before it is read in full. */
     static final int MAX_BODY_BYTES = 1024 * 1024;
@@ -64,7 +66,8 @@ public class OrderWebhookController {
     public ResponseEntity<String> ordersCreate(
             HttpServletRequest request,
             @RequestHeader("X-Shopify-Hmac-Sha256") String hmac,
-            @RequestHeader("X-Shopify-Shop-Domain") String shopDomain)
+            @RequestHeader("X-Shopify-Shop-Domain") String shopDomain,
+            @RequestHeader(value = "X-Shopify-Topic", required = false) String topic)
             throws IOException {
         if (request.getContentLengthLong() > MAX_BODY_BYTES) {
             return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body("too large");
@@ -88,9 +91,14 @@ public class OrderWebhookController {
             LOG.warn("Rejected an orders/create webhook: {}", verdict.get("reason"));
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("rejected");
         }
+        // the signature covers the body only: refuse a genuine delivery of another topic or resource
+        if (!TOPIC.equals(topic)) {
+            LOG.warn("Refused a webhook of topic {} on the {} endpoint", topic, TOPIC);
+            return ResponseEntity.badRequest().body("unexpected topic");
+        }
         Object orderId = verdict.get("resourceId");
-        if (orderId == null) {
-            return ResponseEntity.badRequest().body("no admin_graphql_api_id in the body");
+        if (!(orderId instanceof String id) || !id.startsWith(ORDER_GID_PREFIX)) {
+            return ResponseEntity.badRequest().body("no order admin_graphql_api_id in the body");
         }
         String businessKey = TOPIC + ":" + orderId;
         synchronized (startLock) {

@@ -188,6 +188,23 @@ class OrderFulfilmentIT {
     }
 
     @Test
+    void aGenuineDeliveryOfAnotherTopicOrResourceIsRefusedWith400AndNothingIsStarted() throws Exception {
+        byte[] webhook = withOrder(webhook("orders-create.json"), 5550007);
+        byte[] product = new String(webhook, StandardCharsets.UTF_8)
+                .replace("gid://shopify/Order/", "gid://shopify/Product/")
+                .getBytes(StandardCharsets.UTF_8);
+        long before = historyService.createHistoricProcessInstanceQuery().count();
+
+        HttpResponse<String> otherTopic = deliver(webhook, sign(SECRET, webhook), "wh-cancelled", "orders/cancelled");
+        HttpResponse<String> otherResource = deliver(product, sign(SECRET, product), "wh-product");
+
+        assertThat(otherTopic.statusCode()).isEqualTo(400);
+        assertThat(otherResource.statusCode()).isEqualTo(400);
+        assertThat(historyService.createHistoricProcessInstanceQuery().count()).isEqualTo(before);
+        stub.verifyThat(0, postRequestedFor(urlEqualTo(GRAPHQL)));
+    }
+
+    @Test
     void aBodyOverOneMebibyteIsRefusedWith413BeforeItIsVerified() throws Exception {
         byte[] large = new byte[OrderWebhookController.MAX_BODY_BYTES + 1];
         Arrays.fill(large, (byte) ' ');
@@ -290,10 +307,14 @@ class OrderFulfilmentIT {
     }
 
     private HttpResponse<String> deliver(byte[] body, String hmac, String webhookId) throws Exception {
+        return deliver(body, hmac, webhookId, "orders/create");
+    }
+
+    private HttpResponse<String> deliver(byte[] body, String hmac, String webhookId, String topic) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://127.0.0.1:" + port + "/webhooks/shopify/orders-create"))
                 .header("Content-Type", "application/json")
-                .header("X-Shopify-Topic", "orders/create")
+                .header("X-Shopify-Topic", topic)
                 .header("X-Shopify-Hmac-Sha256", hmac)
                 .header("X-Shopify-Shop-Domain", SHOP)
                 .header("X-Shopify-Webhook-Id", webhookId)

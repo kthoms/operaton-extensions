@@ -385,6 +385,47 @@ class ShopifyClientTest {
                         + " (CHANGE_FROM_QUANTITY_STALE) on input.changes.0.changeFromQuantity");
     }
 
+    @Test
+    void adjustInventoryHonoursAnExplicitQuantityNameAndReasonAndRefusesABadOne() {
+        wiremock.stubFor(post(urlEqualTo(PATH)).willReturn(json(200, data(adjusted()))));
+        Map<String, Object> base = params(
+                "operation", "adjustInventory",
+                "inventoryItemId", "31",
+                "locationId", "51",
+                "delta", -1,
+                "skipCompare", true,
+                "idempotencyKey", "k-1");
+        Map<String, Object> custom = new java.util.HashMap<>(base);
+        custom.put("quantityName", "damaged");
+        custom.put("reason", "received");
+
+        client.execute(custom, true);
+
+        assertThat(bodyOf(requests().get(0))).contains("\"name\":\"damaged\",\"reason\":\"received\"");
+        int sent = requests().size();
+        Map<String, Object> badReason = new java.util.HashMap<>(base);
+        badReason.put("reason", "Bad Reason");
+        assertThatThrownBy(() -> client.execute(badReason, true)).isInstanceOf(ShopifyException.class);
+        Map<String, Object> badName = new java.util.HashMap<>(base);
+        badName.put("quantityName", "Not Valid");
+        assertThatThrownBy(() -> client.execute(badName, true)).isInstanceOf(ShopifyException.class);
+        assertThat(requests()).hasSize(sent);
+    }
+
+    @Test
+    void createFulfillmentSendsACustomMessage() {
+        wiremock.stubFor(post(urlEqualTo(PATH)).willReturn(json(200, data(fulfilled()))));
+
+        client.execute(
+                params(
+                        "operation", "createFulfillment",
+                        "fulfillmentOrderId", "41",
+                        "message", "Packed by Anna"),
+                true);
+
+        assertThat(bodyOf(requests().get(0))).contains("\"message\":\"Packed by Anna\"");
+    }
+
     private static String adjusted() {
         return "{\"inventoryAdjustQuantities\":{\"inventoryAdjustmentGroup\":{\"id\":"
                 + "\"gid://shopify/InventoryAdjustmentGroup/71\",\"createdAt\":\"2026-11-02T09:20:00Z\","

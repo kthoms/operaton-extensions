@@ -41,7 +41,7 @@ public class ShopifyShopConfig {
     static final Duration MAX_JOB_LOCK_TIME = Duration.ofDays(7);
 
     private static final Pattern SHOP_DOMAIN = Pattern.compile("[a-z0-9][a-z0-9-]{0,99}\\.myshopify\\.com");
-    private static final Pattern API_VERSION = Pattern.compile("20[0-9]{2}-(01|04|07|10)");
+    private static final Pattern API_VERSION = Pattern.compile("(2026-(04|07|10)|20(2[7-9]|[3-9][0-9])-(01|04|07|10))");
 
     private String shopDomain;
     private String apiVersion = DEFAULT_API_VERSION;
@@ -288,8 +288,10 @@ public class ShopifyShopConfig {
                     + " digits and '-'), not a custom domain or a URL");
         }
         if (apiVersion == null || !API_VERSION.matcher(apiVersion).matches()) {
-            throw new ShopifyException(where + "api-version must be a stable Admin API version YYYY-01, YYYY-04,"
-                    + " YYYY-07 or YYYY-10 (default " + DEFAULT_API_VERSION + "), was " + apiVersion);
+            throw new ShopifyException(
+                    where + "api-version must be a stable Admin API version from 2026-04 on (YYYY-01, YYYY-04,"
+                            + " YYYY-07 or YYYY-10; older versions lack the fields and the @idempotent directive the documents use; default "
+                            + DEFAULT_API_VERSION + "), was " + apiVersion);
         }
         if (baseUrl != null) {
             checkSecureUrl(where, "base-url", baseUrl);

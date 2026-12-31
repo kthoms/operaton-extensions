@@ -63,6 +63,8 @@ class ConfigTest {
     void theApiVersionMustBeAStableQuarter() {
         refused(c -> c.setApiVersion("2026-11"), "api-version must be a stable Admin API version");
         refused(c -> c.setApiVersion("unstable"), "api-version must be a stable Admin API version");
+        refused(c -> c.setApiVersion("2026-01"), "api-version must be a stable Admin API version");
+        refused(c -> c.setApiVersion("2025-10"), "api-version must be a stable Admin API version");
         ShopifyShopConfig older = valid();
         older.setApiVersion("2026-07");
         new ShopifyRegistry(Map.of("store", older), null);

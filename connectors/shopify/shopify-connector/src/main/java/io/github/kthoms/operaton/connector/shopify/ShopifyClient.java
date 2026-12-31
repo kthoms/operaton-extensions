@@ -89,9 +89,9 @@ public final class ShopifyClient {
             + " totalPriceSet { shopMoney { amount currencyCode } }"
             + " customer { id displayName defaultEmailAddress { emailAddress } }"
             + " shippingAddress { name address1 address2 city provinceCode zip countryCodeV2 }"
-            + " lineItems(first: 100) { nodes { id title quantity sku variant { id inventoryItem { id } } } }"
-            + " fulfillmentOrders(first: 20) { nodes { id status assignedLocation { location { id } }"
-            + " lineItems(first: 100) { nodes { id remainingQuantity"
+            + " lineItems(first: 50) { nodes { id title quantity sku variant { id inventoryItem { id } } } }"
+            + " fulfillmentOrders(first: 5) { nodes { id status assignedLocation { location { id } }"
+            + " lineItems(first: 20) { nodes { id remainingQuantity"
             + " lineItem { id sku variant { inventoryItem { id } } } } } } }";
 
     static final String GET_ORDER = "query GetOrder($id: ID!) { order(id: $id) { " + ORDER_FIELDS + " } }";

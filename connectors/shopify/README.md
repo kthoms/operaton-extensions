@@ -31,7 +31,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.shopify</groupId>
   <artifactId>shopify-connector</artifactId>
-  <version>0.1.0</version>
+  <version>VERSION</version>
 </dependency>
 ```
 
@@ -64,7 +64,7 @@ Spring Boot: add the starter instead; it registers the plugin and the delegate b
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.shopify</groupId>
   <artifactId>shopify-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>VERSION</version>
 </dependency>
 ```
 
@@ -195,7 +195,7 @@ Ids are Shopify global ids (`gid://shopify/Order/1234567890`) or, where the para
 | `message` | `createFulfillment` | text | none | Shopify's fulfillment message |
 | `body` | `verifyWebhook` | text or byte array | required | The webhook body exactly as received |
 | `hmac` | `verifyWebhook` | text | required | The `X-Shopify-Hmac-Sha256` header |
-| `shopDomain` | `verifyWebhook` | text | none | The `X-Shopify-Shop-Domain` header; when given it must be the configured shop's |
+| `shopDomain` | `verifyWebhook` | text | none | The `X-Shopify-Shop-Domain` header; when given it must be the configured shop's. The header is not covered by the signature: it only routes the call to a shop, it does not prove authenticity |
 | `failOnInvalid` | `verifyWebhook` | boolean | `true` | `false` returns `valid=false` and `reason` instead of failing |
 
 ### Results
@@ -234,7 +234,7 @@ The Admin GraphQL API limits by [query cost](https://shopify.dev/docs/api/usage/
 
 The engine retries a failed task as a whole. `adjustInventory` is safe to repeat with the same idempotency key; `createFulfillment` of a fulfillment order that a first attempt already fulfilled answers a user error (`USER_ERROR`), which a model can catch.
 
-**Webhooks.** Verify a webhook before you store or start anything, ideally in the HTTP endpoint itself (the example calls `verifyWebhook` there). The signature proves that Shopify sent the body; it does not prevent a replay: Shopify retries a delivery, and whoever captured a genuine delivery can send it again. The headers, `X-Shopify-Webhook-Id` included, are not covered by the signature, so deduplicate on signed content, for example the topic and the body's `admin_graphql_api_id` as business key (the example does), and optionally refuse a delivery whose `X-Shopify-Triggered-At` is far in the past. Answer within five seconds (verify, start the process, let the Shopify calls run in later jobs). After rotating the client secret, remove `previous-webhook-secret` as soon as Shopify signs with the new one: as long as it is set, a webhook signed with the old secret is accepted.
+**Webhooks.** Verify a webhook before you store or start anything, ideally in the HTTP endpoint itself (the example calls `verifyWebhook` there). The signature proves that Shopify sent the body; it does not prevent a replay: Shopify retries a delivery, and whoever captured a genuine delivery can send it again. The headers, `X-Shopify-Webhook-Id` included, are not covered by the signature, so check the unsigned `X-Shopify-Topic` header against the topic the endpoint handles (a genuine delivery of another topic carries a valid signature too) and deduplicate on signed content, for example the body's `admin_graphql_api_id` as business key (the example does both), and optionally refuse a delivery whose `X-Shopify-Triggered-At` is far in the past. Answer within five seconds (verify, start the process, let the Shopify calls run in later jobs). After rotating the client secret, remove `previous-webhook-secret` as soon as Shopify signs with the new one: as long as it is set, a webhook signed with the old secret is accepted.
 
 ## Configuration
 
@@ -245,7 +245,7 @@ Spring Boot properties under `operaton.extensions.connector.shopify.` (the sette
 | `enabled` | `true` | Switches the starter off |
 | `default-shop` | | Shop used when a call names none; optional with exactly one shop |
 | `shops.<name>.shop-domain` | | The permanent domain `<shop>.myshopify.com`; required |
-| `shops.<name>.api-version` | `2026-10` | The [Admin API version](https://shopify.dev/docs/api/usage/versioning) (`YYYY-01`, `-04`, `-07` or `-10`) |
+| `shops.<name>.api-version` | `2026-10` | The [Admin API version](https://shopify.dev/docs/api/usage/versioning) (`YYYY-01`, `-04`, `-07` or `-10`, from `2026-04` on: older versions lack what the documents use and are refused) |
 | `shops.<name>.access-token` | | The Admin API access token of the app; required; secret |
 | `shops.<name>.webhook-secret` | | The app's client secret, which signs its webhooks; needed by `verifyWebhook`; secret |
 | `shops.<name>.previous-webhook-secret` | | The client secret before a rotation; a webhook signed with it stays valid until you remove it, so remove it once the rotation is complete; needs `webhook-secret`; secret |
@@ -273,7 +273,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
-Shopify: Admin GraphQL API `2026-10` by default (the newest stable version on 2026-12-31); `api-version` selects another one. The GraphQL documents use fields of `2026-10` (for example `Customer.defaultEmailAddress` instead of the deprecated `email`) and the `@idempotent` directive that `inventoryAdjustQuantities` requires since `2026-04`; older versions are not tested.
+Shopify: Admin GraphQL API `2026-10` by default (the newest stable version on 2026-12-31); `api-version` selects another one. The GraphQL documents use fields of `2026-10` (for example `Customer.defaultEmailAddress` instead of the deprecated `email`) and the `@idempotent` directive that `inventoryAdjustQuantities` requires since `2026-04`; older versions than `2026-04` are refused at startup.
 
 ## Example
 
@@ -294,7 +294,7 @@ Tests: unit tests of the JSON reader (decimals without loss, depth limit, duplic
 
 - **One connector id, `operation` parameter, named shops**, as in the other SaaS connectors of this repository (HubSpot, Notion, Salesforce), instead of one connector id per operation (CODE-7's `<name>-<operation>`): the operations share the shop selection, the error model and the throttling, and one id keeps the models uniform with the sibling connectors. The selector is `shop`; `shops.<name>` holds one shop's domain, API version, token and client secret, so a process can address several shops.
 - **The webhook check is an operation and its own delegate** (`verifyWebhook`, `ShopifyWebhookDelegate`) rather than an HTTP endpoint: receiving the request is the application's job (its web stack, TLS, routing, body size limit); the connector does the part that needs the shop's secret, callable from the endpoint through `ShopifyRegistry.execute` (as the example does) or from a model. It compares in constant time (`MessageDigest.isEqual`), accepts the previous secret during a rotation, requires the body to be a JSON object (Shopify's bodies always are) and parses it once. Replay protection is the caller's (deduplication on signed content), because the connector keeps no state.
-- **GraphQL only**, with the JDK HTTP client and Jackson (Apache-2.0), no Shopify SDK: the REST Admin API is legacy at Shopify, and a fixed set of GraphQL documents with variables keeps every request inspectable. The fields read are a guess at what processes need (order header, customer, shipping address, the first 100 line items and the first 20 fulfillment orders with their first 100 lines); not configurable.
+- **GraphQL only**, with the JDK HTTP client and Jackson (Apache-2.0), no Shopify SDK: the REST Admin API is legacy at Shopify, and a fixed set of GraphQL documents with variables keeps every request inspectable. The fields read are a guess at what processes need (order header, customer, shipping address, the first 50 line items and the first 5 fulfillment orders with their first 20 lines, sized so that the query stays below the 1000-point cost limit Shopify puts on a single query); not configurable.
 - **API version pinned in configuration**, default `2026-10`, the newest stable version listed on shopify.dev on 2026-12-31 (released 2026-10-01). Shopify retires a version after about a year: raise `api-version` (and this default) before then.
 - **Throttling:** the wait is computed from `extensions.cost` (Shopify's documented way); Shopify's advice to wait at least a second is the lower bound. A throttle beyond `max-retry-wait` becomes the engine's job retry instead of a thread held inside a transaction.
 - **`adjustInventory` requires an idempotency key and either `changeFromQuantity` or an explicit `skipCompare=true`**: Shopify requires the key and the compare quantity (with an explicit `null` as opt-out) since `2026-04`; making the opt-out explicit keeps a model from losing the compare by omission.
