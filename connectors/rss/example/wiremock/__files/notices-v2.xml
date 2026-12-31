@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<rss version="2.0">
+  <channel>
+    <title>Financial Conduct Regulator - Notices</title>
+    <link>http://localhost:8089/notices/</link>
+    <description>Consultations, rules and guidance published by the regulator (a fictitious feed for the example)</description>
+    <language>en</language>
+    <item>
+      <guid isPermaLink="false">notice-2026-032</guid>
+      <title>Notice of an extended consultation period</title>
+      <link>http://localhost:8089/notices/notice-2026-032.html</link>
+      <pubDate>Wed, 04 Mar 2026 10:15:00 GMT</pubDate>
+      <category>consultation</category>
+      <description>The consultation on operational incident reporting is extended to 31 May 2026.</description>
+    </item>
+    <item>
+      <guid isPermaLink="false">notice-2026-031</guid>
+      <title>Guidance on outsourcing to cloud providers</title>
+      <link>http://localhost:8089/notices/notice-2026-031.html</link>
+      <pubDate>Tue, 03 Mar 2026 09:00:00 GMT</pubDate>
+      <category>guidance</category>
+      <description>Updated expectations for outsourcing arrangements with cloud providers, including exit plans.</description>
+    </item>
+    <item>
+      <guid isPermaLink="false">notice-2026-030</guid>
+      <title>Consultation: reporting of operational incidents</title>
+      <link>http://localhost:8089/notices/notice-2026-030.html</link>
+      <pubDate>Mon, 02 Mar 2026 14:30:00 GMT</pubDate>
+      <category>consultation</category>
+      <description>Proposed time limits and templates for reporting major operational incidents. Comments by 30 April 2026.</description>
+    </item>
+    <item>
+      <guid isPermaLink="false">notice-2026-029</guid>
+      <title>Final rule: capital buffers for small banks</title>
+      <link>http://localhost:8089/notices/notice-2026-029.html</link>
+      <pubDate>Fri, 27 Feb 2026 08:00:00 GMT</pubDate>
+      <category>rule</category>
+      <description>The final rule on countercyclical capital buffers applies from 1 July 2026.</description>
+    </item>
+  </channel>
+</rss>

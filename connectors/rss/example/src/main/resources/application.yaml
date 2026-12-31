@@ -1,0 +1,37 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      rss:
+        # downloads are off until hosts are listed. The default serves the local stand-in of compose.yaml (a WireMock on
+        # localhost:8089, plain HTTP). Plain HTTP is off by default: the stand-in run needs RSS_ALLOW_INSECURE_HTTP=true
+        # (see the README), and the integration test sets it for its WireMock on loopback. For a real feed list its host
+        # (for example RSS_ALLOWED_HOSTS=www.regulator.example, with ':port' only for a port other than 443)
+        allowed-hosts: ${RSS_ALLOWED_HOSTS:localhost:8089}
+        allow-insecure-http: ${RSS_ALLOW_INSECURE_HTTP:false}
+        max-feed-size: 2MB
+        max-entries: 500
+
+regwatch:
+  # the regulator's notice feed (RSS 2.0 or Atom); the default is the stand-in of compose.yaml
+  feed-url: ${REGWATCH_FEED_URL:http://localhost:8089/notices/feed.xml}
+  # how often the feed is read (ISO-8601 repeating interval of the timer start event)
+  poll-cycle: ${REGWATCH_POLL_CYCLE:R/PT5M}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
