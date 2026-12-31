@@ -69,7 +69,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.couchdb</groupId>
   <artifactId>couchdb-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -102,7 +102,7 @@ classpath as well; the example module adds it) and configure the connections in 
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.couchdb</groupId>
   <artifactId>couchdb-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -119,7 +119,7 @@ operaton:
             default-database: inspections
 ```
 
-**Shared engine / distribution**: put `couchdb-connector-VERSION.jar` into the engine's `lib/` folder and register the
+**Shared engine / distribution**: put `couchdb-connector-0.1.0.jar` into the engine's `lib/` folder and register the
 plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the connections map, so
 register a small subclass whose constructor builds the connections, reading the secret from the environment:
 
