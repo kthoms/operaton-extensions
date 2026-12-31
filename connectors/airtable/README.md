@@ -31,7 +31,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.airtable</groupId>
   <artifactId>airtable-connector</artifactId>
-  <version>0.1.0</version>
+  <version>VERSION</version>
 </dependency>
 ```
 
@@ -63,7 +63,7 @@ Spring Boot: add the starter instead; it registers the plugin and the delegate b
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.airtable</groupId>
   <artifactId>airtable-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>VERSION</version>
 </dependency>
 ```
 
@@ -147,7 +147,7 @@ Delegate (same parameters from the task's input parameters or local variables; r
 </bpmn:serviceTask>
 ```
 
-The plain class name works too (`operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate"`): the delegate then finds the accounts through the engine that runs it. The connector is strict, a parameter the operation does not know fails the task; the delegate reads all local variables and ignores those that are not parameters. Give the delegate its parameters as input parameters: without any, the task's local variables are the process variables of its scope, and all of them are read. Credentials and endpoints are never call parameters: on both paths, `accessToken`, `token`, `baseUrl`, `baseId`, `personal_access_token` and similar names fail the call.
+The plain class name works too (`operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate"`): the delegate then finds the accounts through the engine that runs it. The connector is strict, a parameter the operation does not know fails the task; the delegate reads all local variables and ignores those that are not parameters, except names that look like credentials or endpoints (`url`, `password`, `token`, `secret`, `headers`, `authorization`, …): a local variable with such a name fails the call, even when it is not meant as a parameter. Give the delegate its parameters as input parameters: without any, the task's local variables are the process variables of its scope, and all of them are read. Credentials and endpoints are never call parameters: on both paths, `accessToken`, `token`, `baseUrl`, `baseId`, `personal_access_token` and similar names fail the call.
 
 ### Parameters
 
@@ -159,10 +159,10 @@ Table, view and field names are 1 to 255 characters without control characters; 
 |---|---|
 | `create` | `table`; `fields` (one record: map or JSON object text of field names to values) or `records` (list of such maps, or JSON array text; at most 10); `typecast` (`true` lets Airtable convert text values to the field's type, for example create a select option; default `false`) |
 | `update` | `table`; `recordId` with `fields`, or `records` (list of `{id, fields}`, at most 10); `typecast`; `replace` (`true` sends `PUT`: fields that are not given are cleared; default `false`, `PATCH`) |
-| `upsert` | `table`; `fieldsToMergeOn` (1 to 3 field names: list, JSON array text or comma-separated); `fields` or `records` (list of field maps, at most 10; each needs a value for every merge field); `typecast` |
+| `upsert` | `table`; `fieldsToMergeOn` (1 to 3 field names: list, JSON array text or comma-separated; a name that contains a comma must be given as a list or JSON array, plain text is split at commas); `fields` or `records` (list of field maps, at most 10; each needs a value for every merge field); `typecast` |
 | `delete` | `table`; `recordId` or `recordIds` (list, JSON array text or comma-separated; at most 10, no duplicates) |
 | `get` | `table`, `recordId` |
-| `list` | `table`; `view` (name or id: only its records, in its order); `filterByFormula`; `match` (map of field name to text, number or boolean; ANDed with each other and with `filterByFormula`; text must not be empty or blank or contain a backslash or a control character); `fields` (the fields to return; default all); `sortField` with `sortDirection` (`asc` default, `desc`); `maxRecords` (1 to `max-list-records`, default 100) |
+| `list` | `table`; `view` (name or id: only its records, in its order); `filterByFormula`; `match` (map of field name to text, number or boolean; ANDed with each other and with `filterByFormula`; text must not be empty or blank or contain a backslash or a control character); `fields` (the fields to return; default all; list, JSON array text or comma-separated: a name with a comma needs a list or JSON array); `sortField` with `sortDirection` (`asc` default, `desc`); `maxRecords` (1 to `max-list-records`, default 100) |
 | `resultPrefix` (delegate only) | text, default `airtable`: results become variables `<resultPrefix><Name>` (`airtableRecordId`, `airtableRecordsJson`); not accepted by the connector, which fails the call on it as an unknown parameter |
 
 ### Results
@@ -176,7 +176,7 @@ All operations return `ok` (`true`), `operation` and `status` (the HTTP status o
 | `get` | `recordId`, `createdTime`, `fields` (map), `fieldsJson` |
 | `list` | `records` (list of maps `{id, createdTime, fields}`), `recordsJson`, `recordCount`, `truncated` (`true` when more records existed than `maxRecords`) |
 
-The connector does not store lists and maps as process variables: an untyped `Map` or `List` would be stored Java-serialized, a binary value that REST clients, Cockpit and variable queries cannot read. Map `fieldsJson` / `recordsJson` / `recordIdsJson` (text) instead, or pick single values in the output mapping (`${fields.Capacity}`, `${records[0].id}`). The delegate stores only the scalar and `…Json` results.
+The connector does not store lists and maps as process variables: an untyped `Map` or `List` would be stored Java-serialized, a binary value that REST clients, Cockpit and variable queries cannot read. Map `fieldsJson` / `recordsJson` / `recordIdsJson` (text) instead, or pick single values in the output mapping (`${fields.Capacity}`, `${records[0].id}`). The delegate stores only the scalar and `…Json` results; the connector returns the lists and maps as result parameters too, which an output mapping may pick from but must not store whole.
 
 **A write whose answer cannot be read.** When Airtable confirmed a write with a 2xx but the answer is not in the documented shape, the change has happened and a retry would repeat it. The call then succeeds: it logs a warning and the result keys (`recordId`, `recordIds`, `recordCount`, …) are `null`. Model a following step that needs the id defensively, or read the record back with `list` and `match`.
 
@@ -265,7 +265,7 @@ Tests: unit tests of the JSON reader (numbers without loss, escapes, depth limit
 - **Errors:** exception messages carry the error type only; BPMN errors only for types the model lists, with the type as BPMN error code (`HTTP_<status>` when there is none); credentials, permission, rate-limit and server failures are never BPMN errors.
 - **Time budget:** defaults (20 s request timeout, 2 retries, 30 s longest wait) chosen so the worst case of one request (120 s) stays below `max-call-duration` 240 s and that below Operaton's default job lock time of 300 s.
 - **JSON writing** refuses values nested deeper than 64 levels, like the reader, so a map or list that contains itself fails with a message instead of a `StackOverflowError`.
-- **Long results:** the delegate's values pass through `delegate/LongText.java` (copied from the HubSpot connector of this repository, which got it from the Salesforce and AI LLM connectors, which ported it from CIB seven, see `NOTICE`).
+- **Long results:** the delegate's values pass through `delegate/LongText.java` (ported from CIB seven's `AgentResponseImpl`; copied from the AI LLM connector of this repository via the HubSpot connector, see `NOTICE`).
 - **Title:** "Airtable connector", following the other connectors' titles ("HubSpot connector").
 
 ### Sources

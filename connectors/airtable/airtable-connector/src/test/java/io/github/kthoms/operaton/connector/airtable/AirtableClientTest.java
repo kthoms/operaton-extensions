@@ -1126,4 +1126,109 @@ class AirtableClientTest {
                 .isZero();
         assertThat(AirtableClient.operationId(params("operation", " list "))).isEqualTo("list");
     }
+
+    @Test
+    void updateUpsertAndDeleteRefuseElevenRecordsBeforeAnyRequest() {
+        List<Map<String, Object>> updates = new ArrayList<>();
+        List<Map<String, Object>> upserts = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 11; i++) {
+            String id = "recBOUND0000000" + String.format("%02d", i); // rec + 14 characters
+            ids.add(id);
+            updates.add(Map.of("id", id, "fields", Map.of("Seats", i)));
+            upserts.add(Map.of("Email", "guest" + i + "@example.com"));
+        }
+        String message = "Airtable accepts at most 10 records per request, got 11";
+
+        assertThatThrownBy(() -> run("operation", "update", "table", "Attendees", "records", updates))
+                .isInstanceOf(AirtableException.class)
+                .hasMessageContaining(message);
+        assertThatThrownBy(() -> run(
+                        "operation", "upsert", "table", "Attendees", "fieldsToMergeOn", "Email", "records", upserts))
+                .isInstanceOf(AirtableException.class)
+                .hasMessageContaining(message);
+        assertThatThrownBy(() -> run("operation", "delete", "table", "Attendees", "recordIds", ids))
+                .isInstanceOf(AirtableException.class)
+                .hasMessageContaining(message);
+        wiremock.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    private void stubRateLimitThenOk(String retryAfter) {
+        wiremock.stubFor(get(urlEqualTo(ATTENDEES + "/" + REC1))
+                .inScenario("retry-after")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(json(429, error("RATE_LIMIT_REACHED", "x")).withHeader("Retry-After", retryAfter))
+                .willSetStateTo("open"));
+        wiremock.stubFor(get(urlEqualTo(ATTENDEES + "/" + REC1))
+                .inScenario("retry-after")
+                .whenScenarioStateIs("open")
+                .willReturn(json(200, record(REC1, "{}"))));
+    }
+
+    private AirtableClient clientAt(String instant) {
+        return Fixture.client(config, sleeper, Clock.fixed(java.time.Instant.parse(instant), java.time.ZoneOffset.UTC));
+    }
+
+    @Test
+    void aFutureHttpDateInRetryAfterIsWaitedFor() {
+        stubRateLimitThenOk("Thu, 31 Dec 2026 12:00:02 GMT");
+
+        clientAt("2026-12-31T12:00:00Z")
+                .execute(params("operation", "get", "table", "Attendees", "recordId", REC1), true);
+
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(2));
+    }
+
+    @Test
+    void aPastHttpDateInRetryAfterMeansNoWait() {
+        stubRateLimitThenOk("Thu, 31 Dec 2026 11:59:00 GMT");
+
+        clientAt("2026-12-31T12:00:00Z")
+                .execute(params("operation", "get", "table", "Attendees", "recordId", REC1), true);
+
+        assertThat(sleeper.waits()).containsExactly(Duration.ZERO);
+    }
+
+    @Test
+    void anUnparseableRetryAfterFallsBackToThePenalty() {
+        stubRateLimitThenOk("soon-ish");
+
+        run("operation", "get", "table", "Attendees", "recordId", REC1);
+
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void aRetryAfterWithMoreThanEighteenDigitsExceedsMaxRetryWaitAndFailsAtOnce() {
+        stubRateLimitThenOk("1234567890123456789");
+
+        assertThatThrownBy(() -> run("operation", "get", "table", "Attendees", "recordId", REC1))
+                .isInstanceOf(AirtableApiException.class)
+                .hasMessageContaining("HTTP 429");
+
+        assertThat(sleeper.waits()).isEmpty();
+        wiremock.verify(1, getRequestedFor(urlEqualTo(ATTENDEES + "/" + REC1)));
+    }
+
+    @Test
+    void aRedirectIsNotFollowedAndTheOtherServerSeesNoRequest() {
+        com.github.tomakehurst.wiremock.WireMockServer other = new com.github.tomakehurst.wiremock.WireMockServer(
+                wireMockConfig().dynamicPort());
+        other.start();
+        try {
+            other.stubFor(get(anyUrl()).willReturn(json(200, record(REC1, "{}"))));
+            wiremock.stubFor(get(urlEqualTo(ATTENDEES + "/" + REC1))
+                    .willReturn(aResponse()
+                            .withStatus(302)
+                            .withHeader("Location", "http://localhost:" + other.port() + ATTENDEES + "/" + REC1)));
+
+            assertThatThrownBy(() -> run("operation", "get", "table", "Attendees", "recordId", REC1))
+                    .isInstanceOf(AirtableException.class)
+                    .hasMessageContaining("HTTP 302");
+
+            other.verify(0, anyRequestedFor(anyUrl()));
+        } finally {
+            other.stop();
+        }
+    }
 }
