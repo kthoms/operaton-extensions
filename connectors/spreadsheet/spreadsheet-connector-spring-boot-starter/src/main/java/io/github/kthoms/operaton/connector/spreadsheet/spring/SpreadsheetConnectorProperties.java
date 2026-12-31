@@ -40,7 +40,7 @@ public class SpreadsheetConnectorProperties {
     /** The longest a read may take, waiting for a free parse slot included; longer fails the call. Minimum 1 ms. */
     private Duration parseTimeout = Duration.ofMillis(Settings.DEFAULT_PARSE_TIMEOUT_MILLIS);
 
-    /** The largest number of reads that run at the same time in this engine; a call waits for a slot up to the timeout. */
+    /** The largest number of reads that run at the same time in this engine; a call waits for a slot up to the timeout; 1 to 1000. */
     private int maxConcurrentParses = Settings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     public boolean isEnabled() {

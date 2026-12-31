@@ -732,8 +732,9 @@ class ParseBoundTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("parseTimeoutMillis must be positive, got 0");
         assertThatThrownBy(() -> settings(-5, 1)).hasMessageContaining("parseTimeoutMillis must be positive");
-        assertThatThrownBy(() -> settings(1, 0)).hasMessageContaining("maxConcurrentParses must be positive");
-        assertThatThrownBy(() -> settings(1, -1)).hasMessageContaining("maxConcurrentParses must be positive");
+        assertThatThrownBy(() -> settings(1, 0)).hasMessageContaining("maxConcurrentParses must be between 1 and 1000");
+        assertThatThrownBy(() -> settings(1, -1))
+                .hasMessageContaining("maxConcurrentParses must be between 1 and 1000");
         assertThat(settings(1, 1)).isNotNull();
     }
 }

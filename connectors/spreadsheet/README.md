@@ -164,7 +164,7 @@ Spring Boot properties under `operaton.extensions.connector.spreadsheet`; the pl
 | `max-zip-entries` | integer | `1000` | Largest number of parts of an XLSX file. |
 | `max-cells` | integer | `2000000` | Largest total number of cells of a read or a write: rows (the header row included) times columns. Checked while reading, and again before the row maps are built, because every row becomes a map with one entry per column even where the cells are empty. |
 | `parse-timeout` | duration | `30s` | The longest a read may take, waiting for a free parse slot included; longer fails the call with `... took longer than the parse timeout of N ms, waiting for a slot included (parse-timeout)` and cancels the read. Same name, meaning and default as in the tika connector. Minimum 1 ms (plugin: `parseTimeoutMillis`, in milliseconds). |
-| `max-concurrent-parses` | integer | `4` | Largest number of reads that run at the same time in this engine; a call waits for a slot up to `parse-timeout` and then fails with `No parse slot became free within N ms: M parses are running (max-concurrent-parses)`. A read that ignores the cancellation keeps its slot until it ends. Minimum 1. |
+| `max-concurrent-parses` | integer | `4` | Largest number of reads that run at the same time in this engine; a call waits for a slot up to `parse-timeout` and then fails with `No parse slot became free within N ms: M parses are running (max-concurrent-parses)`. A read that ignores the cancellation keeps its slot until it ends. Range 1 to 1000 (a value outside it stops the engine at startup). |
 
 ### Memory
 
