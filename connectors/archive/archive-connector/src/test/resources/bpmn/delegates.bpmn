@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/archive/test">
+  <process id="delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="createTar" />
+    <serviceTask id="createTar" name="Create tar" operaton:delegateExpression="${archiveCreate}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="format">TAR</operaton:inputParameter>
+          <operaton:inputParameter name="fileVariables">
+            <operaton:list>
+              <operaton:value>invoice</operaton:value>
+              <operaton:value>terms</operaton:value>
+            </operaton:list>
+          </operaton:inputParameter>
+          <operaton:outputParameter name="bundle">${execution.getVariableLocalTyped('archiveFile')}</operaton:outputParameter>
+          <operaton:outputParameter name="createdEntries">${archiveEntryCount}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="createTar" targetRef="listTar" />
+    <serviceTask id="listTar" name="List tar" operaton:delegateExpression="${archiveList}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="archiveVariable">bundle</operaton:inputParameter>
+          <operaton:outputParameter name="listing">${execution.getVariableLocalTyped('archiveEntries')}</operaton:outputParameter>
+          <operaton:outputParameter name="listedFiles">${archiveFileCount}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="listTar" targetRef="extractTar" />
+    <serviceTask id="extractTar" name="Extract tar" operaton:delegateExpression="${archiveExtract}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="archive">${execution.getVariableTyped('bundle')}</operaton:inputParameter>
+          <operaton:inputParameter name="variablePrefix">part</operaton:inputParameter>
+          <operaton:outputParameter name="partNames">${execution.getVariableLocalTyped('archiveFileVariables')}</operaton:outputParameter>
+          <operaton:outputParameter name="extractedTotal">${archiveTotalSize}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f4" sourceRef="extractTar" targetRef="wait" />
+    <userTask id="wait" />
+    <sequenceFlow id="f5" sourceRef="wait" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>
