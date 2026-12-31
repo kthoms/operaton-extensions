@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_event-registration" targetNamespace="http://operaton.org/extensions/airtable/example">
+  <bpmn:process id="event-registration" name="Event registration" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="registrationReceived" name="Registration received">
+      <bpmn:outgoing>toFindSession</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findSession" operaton:asyncBefore="true" name="Find session in Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">list</operaton:inputParameter>
+            <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+            <operaton:inputParameter name="match">
+              <operaton:map>
+                <operaton:entry key="Name">${session}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fields">Name,Capacity</operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">1</operaton:inputParameter>
+            <operaton:outputParameter name="sessionId">${recordCount &gt; 0 ? records[0].id : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toFindSession</bpmn:incoming>
+      <bpmn:outgoing>toSessionKnown</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="sessionKnownGateway" name="Session known?" default="sessionUnknown">
+      <bpmn:incoming>toSessionKnown</bpmn:incoming>
+      <bpmn:outgoing>sessionKnown</bpmn:outgoing>
+      <bpmn:outgoing>sessionUnknown</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="upsertAttendee" operaton:asyncBefore="true" name="Upsert attendee by email">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="fieldsToMergeOn">Email</operaton:inputParameter>
+            <operaton:inputParameter name="fields">
+              <operaton:map>
+                <operaton:entry key="Email">${email}</operaton:entry>
+                <operaton:entry key="Name">${name}</operaton:entry>
+                <operaton:entry key="Session">
+                  <operaton:list>
+                    <operaton:value>${sessionId}</operaton:value>
+                  </operaton:list>
+                </operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">INVALID_VALUE_FOR_COLUMN</operaton:inputParameter>
+            <operaton:outputParameter name="attendeeId">${recordId}</operaton:outputParameter>
+            <operaton:outputParameter name="attendeeCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>sessionKnown</bpmn:incoming>
+      <bpmn:outgoing>toConfirm</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="invalidRegistration" name="Invalid registration" attachedToRef="upsertAttendee">
+      <bpmn:outgoing>toRejected</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="invalidRegistrationDefinition" errorRef="Error_invalid" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="confirmRegistration" operaton:asyncBefore="true" name="Confirm registration">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${attendeeId}</operaton:inputParameter>
+            <operaton:inputParameter name="fields">
+              <operaton:map>
+                <operaton:entry key="Status">Confirmed</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toConfirm</bpmn:incoming>
+      <bpmn:outgoing>toConfirmed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="registrationConfirmed" name="Registration confirmed">
+      <bpmn:incoming>toConfirmed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="unknownSession" name="Unknown session">
+      <bpmn:incoming>sessionUnknown</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="registrationRejected" name="Registration rejected">
+      <bpmn:incoming>toRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toFindSession" sourceRef="registrationReceived" targetRef="findSession" />
+    <bpmn:sequenceFlow id="toSessionKnown" sourceRef="findSession" targetRef="sessionKnownGateway" />
+    <bpmn:sequenceFlow id="sessionKnown" name="yes" sourceRef="sessionKnownGateway" targetRef="upsertAttendee">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${sessionId != null}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="sessionUnknown" name="no" sourceRef="sessionKnownGateway" targetRef="unknownSession" />
+    <bpmn:sequenceFlow id="toConfirm" sourceRef="upsertAttendee" targetRef="confirmRegistration" />
+    <bpmn:sequenceFlow id="toConfirmed" sourceRef="confirmRegistration" targetRef="registrationConfirmed" />
+    <bpmn:sequenceFlow id="toRejected" sourceRef="invalidRegistration" targetRef="registrationRejected" />
+  </bpmn:process>
+  <bpmn:error id="Error_invalid" name="Invalid value" errorCode="INVALID_VALUE_FOR_COLUMN" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_event-registration">
+    <bpmndi:BPMNPlane id="BPMNPlane_event-registration" bpmnElement="event-registration">
+      <bpmndi:BPMNShape id="registrationReceived_di" bpmnElement="registrationReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="225" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findSession_di" bpmnElement="findSession">
+        <dc:Bounds x="240" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sessionKnownGateway_di" bpmnElement="sessionKnownGateway" isMarkerVisible="true">
+        <dc:Bounds x="395" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="381" y="145" width="78" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="upsertAttendee_di" bpmnElement="upsertAttendee">
+        <dc:Bounds x="500" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="confirmRegistration_di" bpmnElement="confirmRegistration">
+        <dc:Bounds x="660" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registrationConfirmed_di" bpmnElement="registrationConfirmed">
+        <dc:Bounds x="822" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="800" y="225" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="unknownSession_di" bpmnElement="unknownSession">
+        <dc:Bounds x="402" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="377" y="345" width="86" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="invalidRegistration_di" bpmnElement="invalidRegistration">
+        <dc:Bounds x="532" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="575" y="255" width="60" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registrationRejected_di" bpmnElement="registrationRejected">
+        <dc:Bounds x="532" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="510" y="345" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toFindSession_di" bpmnElement="toFindSession">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toSessionKnown_di" bpmnElement="toSessionKnown">
+        <di:waypoint x="340" y="200" />
+        <di:waypoint x="395" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sessionKnown_di" bpmnElement="sessionKnown">
+        <di:waypoint x="445" y="200" />
+        <di:waypoint x="500" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="463" y="182" width="18" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="sessionUnknown_di" bpmnElement="sessionUnknown">
+        <di:waypoint x="420" y="225" />
+        <di:waypoint x="420" y="302" />
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="255" width="13" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toConfirm_di" bpmnElement="toConfirm">
+        <di:waypoint x="600" y="200" />
+        <di:waypoint x="660" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toConfirmed_di" bpmnElement="toConfirmed">
+        <di:waypoint x="760" y="200" />
+        <di:waypoint x="822" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRejected_di" bpmnElement="toRejected">
+        <di:waypoint x="550" y="258" />
+        <di:waypoint x="550" y="302" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

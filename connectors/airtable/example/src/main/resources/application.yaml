@@ -1,0 +1,34 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      airtable:
+        accounts:
+          events:
+            # The defaults talk to the fake Airtable (WireMock) of compose.yaml with a throwaway token.
+            # For a real base: https://api.airtable.com (the default), a personal access token with the
+            # scopes data.records:read and data.records:write on the base, and the base id (appXXXXXXXXXXXXXX,
+            # the first path segment of the base's URL). The base needs the tables Sessions (fields Name,
+            # Capacity) and Attendees (fields Email, Name, Session as a link to Sessions, Status as a
+            # single select with the option Confirmed).
+            base-url: ${AIRTABLE_BASE_URL:http://localhost:8089}
+            access-token: ${AIRTABLE_ACCESS_TOKEN:demo-personal-access-token}
+            base-id: ${AIRTABLE_BASE_ID:appA1b2C3d4E5f6G7}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

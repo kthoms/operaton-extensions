@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 77 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 78 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -51,6 +51,7 @@ yet shows its status, "Incubating".
 |---|---|---|---|
 | [Agent2Agent (A2A)](connectors/a2a/README.md) | Calls remote agents over the Agent2Agent (A2A) protocol from BPMN service tasks and exposes selected processes as A2A agents. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [AI LLM connector](connectors/ai-llm/README.md) | Calls large language models from BPMN processes - prompts, schema-validated structured extraction and a bounded tool-calling agent, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [Airtable connector](connectors/airtable/README.md) | Creates, reads, updates, upserts, deletes and lists Airtable records from BPMN service tasks, with a personal access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | Incubating |
 | [Amazon EventBridge connector](connectors/aws-eventbridge/README.md) | Puts events on Amazon EventBridge buses from BPMN after the engine transaction commits and schedules one-off EventBridge Scheduler invocations. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Amazon Kinesis connector](connectors/aws-kinesis/README.md) | Puts records to Amazon Kinesis Data Streams from BPMN after the engine transaction commits and starts processes or correlates messages from stream records. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [AMQP connector](connectors/amqp/README.md) | Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
