@@ -104,6 +104,7 @@
     <module>couchdb</module>
     <module>jwt</module>
     <module>solr</module>
+    <module>vault</module>
     <!-- extensions:end -->
   </modules>
 </project>

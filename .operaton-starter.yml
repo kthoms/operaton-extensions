@@ -102,6 +102,7 @@ extensions:
   - include: connectors/telegram/extension.yml
   - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml
+  - include: connectors/vault/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webdav/extension.yml
   - include: connectors/webhook/extension.yml
