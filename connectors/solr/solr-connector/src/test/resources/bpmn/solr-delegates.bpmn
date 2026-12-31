@@ -82,4 +82,16 @@
     <bpmn:sequenceFlow id="if2" sourceRef="badInput" targetRef="ie"/>
     <bpmn:endEvent id="ie"/>
   </bpmn:process>
+  <bpmn:process id="facets-without-input" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="fs"/>
+    <bpmn:sequenceFlow id="ff1" sourceRef="fs" targetRef="badFacets"/>
+    <bpmn:serviceTask id="badFacets" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>*:*</operaton:string></operaton:field>
+        <operaton:field name="facetsVariable"><operaton:string>facets</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="ff2" sourceRef="badFacets" targetRef="fe"/>
+    <bpmn:endEvent id="fe"/>
+  </bpmn:process>
 </bpmn:definitions>

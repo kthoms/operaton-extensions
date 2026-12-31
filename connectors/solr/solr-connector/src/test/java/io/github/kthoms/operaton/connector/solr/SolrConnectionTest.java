@@ -283,6 +283,39 @@ class SolrConnectionTest {
                 .startsWith("[doc=D1] ");
     }
 
+    /** A [doc=...] inside a quoted value is no document id: only the leading one is kept. */
+    @Test
+    void aDocMarkerInsideAQuotedValueIsNotKept() {
+        assertThat(SolrConnection.hideValues("Error adding field 'f_s'='x [doc=SECRET]' msg=bad"))
+                .isEqualTo("Error adding field 'f_s' (value and reason hidden)");
+        assertThat(SolrConnection.hideValues("bad syntax near 'x [doc=SECRET]'"))
+                .doesNotContain("SECRET")
+                .doesNotContain("[doc=");
+    }
+
+    @Test
+    void theDocumentIdBehindSolrJsRemotePrefixIsKept() {
+        assertThat(
+                        SolrConnection.hideValues(
+                                "Error from server at http://h:8983/solr/documents: ERROR: [doc=D1] Error adding field 'a_i'='x'"))
+                .isEqualTo("[doc=D1] Error adding field 'a_i' (value and reason hidden)");
+    }
+
+    @Test
+    void aUrlQueryStringIsHiddenInAClientMessage() {
+        assertThat(SolrConnection.urlQueryHidden("GET http://h:8983/solr/c/update?p_name=secret&x=1 failed"))
+                .isEqualTo("GET http://h:8983/solr/c/update?(query hidden) failed")
+                .doesNotContain("secret");
+        assertThat(SolrConnection.urlQueryHidden("no url here")).isEqualTo("no url here");
+    }
+
+    @Test
+    void aNullAllowedCollectionsListIsRefused() {
+        assertThatThrownBy(() -> new SolrConnectionProperties().setAllowedCollections(null))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("allowed-collections must not be null");
+    }
+
     @Test
     void theKnownFormatsKeepTheFieldNameAndTheDocumentIdOnly() {
         assertThat(SolrConnection.hideValues("ERROR: [doc=D1] Error adding field 'amount_i'='12abc' msg=bad"))

@@ -43,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.apache.solr.client.solrj.SolrRequest;
 import org.apache.solr.client.solrj.request.AbstractUpdateRequest;
 import org.apache.solr.client.solrj.request.QueryRequest;
@@ -73,6 +74,7 @@ public final class SolrOperations {
     /** Largest {@code facetLimit}. */
     static final int MAX_FACET_LIMIT = 1000;
 
+    private static final Pattern KEYED_FACET_QUERY = Pattern.compile("^\\s*\\{![^}]*\\bkey\\s*=");
     private static final int DEFAULT_FACET_LIMIT = 100;
     private static final int DEFAULT_FACET_MIN_COUNT = 1;
     private static final long MAX_COMMIT_WITHIN_MILLIS = 86_400_000L;
@@ -209,8 +211,11 @@ public final class SolrOperations {
             for (Object id : collection) {
                 list.add(id == null ? null : id.toString());
             }
-        } else {
+        } else if (ids instanceof CharSequence || ids instanceof Number) {
             list.add(ids.toString());
+        } else {
+            throw new SolrConnectorException("'ids' must be a text, a number or a list of ids, but is a "
+                    + ids.getClass().getName());
         }
         if (list.isEmpty()) {
             throw new SolrConnectorException("'ids' is empty");
@@ -297,6 +302,12 @@ public final class SolrOperations {
             if (facetQueries != null) {
                 for (String facetQuery : facetQueries) {
                     SolrParameters.checkReferences(FACET_QUERIES, facetQuery, values);
+                    if (KEYED_FACET_QUERY.matcher(facetQuery).find()) {
+                        // Solr labels the count with the key, not with the query text the counts are looked up by
+                        throw new SolrConnectorException("'facetQueries' does not support the local parameter 'key'"
+                                + " (Solr answers under that key); remove it from facet query "
+                                + (facetQueries.indexOf(facetQuery) + 1));
+                    }
                 }
                 params.set(FacetParams.FACET_QUERY, facetQueries.toArray(String[]::new));
             }

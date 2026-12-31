@@ -156,4 +156,12 @@ class SolrConnectorEngineIT {
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining("Input 'rows' is not used by solr-delete");
     }
+
+    @Test
+    @Deployment(resources = "bpmn/solr-delegates.bpmn")
+    void anOutputVariableWithoutItsInputIsRefusedBeforeSolrIsCalled() {
+        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("facets-without-input"))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("'facetsVariable' needs the field 'facetFields'");
+    }
 }

@@ -59,7 +59,12 @@ public final class SolrConnection implements AutoCloseable {
     private static final Pattern MULTIPLE_VALUES =
             Pattern.compile("multiple values encountered for non multiValued field ([^\\s:]+)");
     private static final Pattern INVALID_DATE = Pattern.compile("Invalid Date String");
-    private static final Pattern DOCUMENT_ID = Pattern.compile("\\[doc=([^\\]]*)\\]");
+    /** Solr puts the document id first ({@code ERROR: [doc=D1] ...}); a {@code [doc=} inside a quoted value is no id. */
+    private static final Pattern DOCUMENT_ID =
+            Pattern.compile("^(?:Error from server at \\S+: )?(?:ERROR:\\s*)?\\[doc=([^\\]]*)\\]");
+
+    /** The query string of a URL in a message: request parameters carry values of the process. */
+    private static final Pattern URL_QUERY = Pattern.compile("(https?://[^\\s?#]*)\\?\\S*");
 
     /** A {@code fromIndex} local parameter in query text, with a quoted or an unquoted value (case-insensitive). */
     private static final Pattern FROM_INDEX = Pattern.compile("(?i)\\bfromIndex\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s}]+)");
@@ -351,24 +356,36 @@ public final class SolrConnection implements AutoCloseable {
                     new RedactedCause(cause));
         }
         Throwable root = cause instanceof SolrServerException && cause.getCause() != null ? cause.getCause() : cause;
+        // the messages below are the client's, not Solr's: a URL in them can carry request parameters (the values of a
+        // delete by query), so query strings are cut and the cause keeps its type and stack trace only
+        Throwable redacted = new RedactedCause(cause);
         if (root instanceof ConnectException) {
-            return new SolrConnectorException(where + " failed: cannot connect: " + root, cause);
+            return new SolrConnectorException(
+                    where + " failed: cannot connect: " + urlQueryHidden(root.toString()), redacted);
         }
         if (root instanceof HttpTimeoutException) {
             return new SolrConnectorException(
                     where + " failed: no answer within the connect-timeout or" + " request-timeout: "
-                            + root.getMessage(),
-                    cause);
+                            + urlQueryHidden(String.valueOf(root.getMessage())),
+                    redacted);
         }
         if (root instanceof SSLException) {
-            return new SolrConnectorException(where + " failed: TLS handshake failed: " + root.getMessage(), cause);
+            return new SolrConnectorException(
+                    where + " failed: TLS handshake failed: " + urlQueryHidden(String.valueOf(root.getMessage())),
+                    redacted);
         }
         if (cause instanceof SolrServerException || cause instanceof IOException) {
             return new SolrConnectorException(
-                    where + " failed: " + shorten(String.valueOf(cause.getMessage()), ERROR_MESSAGE_LIMIT), cause);
+                    where + " failed: "
+                            + shorten(urlQueryHidden(String.valueOf(cause.getMessage())), ERROR_MESSAGE_LIMIT),
+                    redacted);
         }
         // the client could not read an answer (unexpected shape): never a result
-        return new SolrConnectorException(where + " failed: " + cause, cause);
+        return new SolrConnectorException(where + " failed: " + urlQueryHidden(String.valueOf(cause)), redacted);
+    }
+
+    static String urlQueryHidden(String message) {
+        return URL_QUERY.matcher(message).replaceAll("$1?(query hidden)");
     }
 
     static String shorten(String text, int limit) {

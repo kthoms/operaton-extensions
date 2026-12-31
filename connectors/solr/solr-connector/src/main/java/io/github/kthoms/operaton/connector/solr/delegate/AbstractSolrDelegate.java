@@ -101,6 +101,14 @@ abstract class AbstractSolrDelegate implements JavaDelegate {
             throw new SolrConnectorException("solr-query needs at least one output variable field, e.g."
                     + " 'resultVariable' or 'numFoundVariable'");
         }
+        if (facetsVariable != null && facetFields == null) {
+            throw new SolrConnectorException(
+                    "'facetsVariable' needs the field 'facetFields'; without it the variable would be set to null");
+        }
+        if (facetQueryCountsVariable != null && facetQueries == null) {
+            throw new SolrConnectorException("'facetQueryCountsVariable' needs the field 'facetQueries'; without it the"
+                    + " variable would be set to null");
+        }
         Map<String, Expression> inputFields = inputFields();
         // before anything is evaluated: an expression can have side effects, so it is refused unevaluated
         for (String name : LITERAL_ONLY) {

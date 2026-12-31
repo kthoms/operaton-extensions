@@ -78,7 +78,12 @@ public class SolrConnectionProperties {
      * them.
      */
     public void setAllowedCollections(Set<String> allowedCollections) {
-        this.allowedCollections = allowedCollections == null ? new LinkedHashSet<>() : allowedCollections;
+        if (allowedCollections == null) {
+            // a null would silently mean "any collection"; an empty set says it explicitly
+            throw new SolrConnectorException(
+                    "allowed-collections must not be null; leave it out, or give an empty list to allow every collection");
+        }
+        this.allowedCollections = allowedCollections;
     }
 
     public String getUsername() {

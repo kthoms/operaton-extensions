@@ -38,11 +38,14 @@ A job retry, or a retry after an incident, runs the step again with the same inp
 | `solr-atomic-update` with `set`, `add-distinct`, `remove`, `removeregex` | safe (`removeregex` runs the regular expression inside Solr, see [Security](#security-notes)) |
 | `solr-atomic-update` with `inc` or `add` | `inc` counts twice, `add` appends twice: give a `version` to make a repeat fail with 409 instead |
 | `solr-atomic-update` with `version` | the second run fails with HTTP 409 (the version changed): use it to detect a repeat |
+| `solr-atomic-update` without `version` on a missing id | Solr creates the document from the update (a `set` on a missing document adds it): give `version` `1` to require that it exists |
 | `solr-delete` by `ids` | safe (an unknown id is no error) |
 | `solr-delete` by `query` | deletes again whatever matches now, including documents written since the first run. The `parameters` values of a delete by query travel in the request URL (see [Security](#security-notes)) |
 
 - A failed call is never reported as an empty success: it throws `SolrConnectorException` (an incident, unless a
   retry handles it).
+- A connector task whose `outputParameter` mapping fails after Solr confirmed a write fails the task, and a job retry
+  writes again (see the table); only the delegates log such a failure and go on (ERR-9, see below).
 - The connector does not retry a failed request itself (a write may have been applied).
 - A call that runs into `request-timeout` is abandoned on the client side; Solr may still apply the write. The message
   says so for writes.
@@ -70,10 +73,11 @@ the call fails with a `SolrConnectorException` that says so). The connector talk
 10.1, Apache-2.0) over the JDK's HTTP client (`HttpJdkSolrClient`, javabin format) and brings, besides it, only
 `solr-api` (Apache-2.0). SolrJ's Jackson libraries, `jcl-over-slf4j`, `jakarta.ws.rs-api`,
 `swagger-annotations-jakarta` and `semver4j` are excluded. The connector's own code does not use Jackson. SolrJ needs
-it only for JSON requests and core admin answers, which the connector does not send, but **no test runs without
-Jackson**: the operaton-engine POM does not provide it, and every test classpath has it through the Spin JSON data
-format. So Jackson (`jackson-core`, `jackson-databind`, `jackson-annotations`, which the Spin data format brings) is
-needed on the classpath for `resultAs: json`; for the other operations that it is not needed is untested. If a
+it only for JSON requests and core admin answers, which the connector does not send. The
+Testcontainers tests run with Jackson (docker-java needs it, and the Spin JSON data format brings it); the build
+also runs the transport tests (add, atomic update, delete and query against a javabin stub, surefire execution
+`no-jackson`) with `jackson-core`, `jackson-databind` and `jackson-annotations` removed from the classpath. Jackson is
+needed for `resultAs: json`; no test runs the engine or a real Solr without it. If a
 `NoClassDefFoundError` for `com.fasterxml.jackson` appears, add Jackson as a dependency. Spring Boot 4.2 does not manage SolrJ, so the application gets the tested version.
 
 Register the plugin in `processEnginePlugins` (after `ConnectProcessEnginePlugin`):
@@ -187,7 +191,10 @@ Index a document, then change one field of it:
 ```
 
 Facets: `facetFields` (`status_s`) gives `facets` = `{status_s: {approved: 3, received: 1}}`, ordered by count;
-`facetQueries` (`amount_i:[100 TO *]`) gives `facetQueryCounts` = `{"amount_i:[100 TO *]": 3}`.
+`facetQueries` (`amount_i:[100 TO *]`) gives `facetQueryCounts` = `{"amount_i:[100 TO *]": 3}`. A facet query with a
+`key` local parameter (`{!key=cheap}...`) is refused, because Solr answers under the key; a `facets` or
+`facetQueryCounts` output is null unless `facetFields` or `facetQueries` is given (a delegate with `facetsVariable`
+and no `facetFields` fails before Solr is called).
 
 The same operations as `JavaDelegate`s, configured with `operaton:field` (the inputs below, plus one
 `<output>Variable` field per output that names the variable to set):
@@ -264,7 +271,7 @@ All operations take `connection` (name of the connection; default `default`, or 
 | `start` | query | number | `0` | Offset of the first document. |
 | `rows` | query | number | connection's `default-rows` | 0 to `max-rows`; `0` returns only counts and facets. |
 | `facetFields` | query | comma-separated text or list | none | Fields to count values of (`facet.field`); plain field names. |
-| `facetQueries` | query | text or list | none | Queries to count matches of (`facet.query`). |
+| `facetQueries` | query | text or list | none | Queries to count matches of (`facet.query`); no `key` local parameter. |
 | `facetLimit` | query | number | `100` | Values per facet field, 1 to 1000. Only with facets. |
 | `facetMinCount` | query | number | `1` | Smallest count a facet value needs to be listed. Only with facets. |
 | `resultFormat` | query | `documents`, `singleDocument` | `documents` | `singleDocument`: `result` is one map; zero or several matches fail (`rows` and `start` not allowed). |
@@ -383,6 +390,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+The connector and the Spring Boot starter run on every minor above; the example runs on the newest minor only.
+
 Solr servers, verified by the build with SolrJ 10.1.0 (Testcontainers, official `solr` images, standalone mode):
 
 | Solr | Verified with |
@@ -487,8 +496,8 @@ Design notes and best-guess decisions:
   instead, or put a proxy in front of Solr that terminates the other authentication (for example OIDC or SPNEGO) and
   give the connector the proxy's `https` URL with basic authentication or a client certificate for the proxy.
 - Dependencies: `solr-solrj` 10.1.0 and `solr-api` 10.1.0 (Apache-2.0). Excluded from SolrJ: its Jackson libraries
-  (used only by its JSON content writer and core-admin responses, which the connector does not use; the tests always
-  have Jackson on the classpath through the Spin JSON data format, so running without it is untested, see
+  (used only by its JSON content writer and core-admin responses, which the connector does not use; the transport tests
+  also run without Jackson, the Testcontainers tests have it through docker-java and the Spin JSON data format, see
   [Installation](#installation)), `jcl-over-slf4j` (would clash with Spring's commons logging bridge), and `jakarta.ws.rs-api`,
   `swagger-annotations-jakarta` and `semver4j` (annotations and helpers of `solr-api`'s generated V2 model, unused).
 - Fresh code; nothing copied from another project, so there is no NOTICE entry.

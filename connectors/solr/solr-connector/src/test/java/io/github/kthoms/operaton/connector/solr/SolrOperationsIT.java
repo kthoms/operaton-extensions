@@ -559,6 +559,27 @@ class SolrOperationsIT {
     }
 
     @Test
+    void idsThatAreNeitherTextNorNumberNorListAreRefused() {
+        assertThatThrownBy(() -> run(SolrOperation.DELETE, "ids", new String[] {p + "1"}))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("'ids' must be a text, a number or a list of ids");
+        assertThatThrownBy(() -> run(SolrOperation.DELETE, "ids", Map.of("id", p + "1")))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("'ids' must be a text, a number or a list of ids");
+    }
+
+    @Test
+    void aFacetQueryWithAKeyIsRefusedBeforeSolrIsCalled() {
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "facetQueries", "{!key=cheap}pages_i:[0 TO 10]"))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("'facetQueries' does not support the local parameter 'key'");
+        assertThatThrownBy(() -> run(
+                        SolrOperation.QUERY, "facetQueries", List.of("pages_i:[0 TO 10]", " {!term f=b_s key = k}x")))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("facet query 2");
+    }
+
+    @Test
     void deletesByQueryWithBoundParameters() {
         add(Map.of("id", p + "1", "owner_s", p + "alice"), Map.of("id", p + "2", "owner_s", p + "bob"));
 
