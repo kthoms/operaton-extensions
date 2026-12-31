@@ -130,7 +130,7 @@ public final class ElasticsearchOperations {
         if (document == null) {
             throw new ElasticsearchConnectorException("Input 'document' is required");
         }
-        String id = text(in.get(ID)) == null ? null : checkedId(text(in.get(ID)));
+        String id = text(in.get(ID)) == null ? null : checkedPathId(text(in.get(ID)));
         boolean createOnly = bool(CREATE_ONLY, in.get(CREATE_ONLY), false);
         if (createOnly && id == null) {
             throw new ElasticsearchConnectorException(
@@ -167,7 +167,7 @@ public final class ElasticsearchOperations {
 
     private Map<String, Object> get(ElasticsearchConnection c, Map<String, Object> in) {
         String index = index(c, in, true);
-        String id = checkedId(required(in, ID));
+        String id = checkedPathId(required(in, ID));
         boolean allowMissing = bool(ALLOW_MISSING, in.get(ALLOW_MISSING), false);
         boolean json = resultAsJson(in);
         GetRequest.Builder request = new GetRequest.Builder().index(index).id(id);
@@ -210,7 +210,7 @@ public final class ElasticsearchOperations {
 
     private Map<String, Object> update(ElasticsearchConnection c, Map<String, Object> in, Map<String, Object> ph) {
         String index = index(c, in, true);
-        String id = checkedId(required(in, ID));
+        String id = checkedPathId(required(in, ID));
         ObjectNode document = JsonValues.toObject(DOCUMENT, in.get(DOCUMENT), ph);
         ObjectNode script = JsonValues.toObject(SCRIPT, in.get(SCRIPT), ph);
         ObjectNode upsert = JsonValues.toObject(UPSERT, in.get(UPSERT), ph);
@@ -259,7 +259,7 @@ public final class ElasticsearchOperations {
     // ------------------------------------------------------------------ delete
 
     private Map<String, Object> delete(ElasticsearchConnection c, Map<String, Object> in, Map<String, Object> ph) {
-        String id = text(in.get(ID)) == null ? null : checkedId(text(in.get(ID)));
+        String id = text(in.get(ID)) == null ? null : checkedPathId(text(in.get(ID)));
         ObjectNode query = JsonValues.toObject(QUERY, in.get(QUERY), ph);
         if ((id == null) == (query == null)) {
             throw new ElasticsearchConnectorException(
@@ -738,7 +738,7 @@ public final class ElasticsearchOperations {
 
     /** Rejects a dot segment: any proxy or gateway in front of the cluster resolves it ("DELETE /idx/_doc/.." becomes "DELETE /idx/"). */
     private static void checkSegment(String segment) {
-        for (String part : segment.split(",", -1)) {
+        for (String part : segment.split("[,/]", -1)) {
             if (part.equals(".") || part.equals("..")) {
                 throw new ElasticsearchConnectorException(
                         "An id or index name must not be '.' or '..' (it would change the request path)");
@@ -766,6 +766,30 @@ public final class ElasticsearchOperations {
                     "An id must not be longer than " + MAX_ID_BYTES + " bytes (UTF-8), but has " + bytes + " bytes");
         }
         return id;
+    }
+
+    /**
+     * A document id that goes into the request path: {@link #checkedId} plus {@link #checkIdSegments}. A bulk
+     * {@code idField} value goes into the request body and only takes {@link #checkedId}.
+     */
+    private static String checkedPathId(String id) {
+        checkIdSegments(id);
+        return checkedId(id);
+    }
+
+    /**
+     * Defence in depth for a document id that a proxy in front of the cluster may decode ({@code %2F} to {@code /}):
+     * refuses a {@code .} or {@code ..} part between {@code /}, the only way out of the {@code /<index>/_doc/} prefix.
+     * Every other id stays legal (a {@code /}, a part starting with {@code _}, control characters: the id is
+     * percent-encoded as one segment). The message never echoes the id.
+     */
+    static void checkIdSegments(String id) {
+        for (String segment : id.split("/", -1)) {
+            if (segment.equals(".") || segment.equals("..")) {
+                throw new ElasticsearchConnectorException(
+                        "An id must not contain a '.' or '..' segment between '/' (it would change the request path)");
+            }
+        }
     }
 
     /** Path segment encoding; a comma stays one so that {@code a,b} still names two indices. */

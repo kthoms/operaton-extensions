@@ -232,6 +232,12 @@ A call that runs into `request-timeout` fails on the client side only: OpenSearc
 `_delete_by_query` or a bulk, and the retry of the job then runs it again next to it. Raise `request-timeout` for slow
 bulk loads and delete by query, and keep those calls repeatable.
 
+An id or an index name with a `.` or `..` part between `/` (`..`, `x/..`, `a/./b`) is rejected before any request and
+with a message that does not repeat it: a proxy in front of the cluster that decodes `%2F` would resolve it and change
+the path of the request. Every other id stays legal and is sent as one percent-encoded path segment: `/`, `,`, a
+leading or later `_` (`tenant/_default`), control characters and Unicode. A bulk `idField` value goes into the request
+body and only has the length limit below.
+
 An id longer than 512 bytes (UTF-8), the most OpenSearch accepts, is rejected before any request, in every operation
 that takes one (and for an `idField` of a bulk), so that a text output never carries more than that.
 
