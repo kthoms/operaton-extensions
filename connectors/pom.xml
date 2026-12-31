@@ -103,6 +103,7 @@
     <module>barcode</module>
     <module>couchdb</module>
     <module>jwt</module>
+    <module>solr</module>
     <!-- extensions:end -->
   </modules>
 </project>
