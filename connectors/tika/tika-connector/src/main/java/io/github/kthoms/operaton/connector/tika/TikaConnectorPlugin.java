@@ -83,7 +83,7 @@ public class TikaConnectorPlugin extends AbstractProcessEnginePlugin implements 
         this.parseTimeoutMillis = parseTimeoutMillis;
     }
 
-    /** The largest number of parses that run at the same time in this engine; default 4. */
+    /** The largest number of parses that run at the same time in this engine; default 4, 1 to 1000. */
     public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
         checkNotFrozen();
         this.maxConcurrentParses = maxConcurrentParses;

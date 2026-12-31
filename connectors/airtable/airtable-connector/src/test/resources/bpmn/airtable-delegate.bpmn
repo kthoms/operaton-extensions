@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_airtable-delegate" targetNamespace="http://operaton.org/extensions/airtable/test">
+  <bpmn:process id="at-delegate-upsert" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delegate-upsert"/>
+    <bpmn:serviceTask id="task-at-delegate-upsert" name="Call Airtable" operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+          <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+          <operaton:inputParameter name="fieldsToMergeOn">Email</operaton:inputParameter>
+          <operaton:inputParameter name="fields">{"Email":"ada@example.com","Name":"Ada"}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">attendee</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delegate-upsert"/>
+    <bpmn:sequenceFlow id="f1-at-delegate-upsert" sourceRef="start-at-delegate-upsert" targetRef="task-at-delegate-upsert"/>
+    <bpmn:sequenceFlow id="f2-at-delegate-upsert" sourceRef="task-at-delegate-upsert" targetRef="end-at-delegate-upsert"/>
+  </bpmn:process>
+  <bpmn:process id="at-delegate-list" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delegate-list"/>
+    <bpmn:serviceTask id="task-at-delegate-list" name="Call Airtable" operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">list</operaton:inputParameter>
+          <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="maxRecords">${maxRecords}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delegate-list"/>
+    <bpmn:sequenceFlow id="f1-at-delegate-list" sourceRef="start-at-delegate-list" targetRef="task-at-delegate-list"/>
+    <bpmn:sequenceFlow id="f2-at-delegate-list" sourceRef="task-at-delegate-list" targetRef="end-at-delegate-list"/>
+  </bpmn:process>
+  <bpmn:process id="at-delegate-get" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delegate-get"/>
+    <bpmn:serviceTask id="task-at-delegate-get" name="Call Airtable" operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get</operaton:inputParameter>
+          <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">${sessionId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delegate-get"/>
+    <bpmn:sequenceFlow id="f1-at-delegate-get" sourceRef="start-at-delegate-get" targetRef="task-at-delegate-get"/>
+    <bpmn:sequenceFlow id="f2-at-delegate-get" sourceRef="task-at-delegate-get" targetRef="end-at-delegate-get"/>
+  </bpmn:process>
+  <bpmn:process id="at-delegate-delete" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delegate-delete"/>
+    <bpmn:serviceTask id="task-at-delegate-delete" name="Call Airtable" operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">delete</operaton:inputParameter>
+          <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+          <operaton:inputParameter name="recordIds">${ids}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">removed</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delegate-delete"/>
+    <bpmn:sequenceFlow id="f1-at-delegate-delete" sourceRef="start-at-delegate-delete" targetRef="task-at-delegate-delete"/>
+    <bpmn:sequenceFlow id="f2-at-delegate-delete" sourceRef="task-at-delegate-delete" targetRef="end-at-delegate-delete"/>
+  </bpmn:process>
+  <bpmn:process id="at-delegate-token" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delegate-token"/>
+    <bpmn:serviceTask id="task-at-delegate-token" name="Call Airtable" operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get</operaton:inputParameter>
+          <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">recSESSION0000001</operaton:inputParameter>
+          <operaton:inputParameter name="token">MARKER-secret</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delegate-token"/>
+    <bpmn:sequenceFlow id="f1-at-delegate-token" sourceRef="start-at-delegate-token" targetRef="task-at-delegate-token"/>
+    <bpmn:sequenceFlow id="f2-at-delegate-token" sourceRef="task-at-delegate-token" targetRef="end-at-delegate-token"/>
+  </bpmn:process>
+  <bpmn:process id="at-delegate-baseid" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delegate-baseid"/>
+    <bpmn:serviceTask id="task-at-delegate-baseid" name="Call Airtable" operaton:class="io.github.kthoms.operaton.connector.airtable.delegate.AirtableDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get</operaton:inputParameter>
+          <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">recSESSION0000001</operaton:inputParameter>
+          <operaton:inputParameter name="baseId">appOTHERBASE00001</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delegate-baseid"/>
+    <bpmn:sequenceFlow id="f1-at-delegate-baseid" sourceRef="start-at-delegate-baseid" targetRef="task-at-delegate-baseid"/>
+    <bpmn:sequenceFlow id="f2-at-delegate-baseid" sourceRef="task-at-delegate-baseid" targetRef="end-at-delegate-baseid"/>
+  </bpmn:process>
+</bpmn:definitions>

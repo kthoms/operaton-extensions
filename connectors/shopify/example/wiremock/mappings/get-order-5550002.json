@@ -1,0 +1,160 @@
+{
+  "priority": 5,
+  "scenarioName": "order-5550002",
+  "requiredScenarioState": "restored",
+  "request": {
+    "method": "POST",
+    "url": "/admin/api/2026-10/graphql.json",
+    "headers": {
+      "X-Shopify-Access-Token": {
+        "equalTo": "demo-admin-api-token"
+      }
+    },
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": {
+          "expression": "$.query",
+          "contains": "query GetOrder("
+        }
+      },
+      {
+        "matchesJsonPath": {
+          "expression": "$.variables.id",
+          "equalTo": "gid://shopify/Order/5550002"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "data": {
+        "order": {
+          "id": "gid://shopify/Order/5550002",
+          "name": "#1002",
+          "email": "ada@analytical-engines.example",
+          "phone": null,
+          "createdAt": "2026-11-02T09:15:00Z",
+          "updatedAt": "2026-11-02T09:15:01Z",
+          "processedAt": "2026-11-02T09:15:00Z",
+          "cancelledAt": null,
+          "closed": false,
+          "confirmed": true,
+          "test": false,
+          "displayFinancialStatus": "PAID",
+          "displayFulfillmentStatus": "UNFULFILLED",
+          "tags": [],
+          "note": null,
+          "currencyCode": "EUR",
+          "totalPriceSet": {
+            "shopMoney": {
+              "amount": "59.80",
+              "currencyCode": "EUR"
+            }
+          },
+          "customer": {
+            "id": "gid://shopify/Customer/7770001",
+            "displayName": "Ada Lovelace",
+            "defaultEmailAddress": {
+              "emailAddress": "ada@analytical-engines.example"
+            }
+          },
+          "shippingAddress": {
+            "name": "Ada Lovelace",
+            "address1": "12 St James's Square",
+            "address2": null,
+            "city": "London",
+            "provinceCode": null,
+            "zip": "SW1Y 4JH",
+            "countryCodeV2": "GB"
+          },
+          "lineItems": {
+            "nodes": [
+              {
+                "id": "gid://shopify/LineItem/6610001",
+                "title": "Engine mug",
+                "quantity": 2,
+                "sku": "MUG-ENGINE",
+                "variant": {
+                  "id": "gid://shopify/ProductVariant/4410001",
+                  "inventoryItem": {
+                    "id": "gid://shopify/InventoryItem/3310001"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/LineItem/6610002",
+                "title": "Punch card coaster",
+                "quantity": 1,
+                "sku": "COASTER-PUNCH",
+                "variant": {
+                  "id": "gid://shopify/ProductVariant/4410002",
+                  "inventoryItem": {
+                    "id": "gid://shopify/InventoryItem/3310002"
+                  }
+                }
+              }
+            ]
+          },
+          "fulfillmentOrders": {
+            "nodes": [
+              {
+                "id": "gid://shopify/FulfillmentOrder/8810002",
+                "status": "OPEN",
+                "assignedLocation": {
+                  "location": {
+                    "id": "gid://shopify/Location/9910001"
+                  }
+                },
+                "lineItems": {
+                  "nodes": [
+                    {
+                      "id": "gid://shopify/FulfillmentOrderLineItem/2210001",
+                      "remainingQuantity": 2,
+                      "lineItem": {
+                        "id": "gid://shopify/LineItem/6610001",
+                        "sku": "MUG-ENGINE",
+                        "variant": {
+                          "inventoryItem": {
+                            "id": "gid://shopify/InventoryItem/3310001"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "id": "gid://shopify/FulfillmentOrderLineItem/2210002",
+                      "remainingQuantity": 1,
+                      "lineItem": {
+                        "id": "gid://shopify/LineItem/6610002",
+                        "sku": "COASTER-PUNCH",
+                        "variant": {
+                          "inventoryItem": {
+                            "id": "gid://shopify/InventoryItem/3310002"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "extensions": {
+        "cost": {
+          "requestedQueryCost": 10,
+          "actualQueryCost": 10,
+          "throttleStatus": {
+            "maximumAvailable": 2000.0,
+            "currentlyAvailable": 1990,
+            "restoreRate": 100.0
+          }
+        }
+      }
+    }
+  }
+}

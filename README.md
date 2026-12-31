@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 78 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 80 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -51,6 +51,7 @@ yet shows its status, "Incubating".
 |---|---|---|---|
 | [Agent2Agent (A2A)](connectors/a2a/README.md) | Calls remote agents over the Agent2Agent (A2A) protocol from BPMN service tasks and exposes selected processes as A2A agents. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [AI LLM connector](connectors/ai-llm/README.md) | Calls large language models from BPMN processes - prompts, schema-validated structured extraction and a bounded tool-calling agent, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [Airtable connector](connectors/airtable/README.md) | Creates, reads, updates, upserts, deletes and lists Airtable records from BPMN service tasks, with a personal access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | Incubating |
 | [Amazon EventBridge connector](connectors/aws-eventbridge/README.md) | Puts events on Amazon EventBridge buses from BPMN after the engine transaction commits and schedules one-off EventBridge Scheduler invocations. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Amazon Kinesis connector](connectors/aws-kinesis/README.md) | Puts records to Amazon Kinesis Data Streams from BPMN after the engine transaction commits and starts processes or correlates messages from stream records. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [AMQP connector](connectors/amqp/README.md) | Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -114,6 +115,7 @@ yet shows its status, "Incubating".
 | [Salesforce connector](connectors/salesforce/README.md) | Creates, updates, upserts, reads, queries and deletes Salesforce records from BPMN service tasks, authenticating with OAuth 2.0 client credentials or the JWT bearer flow. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [ServiceNow connector](connectors/servicenow/README.md) | Creates, reads, updates, deletes and queries ServiceNow records (incidents, requests, change requests) through the Table API from BPMN processes, with basic authentication or OAuth 2.0. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SFTP Connector](connectors/sftp/README.md) | Transfer, list, move and delete files on SFTP servers from BPMN processes and start processes from files that arrive on a server. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [Shopify connector](connectors/shopify/README.md) | Reads and updates Shopify orders, products, customers and inventory through the Admin GraphQL API from BPMN service tasks, creates fulfillments and verifies webhook HMAC signatures. | 2.0, 2.1, 2.2 | Incubating |
 | [SMB Connector](connectors/smb/README.md) | Read, write, list, move and delete files on SMB network shares from BPMN processes and start processes from files that arrive on a share. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SMS connector](connectors/sms/README.md) | Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Spreadsheet connector](connectors/spreadsheet/README.md) | Read CSV and XLSX files into lists of maps and write them back in service tasks, with typed columns, header mapping and limits against hostile files. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

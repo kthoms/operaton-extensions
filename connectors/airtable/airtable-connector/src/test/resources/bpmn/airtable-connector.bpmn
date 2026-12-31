@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_airtable-connector" targetNamespace="http://operaton.org/extensions/airtable/test">
+  <bpmn:process id="at-create" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-create"/>
+    <bpmn:serviceTask id="task-at-create" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="fields"><operaton:map><operaton:entry key="Email">${email}</operaton:entry><operaton:entry key="Name">${name}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="typecast">true</operaton:inputParameter>
+            <operaton:outputParameter name="attendeeId">${recordId}</operaton:outputParameter>
+            <operaton:outputParameter name="attendeeStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-create"/>
+    <bpmn:sequenceFlow id="f1-at-create" sourceRef="start-at-create" targetRef="task-at-create"/>
+    <bpmn:sequenceFlow id="f2-at-create" sourceRef="task-at-create" targetRef="end-at-create"/>
+  </bpmn:process>
+  <bpmn:process id="at-upsert" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-upsert"/>
+    <bpmn:serviceTask id="task-at-upsert" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="fieldsToMergeOn">Email</operaton:inputParameter>
+            <operaton:inputParameter name="fields"><operaton:map><operaton:entry key="Email">${email}</operaton:entry><operaton:entry key="Name">${name}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="attendeeId">${recordId}</operaton:outputParameter>
+            <operaton:outputParameter name="attendeeCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-upsert"/>
+    <bpmn:sequenceFlow id="f1-at-upsert" sourceRef="start-at-upsert" targetRef="task-at-upsert"/>
+    <bpmn:sequenceFlow id="f2-at-upsert" sourceRef="task-at-upsert" targetRef="end-at-upsert"/>
+  </bpmn:process>
+  <bpmn:process id="at-get" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-get"/>
+    <bpmn:serviceTask id="task-at-get" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">get</operaton:inputParameter>
+            <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${sessionId}</operaton:inputParameter>
+            <operaton:outputParameter name="capacity">${fields.Capacity}</operaton:outputParameter>
+            <operaton:outputParameter name="sessionJson">${fieldsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-get"/>
+    <bpmn:sequenceFlow id="f1-at-get" sourceRef="start-at-get" targetRef="task-at-get"/>
+    <bpmn:sequenceFlow id="f2-at-get" sourceRef="task-at-get" targetRef="end-at-get"/>
+  </bpmn:process>
+  <bpmn:process id="at-list" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-list"/>
+    <bpmn:serviceTask id="task-at-list" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">list</operaton:inputParameter>
+            <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+            <operaton:inputParameter name="match"><operaton:map><operaton:entry key="Name">${sessionName}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">1</operaton:inputParameter>
+            <operaton:outputParameter name="found">${recordCount}</operaton:outputParameter>
+            <operaton:outputParameter name="foundId">${recordCount &gt; 0 ? records[0].id : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-list"/>
+    <bpmn:sequenceFlow id="f1-at-list" sourceRef="start-at-list" targetRef="task-at-list"/>
+    <bpmn:sequenceFlow id="f2-at-list" sourceRef="task-at-list" targetRef="end-at-list"/>
+  </bpmn:process>
+  <bpmn:process id="at-update" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-update"/>
+    <bpmn:serviceTask id="task-at-update" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${attendeeId}</operaton:inputParameter>
+            <operaton:inputParameter name="fields"><operaton:map><operaton:entry key="Status">Confirmed</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="updatedId">${recordId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-update"/>
+    <bpmn:sequenceFlow id="f1-at-update" sourceRef="start-at-update" targetRef="task-at-update"/>
+    <bpmn:sequenceFlow id="f2-at-update" sourceRef="task-at-update" targetRef="end-at-update"/>
+  </bpmn:process>
+  <bpmn:process id="at-delete" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-delete"/>
+    <bpmn:serviceTask id="task-at-delete" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">delete</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${attendeeId}</operaton:inputParameter>
+            <operaton:outputParameter name="deletedCount">${recordCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-delete"/>
+    <bpmn:sequenceFlow id="f1-at-delete" sourceRef="start-at-delete" targetRef="task-at-delete"/>
+    <bpmn:sequenceFlow id="f2-at-delete" sourceRef="task-at-delete" targetRef="end-at-delete"/>
+  </bpmn:process>
+  <bpmn:process id="at-invalid" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-invalid"/>
+    <bpmn:serviceTask id="task-at-invalid" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="table">Attendees</operaton:inputParameter>
+            <operaton:inputParameter name="fields"><operaton:map><operaton:entry key="Email">${email}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">INVALID_VALUE_FOR_COLUMN</operaton:inputParameter>
+            <operaton:outputParameter name="attendeeId">${recordId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-invalid"/>
+    <bpmn:sequenceFlow id="f1-at-invalid" sourceRef="start-at-invalid" targetRef="task-at-invalid"/>
+    <bpmn:sequenceFlow id="f2-at-invalid" sourceRef="task-at-invalid" targetRef="end-at-invalid"/>
+    <bpmn:boundaryEvent id="error-at-invalid" attachedToRef="task-at-invalid">
+      <bpmn:errorEventDefinition errorRef="Error_invalid"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endError-at-invalid"/>
+    <bpmn:sequenceFlow id="f3-at-invalid" sourceRef="error-at-invalid" targetRef="endError-at-invalid"/>
+  </bpmn:process>
+  <bpmn:process id="at-get-wide" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-at-get-wide"/>
+    <bpmn:serviceTask id="task-at-get-wide" name="Call Airtable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">get</operaton:inputParameter>
+            <operaton:inputParameter name="table">Sessions</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${sessionId}</operaton:inputParameter>
+            <operaton:inputParameter name="account">wide</operaton:inputParameter>
+            <operaton:outputParameter name="wideId">${recordId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>airtable</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-at-get-wide"/>
+    <bpmn:sequenceFlow id="f1-at-get-wide" sourceRef="start-at-get-wide" targetRef="task-at-get-wide"/>
+    <bpmn:sequenceFlow id="f2-at-get-wide" sourceRef="task-at-get-wide" targetRef="end-at-get-wide"/>
+  </bpmn:process>
+  <bpmn:error id="Error_invalid" name="invalid" errorCode="INVALID_VALUE_FOR_COLUMN"/>
+</bpmn:definitions>

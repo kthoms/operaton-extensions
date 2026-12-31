@@ -42,6 +42,9 @@ public record Settings(
     /** Default of {@code parseTimeoutMillis}: 30 seconds (the default of the tika connector). */
     public static final long DEFAULT_PARSE_TIMEOUT_MILLIS = 30_000;
 
+    /** Largest accepted {@code maxConcurrentParses}; close() releases extra permits to wake waiters. */
+    public static final int MAX_CONCURRENT_PARSES_LIMIT = 1000;
+
     /** Default of {@code maxConcurrentParses} (the default of the tika connector). */
     public static final int DEFAULT_MAX_CONCURRENT_PARSES = 4;
 
@@ -130,9 +133,9 @@ public record Settings(
             throw new IllegalArgumentException(
                     "parseTimeoutMillis must be positive, got %d".formatted(parseTimeoutMillis));
         }
-        if (maxConcurrentParses < 1) {
-            throw new IllegalArgumentException(
-                    "maxConcurrentParses must be positive, got %d".formatted(maxConcurrentParses));
+        if (maxConcurrentParses < 1 || maxConcurrentParses > MAX_CONCURRENT_PARSES_LIMIT) {
+            throw new IllegalArgumentException("maxConcurrentParses must be between 1 and %d, got %d"
+                    .formatted(MAX_CONCURRENT_PARSES_LIMIT, maxConcurrentParses));
         }
     }
 
