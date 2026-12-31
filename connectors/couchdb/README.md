@@ -449,10 +449,12 @@ its data in memory (`tmpfs`).
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; nothing ported. The connector uses the JDK HTTP client and Jackson (which the engine provides)
-  instead of a CouchDB client library, so that it adds no HTTP stack and no second Jackson to the engine's class path.
-  The Connect plumbing (`CouchDbConnectors`, `connect/*`), `TlsContexts`, `CappedBody` and `JsonValues` follow the
-  [OpenSearch connector](../opensearch/) of this repository, from which they were copied and renamed.
+- Provenance: only `internal/LongText` (reduced: the limit check and `fits`) is ported from CIB seven connect/ai-agent
+  `AgentResponseImpl` (Apache-2.0, via connectors/neo4j, copied from its `internal/LongText.java`), see `NOTICE`, the
+  root `NOTICE` and `origin.yml`. `CouchDbConnectors`, `connect/*`, `TlsContexts`, `CappedBody` and `JsonValues` are
+  copied from connectors/opensearch of this repository. The rest is written for this connector.
+  The connector uses the JDK HTTP client and Jackson (which the engine provides) instead of a CouchDB client library,
+  so that it adds no HTTP stack and no second Jackson to the engine's class path.
 - The Connect SPI creates connectors with `ServiceLoader`, so they cannot receive configuration. `CouchDbConnectors` is
   the one static, thread-safe holder, keyed by engine name, filled by `CouchDbConnectorPlugin`.
 - No delegates (as in the OpenSearch connector): the connector ids cover the use, and a delegate can be written in a few

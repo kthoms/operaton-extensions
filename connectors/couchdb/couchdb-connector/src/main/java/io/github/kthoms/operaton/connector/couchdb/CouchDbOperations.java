@@ -879,6 +879,8 @@ public final class CouchDbOperations {
         }
         String text = value.toString().trim().toLowerCase(Locale.ROOT);
         if (text.equals("json")) {
+            // before the request: a missing Spin must not fail a step after its read or view already ran
+            SpinJson.requireAvailable();
             return true;
         }
         if (text.equals("map")) {
