@@ -1,0 +1,19 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/v0/appA1b2C3d4E5f6G7/Sessions"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "records": []
+    }
+  },
+  "metadata": {
+    "description": "Walkthrough 2: any other session name finds no record"
+  }
+}

@@ -157,7 +157,7 @@ Spring Boot properties under `operaton.extensions.connector.e-invoice`; the plug
 | `max-xml-elements` | integer | `1000000` | The largest number of elements in an invoice XML; at least 1 (`setMaxXmlElements`). |
 | `max-lines` | integer | `10000` | The largest number of invoice lines read or written; at least 1 (`setMaxLines`). |
 | `parse-timeout` | duration | `30s` | The longest a read, a validation or the embedding in a base PDF may take, waiting for a free parse slot included; longer fails the call and cancels the parse. Minimum 1 ms. Give a unit in the Spring property (`30s`, `2m`); a bare number is milliseconds (plugin: `setParseTimeoutMillis`, always milliseconds). |
-| `max-concurrent-parses` | integer | `4` | Largest number of such parses that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. A parse that ignores the cancellation keeps its slot until it ends. Minimum 1 (`setMaxConcurrentParses`). Keep `parse-timeout` below the job's lock duration: the slot wait holds the job. |
+| `max-concurrent-parses` | integer | `4` | Largest number of such parses that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. A parse that ignores the cancellation keeps its slot until it ends. Range 1 to 1000 (`setMaxConcurrentParses`; a value outside it stops the engine at startup). Keep `parse-timeout` below the job's lock duration: the slot wait holds the job. |
 
 ## Compatibility
 

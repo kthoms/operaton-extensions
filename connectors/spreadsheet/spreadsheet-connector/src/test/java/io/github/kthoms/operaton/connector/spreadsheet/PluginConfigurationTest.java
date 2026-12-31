@@ -120,14 +120,17 @@ class PluginConfigurationTest {
                 p -> p.setParseTimeoutMillis(0),
                 p -> p.setParseTimeoutMillis(-1),
                 p -> p.setMaxConcurrentParses(0),
-                p -> p.setMaxConcurrentParses(-3));
+                p -> p.setMaxConcurrentParses(-3),
+                p -> p.setMaxConcurrentParses(1001),
+                p -> p.setMaxConcurrentParses(Integer.MAX_VALUE));
         for (int i = 0; i < invalid.size(); i++) {
             SpreadsheetConnectorPlugin plugin = new SpreadsheetConnectorPlugin();
             invalid.get(i).accept(plugin);
             assertThatThrownBy(plugin::getService)
                     .as("invalid setting #%d", i)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("must be positive");
+                    .hasMessageMatching(
+                            "(?s).*(must be positive|maxConcurrentParses must be between 1 and 1000, got .*).*");
         }
     }
 }

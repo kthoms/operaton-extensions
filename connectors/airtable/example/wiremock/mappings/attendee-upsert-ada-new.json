@@ -1,0 +1,48 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "PATCH",
+    "url": "/v0/appA1b2C3d4E5f6G7/Attendees",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.performUpsert"
+      },
+      {
+        "matchesJsonPath": {
+          "expression": "$.records[0].fields.Email",
+          "equalTo": "ada@analytical-engines.example"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "createdRecords": [
+        "recATTENDEE000001"
+      ],
+      "updatedRecords": [],
+      "records": [
+        {
+          "id": "recATTENDEE000001",
+          "createdTime": "2026-01-15T10:00:00.000Z",
+          "fields": {
+            "Email": "ada@analytical-engines.example",
+            "Session": [
+              "recSESSION0000001"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "description": "Walkthrough 1: Ada's first registration creates the attendee"
+  },
+  "scenarioName": "ada-registration",
+  "requiredScenarioState": "Started",
+  "newScenarioState": "registered"
+}
