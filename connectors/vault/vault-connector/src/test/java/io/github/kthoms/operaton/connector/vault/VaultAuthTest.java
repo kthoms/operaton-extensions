@@ -20,6 +20,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -390,5 +391,142 @@ class VaultAuthTest {
                 .hasMessage("Vault AppRole login at auth/approle (connection 'default') failed with HTTP 400: invalid"
                         + " role or secret ID")
                 .hasMessageNotContaining("secret-id-1");
+    }
+
+    @Test
+    void aFailedLoginFreesTheLockForTheNextCall() throws Exception {
+        fake.on("/v1/auth/approle/login", 400, "{\"errors\":[\"invalid role or secret ID\"]}");
+        VaultAuth auth = auth();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            // the lock is reentrant, so the second call must come from another thread to prove it was released
+            Future<String> failing = pool.submit(() -> auth.token(deadline()));
+            assertThatThrownBy(() -> failing.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(VaultApiException.class);
+
+            fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}");
+            Future<String> next = pool.submit(() -> auth.token(Instant.now().plusSeconds(5)));
+            assertThat(next.get(10, TimeUnit.SECONDS)).isEqualTo("hvs.one");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(logins()).isEqualTo(2);
+    }
+
+    @Test
+    void concurrentRefusedCallsShareOneTokenCheckAndOneRelogin() throws Exception {
+        sequentialLogins();
+        fake.on("/v1/auth/token/revoke-self", 204, "");
+        fake.on("/v1/auth/token/lookup-self", exchange -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] bytes = "{\"errors\":[\"permission denied\"]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(403, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        VaultAuth auth = auth();
+        String stale = auth.token(deadline());
+        int threads = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<String>> renewed = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                renewed.add(pool.submit(() -> {
+                    start.await();
+                    return auth.renewAfterRefusal(stale, deadline());
+                }));
+            }
+            start.countDown();
+            for (Future<String> token : renewed) {
+                assertThat(token.get(30, TimeUnit.SECONDS)).isEqualTo("hvs.t2");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        // the waiters decide again inside the lock and find the newer token: one check, one login, one revocation
+        assertThat(count("/v1/auth/token/lookup-self")).isEqualTo(1);
+        assertThat(logins()).isEqualTo(2);
+        assertThat(revoked()).containsExactly("hvs.t1");
+    }
+
+    @Test
+    void aWaiterThatIsInterruptedFailsAndKeepsTheInterruptFlag() throws Exception {
+        CountDownLatch answer = new CountDownLatch(1);
+        fake.on(
+                "/v1/auth/approle/login",
+                heldUntil(answer, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}"));
+        VaultAuth auth = auth();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        AtomicReference<Boolean> flag = new AtomicReference<>();
+        try {
+            Future<String> first = pool.submit(() -> auth.token(deadline()));
+            awaitRequest("/v1/auth/approle/login");
+            Thread waiter = new Thread(() -> {
+                try {
+                    auth.token(deadline());
+                } catch (RuntimeException e) {
+                    failure.set(e);
+                }
+                flag.set(Thread.currentThread().isInterrupted());
+            });
+            waiter.start();
+            Thread.sleep(200); // let it block on the lock; an interrupt before the wait begins fails the same way
+            waiter.interrupt();
+            waiter.join(10_000);
+
+            assertThat(waiter.isAlive()).isFalse();
+            assertThat(failure.get())
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessage("Interrupted while waiting for the AppRole login of Vault connection 'default'");
+            assertThat(flag.get()).isTrue();
+            answer.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo("hvs.one");
+        } finally {
+            answer.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aFailedLoginIsNotSharedEachWaitingCallTriesItsOwn() throws Exception {
+        fake.on("/v1/auth/approle/login", exchange -> {
+            try {
+                Thread.sleep(150);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] bytes = "{\"errors\":[\"invalid role or secret ID\"]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(400, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        VaultAuth auth = auth();
+        int threads = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<String>> calls = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    return auth.token(deadline());
+                }));
+            }
+            start.countDown();
+            for (Future<String> call : calls) {
+                assertThatThrownBy(() -> call.get(30, TimeUnit.SECONDS)).hasCauseInstanceOf(VaultApiException.class);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        // documented behaviour (README): a failed login is not cached, every call that waited logs in itself
+        assertThat(logins()).isEqualTo(threads);
     }
 }

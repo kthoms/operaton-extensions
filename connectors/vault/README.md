@@ -274,7 +274,8 @@ Consequences for modelling:
   login: the job executor threads wait for it, each no longer than its own `max-call-duration`. A call whose deadline passes while another
   call's login is still running fails with `waiting for the AppRole login of another call would exceed
   max-call-duration <duration>` (or `the token check and re-login`), and the job executor retries it. A call whose
-  token is still valid never waits for another call's login.
+  token has not yet reached its refresh time (four fifths of the lease) never waits for another call's login. A failed
+  login is not cached: each call that waited tries its own login, bounded by its own deadline.
 - Every AppRole login uses the secret id once. Give the role `secret_id_num_uses=0` (unlimited) or enough uses for the
   logins of all engine nodes over the secret id's lifetime (one per lease, plus one per invalid token); with
   `secret_id_num_uses=1` the connector can log in once only. The token's default policy must allow
@@ -355,7 +356,7 @@ Spring Boot properties, prefix `operaton.extensions.connector.vault`. The plain 
 | `connections.<name>.connect-timeout` | `5s` | TCP/TLS connect timeout, 100 ms up to `request-timeout`. |
 | `connections.<name>.request-timeout` | `10s` | Deadline of one request including the whole answer body, 100 ms to 2 min. |
 | `connections.<name>.string-variable-limit` | `2000` | The longest `ciphertext`, `signature` or `hmac` text a call may return, 1 to 4000 (validated at startup). 2000 is the string variable width on Oracle, 4000 on the other databases; set a larger value only when no engine database is Oracle. |
-| `connections.<name>.max-call-duration` | `30s` | Deadline of a whole connector call (AppRole login, re-login with its token check and revocation, metadata read of a check-and-set delete), from `request-timeout` up to 4 min. |
+| `connections.<name>.max-call-duration` | `30s` | Deadline of a whole connector call (AppRole login, re-login with its token check and revocation, the wait for another call's login, metadata read of a check-and-set delete), from `request-timeout` up to 4 min. |
 
 Credentials come from the configuration only (environment variables, a secret store of the platform), never from
 process variables. With AppRole the connector logs in at the first call, caches the token and logs in again after four
