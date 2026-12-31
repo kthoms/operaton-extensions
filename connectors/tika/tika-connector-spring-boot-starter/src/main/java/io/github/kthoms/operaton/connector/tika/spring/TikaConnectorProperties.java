@@ -26,7 +26,7 @@ public class TikaConnectorProperties {
     /** The longest a parse may take; a longer parse fails the call. */
     private Duration parseTimeout = Duration.ofMillis(TikaService.Settings.DEFAULT_PARSE_TIMEOUT_MILLIS);
 
-    /** The largest number of parses that run at the same time. */
+    /** The largest number of parses that run at the same time, 1 to 1000. */
     private int maxConcurrentParses = TikaService.Settings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     /** The largest number of metadata fields one extraction may return. */
