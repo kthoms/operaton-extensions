@@ -3,7 +3,7 @@
 #
 #   tools/new-extension.sh plugin <name> ["Title"]
 #   tools/new-extension.sh connector <name> ["Title"]
-#   tools/new-extension.sh client <js|python|go|rust|dotnet|bash> ["Title"]
+#   tools/new-extension.sh client <js|python|go|rust|dotnet|bash|php|ruby> ["Title"]
 #   tools/new-extension.sh client <java-rest|js-rest|python-rest|rust-rest|dotnet-rest> ["Title"]
 #
 # Java extensions (plugin, connector, client java-rest) get the full template (artifact with a plugin class, Spring
@@ -28,8 +28,8 @@ case "$KIND" in
   plugin | connector) KINDS="${KIND}s" ;;
   client)
     KINDS=clients
-    [[ "$NAME" =~ ^(js|python|go|rust|dotnet|bash|java-rest|js-rest|python-rest|rust-rest|dotnet-rest)$ ]] ||
-      { echo "error: a client is js, python, go, rust, dotnet or bash (external task client), or java-rest, js-rest, python-rest, rust-rest or dotnet-rest (REST API client)" >&2; exit 2; }
+    [[ "$NAME" =~ ^(js|python|go|rust|dotnet|bash|php|ruby|java-rest|js-rest|python-rest|rust-rest|dotnet-rest)$ ]] ||
+      { echo "error: a client is js, python, go, rust, dotnet, bash, php or ruby (external task client), or java-rest, js-rest, python-rest, rust-rest or dotnet-rest (REST API client)" >&2; exit 2; }
     ;;
   *) usage ;;
 esac
@@ -95,7 +95,7 @@ done
 find "$TARGET" -type f | while read -r file; do substitute "$file"; done
 
 if [[ "$JAVA" == false ]]; then
-  case "${NAME%-rest}" in js) BUILD=npm ;; python) BUILD=python ;; go) BUILD=go ;; rust) BUILD=cargo ;; dotnet) BUILD=dotnet ;; bash) BUILD=bash ;; esac
+  case "${NAME%-rest}" in js) BUILD=npm ;; python) BUILD=python ;; go) BUILD=go ;; rust) BUILD=cargo ;; dotnet) BUILD=dotnet ;; bash) BUILD=bash ;; php) BUILD=composer ;; ruby) BUILD=ruby ;; esac
   sed -i.bak "s/^buildSystem: .*/buildSystem: $BUILD/" "$TARGET/extension.yml" && rm -f "$TARGET/extension.yml.bak"
 fi
 

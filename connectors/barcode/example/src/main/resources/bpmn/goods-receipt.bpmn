@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_goods_receipt" targetNamespace="http://operaton.org/extensions/barcode-example">
+  <bpmn:process id="goods-receipt" name="Goods receipt" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="palletArrived" name="Pallet arrived">
+      <bpmn:outgoing>flowToRead</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flowToRead" sourceRef="palletArrived" targetRef="readShippingLabel"/>
+    <!-- The photo of the supplier's shipping label (a file variable) is searched for a GS1-128, GS1 DataMatrix or GS1
+         QR Code. The element map is kept as the JSON object value labelElements (Cockpit shows it); the SSCC (00) and
+         the purchase order number (400) are copied into string variables for the gateway and the tasks. A label that
+         has no barcode, or a barcode that is not GS1, is not an error: found or gs1 is false and the SSCC stays
+         empty. -->
+    <bpmn:serviceTask id="readShippingLabel" name="Read shipping label">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="image">${shippingLabel}</operaton:inputParameter>
+            <operaton:inputParameter name="formats">CODE_128, DATA_MATRIX, QR_CODE</operaton:inputParameter>
+            <operaton:inputParameter name="gs1ElementsVariable">labelElements</operaton:inputParameter>
+            <operaton:outputParameter name="labelFound">${found}</operaton:outputParameter>
+            <operaton:outputParameter name="labelText">${found and gs1 ? gs1Text : text}</operaton:outputParameter>
+            <operaton:outputParameter name="sscc">${found and gs1 ? gs1Elements['00'] : null}</operaton:outputParameter>
+            <operaton:outputParameter name="orderNumber">${found and gs1 ? gs1Elements['400'] : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>barcode-decode</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToRead</bpmn:incoming>
+      <bpmn:outgoing>flowToSsccKnown</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToSsccKnown" sourceRef="readShippingLabel" targetRef="ssccKnown"/>
+    <bpmn:exclusiveGateway id="ssccKnown" name="SSCC read?" default="flowSsccUnknown">
+      <bpmn:incoming>flowToSsccKnown</bpmn:incoming>
+      <bpmn:outgoing>flowSsccRead</bpmn:outgoing>
+      <bpmn:outgoing>flowSsccUnknown</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flowSsccRead" name="yes" sourceRef="ssccKnown" targetRef="ssccJoin">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${sscc != null}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowSsccUnknown" name="no" sourceRef="ssccKnown" targetRef="enterSscc"/>
+    <!-- The goods-receipt clerk types the SSCC and the order number from the printed label. -->
+    <bpmn:userTask id="enterSscc" name="Enter SSCC from label" operaton:candidateGroups="goods-receipt">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="sscc" label="SSCC (18 digits)" type="string">
+            <operaton:validation>
+              <operaton:constraint name="required"/>
+              <operaton:constraint name="minlength" config="18"/>
+              <operaton:constraint name="maxlength" config="18"/>
+            </operaton:validation>
+          </operaton:formField>
+          <operaton:formField id="orderNumber" label="Purchase order number" type="string"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowSsccUnknown</bpmn:incoming>
+      <bpmn:outgoing>flowEnteredToJoin</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowEnteredToJoin" sourceRef="enterSscc" targetRef="ssccJoin"/>
+    <bpmn:exclusiveGateway id="ssccJoin">
+      <bpmn:incoming>flowSsccRead</bpmn:incoming>
+      <bpmn:incoming>flowEnteredToJoin</bpmn:incoming>
+      <bpmn:outgoing>flowToPrint</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flowToPrint" sourceRef="ssccJoin" targetRef="printPalletLabel"/>
+    <!-- The warehouse's own pallet label: a GS1 DataMatrix with the SSCC (00) and the storage bin in the company
+         internal AI (91), as a PNG file variable for the label printer. A wrong SSCC (not 18 digits) fails the step
+         with the reason; the clerk's form already asks for 18 characters. -->
+    <bpmn:serviceTask id="printPalletLabel" name="Create pallet label">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="format">DATA_MATRIX</operaton:inputParameter>
+            <operaton:inputParameter name="gs1">true</operaton:inputParameter>
+            <operaton:inputParameter name="content">(00)${sscc}(91)${storageBin}</operaton:inputParameter>
+            <operaton:inputParameter name="width">300</operaton:inputParameter>
+            <operaton:inputParameter name="height">300</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">pallet-${sscc}.png</operaton:inputParameter>
+            <operaton:inputParameter name="imageVariable">palletLabel</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>barcode-encode</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToPrint</bpmn:incoming>
+      <bpmn:outgoing>flowToPutAway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToPutAway" sourceRef="printPalletLabel" targetRef="putAway"/>
+    <bpmn:userTask id="putAway" name="Put pallet away" operaton:candidateGroups="warehouse">
+      <bpmn:incoming>flowToPutAway</bpmn:incoming>
+      <bpmn:outgoing>flowToStored</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowToStored" sourceRef="putAway" targetRef="palletStored"/>
+    <bpmn:endEvent id="palletStored" name="Pallet stored">
+      <bpmn:incoming>flowToStored</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_goods_receipt">
+    <bpmndi:BPMNPlane id="BPMNPlane_goods_receipt" bpmnElement="goods-receipt">
+      <bpmndi:BPMNShape id="palletArrived_di" bpmnElement="palletArrived">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="136" y="145" width="68" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="readShippingLabel_di" bpmnElement="readShippingLabel">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ssccKnown_di" bpmnElement="ssccKnown" isMarkerVisible="true">
+        <dc:Bounds x="395" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="389" y="71" width="62" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="enterSscc_di" bpmnElement="enterSscc">
+        <dc:Bounds x="490" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ssccJoin_di" bpmnElement="ssccJoin" isMarkerVisible="true">
+        <dc:Bounds x="635" y="95" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="printPalletLabel_di" bpmnElement="printPalletLabel">
+        <dc:Bounds x="740" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="putAway_di" bpmnElement="putAway">
+        <dc:Bounds x="900" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="palletStored_di" bpmnElement="palletStored">
+        <dc:Bounds x="1062" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1048" y="145" width="64" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToRead_di" bpmnElement="flowToRead">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToSsccKnown_di" bpmnElement="flowToSsccKnown">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="395" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowSsccRead_di" bpmnElement="flowSsccRead">
+        <di:waypoint x="445" y="120"/>
+        <di:waypoint x="635" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="531" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowSsccUnknown_di" bpmnElement="flowSsccUnknown">
+        <di:waypoint x="420" y="145"/>
+        <di:waypoint x="420" y="240"/>
+        <di:waypoint x="490" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="190" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowEnteredToJoin_di" bpmnElement="flowEnteredToJoin">
+        <di:waypoint x="590" y="240"/>
+        <di:waypoint x="660" y="240"/>
+        <di:waypoint x="660" y="145"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToPrint_di" bpmnElement="flowToPrint">
+        <di:waypoint x="685" y="120"/>
+        <di:waypoint x="740" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToPutAway_di" bpmnElement="flowToPutAway">
+        <di:waypoint x="840" y="120"/>
+        <di:waypoint x="900" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToStored_di" bpmnElement="flowToStored">
+        <di:waypoint x="1000" y="120"/>
+        <di:waypoint x="1062" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

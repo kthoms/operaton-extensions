@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_shopify-delegate" targetNamespace="http://operaton.org/extensions/shopify/test">
+  <bpmn:process id="sh-delegate-get" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-delegate-get"/>
+    <bpmn:serviceTask id="task-sh-delegate-get" name="Read order" operaton:class="io.github.kthoms.operaton.connector.shopify.delegate.ShopifyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+          <operaton:inputParameter name="orderId">${orderId}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">sale</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-delegate-get"/>
+    <bpmn:sequenceFlow id="f1-sh-delegate-get" sourceRef="start-sh-delegate-get" targetRef="task-sh-delegate-get"/>
+    <bpmn:sequenceFlow id="f2-sh-delegate-get" sourceRef="task-sh-delegate-get" targetRef="end-sh-delegate-get"/>
+  </bpmn:process>
+  <bpmn:process id="sh-delegate-search" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-delegate-search"/>
+    <bpmn:serviceTask id="task-sh-delegate-search" name="Search orders" operaton:class="io.github.kthoms.operaton.connector.shopify.delegate.ShopifyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">searchOrders</operaton:inputParameter>
+          <operaton:inputParameter name="shop">${shop}</operaton:inputParameter>
+          <operaton:inputParameter name="maxRecords">40</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-delegate-search"/>
+    <bpmn:sequenceFlow id="f1-sh-delegate-search" sourceRef="start-sh-delegate-search" targetRef="task-sh-delegate-search"/>
+    <bpmn:sequenceFlow id="f2-sh-delegate-search" sourceRef="task-sh-delegate-search" targetRef="end-sh-delegate-search"/>
+  </bpmn:process>
+  <bpmn:process id="sh-delegate-tag" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-delegate-tag"/>
+    <bpmn:serviceTask id="task-sh-delegate-tag" name="Tag order" operaton:class="io.github.kthoms.operaton.connector.shopify.delegate.ShopifyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">addTags</operaton:inputParameter>
+          <operaton:inputParameter name="id">${orderGid}</operaton:inputParameter>
+          <operaton:inputParameter name="tags">picked</operaton:inputParameter>
+          <operaton:inputParameter name="note">kept</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-delegate-tag"/>
+    <bpmn:sequenceFlow id="f1-sh-delegate-tag" sourceRef="start-sh-delegate-tag" targetRef="task-sh-delegate-tag"/>
+    <bpmn:sequenceFlow id="f2-sh-delegate-tag" sourceRef="task-sh-delegate-tag" targetRef="end-sh-delegate-tag"/>
+  </bpmn:process>
+  <bpmn:process id="sh-delegate-webhook" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-delegate-webhook"/>
+    <bpmn:serviceTask id="task-sh-delegate-webhook" name="Verify webhook" operaton:class="io.github.kthoms.operaton.connector.shopify.delegate.ShopifyWebhookDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="body">${webhookBody}</operaton:inputParameter>
+          <operaton:inputParameter name="hmac">${hmac}</operaton:inputParameter>
+          <operaton:inputParameter name="shopDomain">${shopDomain}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-delegate-webhook"/>
+    <bpmn:sequenceFlow id="f1-sh-delegate-webhook" sourceRef="start-sh-delegate-webhook" targetRef="task-sh-delegate-webhook"/>
+    <bpmn:sequenceFlow id="f2-sh-delegate-webhook" sourceRef="task-sh-delegate-webhook" targetRef="end-sh-delegate-webhook"/>
+  </bpmn:process>
+  <bpmn:process id="sh-delegate-token" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-delegate-token"/>
+    <bpmn:serviceTask id="task-sh-delegate-token" name="Read order with a token input" operaton:class="io.github.kthoms.operaton.connector.shopify.delegate.ShopifyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+          <operaton:inputParameter name="orderId">1</operaton:inputParameter>
+          <operaton:inputParameter name="token">${token}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-delegate-token"/>
+    <bpmn:sequenceFlow id="f1-sh-delegate-token" sourceRef="start-sh-delegate-token" targetRef="task-sh-delegate-token"/>
+    <bpmn:sequenceFlow id="f2-sh-delegate-token" sourceRef="task-sh-delegate-token" targetRef="end-sh-delegate-token"/>
+  </bpmn:process>
+</bpmn:definitions>

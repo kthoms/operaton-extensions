@@ -1,0 +1,22 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: php
+kind: client-sdk
+title: "PHP External Task Client"
+shortDescription: "External task client for Operaton in PHP 8.2+ (Composer kthoms/operaton-external-task-client) with long polling, typed variables, filters, retries, BPMN errors, lock renewal, backoff, basic and bearer auth and graceful shutdown on SIGINT/SIGTERM."
+icon: "📦"
+buildSystem: composer
+compatibility: [2.0, 2.1, 2.2]
+since: 2.0
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "PHP", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: composer, name: "kthoms/operaton-external-task-client", version: "0.1.0" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/clients/php/README.md"

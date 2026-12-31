@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_solr_confirmed" targetNamespace="http://operaton.org/extensions/solr/test">
+  <!-- solr-add is confirmed, then the engine cannot set the count variable: the instance must go on to the wait state -->
+  <bpmn:process id="confirmed-write" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="add"/>
+    <bpmn:serviceTask id="add" name="Index" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrAddDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="document"><operaton:expression>${document}</operaton:expression></operaton:field>
+        <operaton:field name="commit"><operaton:string>soft</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>indexed</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="add" targetRef="wait"/>
+    <bpmn:userTask id="wait" name="Wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

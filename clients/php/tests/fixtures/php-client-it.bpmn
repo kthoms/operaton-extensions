@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+    id="Definitions_php_it" targetNamespace="http://operaton.org/tests/php-client">
+  <!-- The topic is a process variable, so that every test works on its own topic. -->
+  <bpmn:process id="php-client-it" name="PHP client integration test" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>toWork</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="work" name="Work" operaton:type="external" operaton:topic="${topic}">
+      <bpmn:incoming>toWork</bpmn:incoming>
+      <bpmn:outgoing>toAfterTask</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="errorBoundary" attachedToRef="work">
+      <bpmn:outgoing>toAfterError</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_it"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="afterTask" name="After task">
+      <bpmn:incoming>toAfterTask</bpmn:incoming>
+    </bpmn:userTask>
+    <bpmn:userTask id="afterError" name="After error">
+      <bpmn:incoming>toAfterError</bpmn:incoming>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toWork" sourceRef="start" targetRef="work"/>
+    <bpmn:sequenceFlow id="toAfterTask" sourceRef="work" targetRef="afterTask"/>
+    <bpmn:sequenceFlow id="toAfterError" sourceRef="errorBoundary" targetRef="afterError"/>
+  </bpmn:process>
+  <!-- The external task runs in an embedded subprocess: its execution is a child scope, so a local
+       variable of the task is not a process variable. -->
+  <bpmn:process id="php-client-it-scope" name="PHP client integration test (scope)" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="sStart">
+      <bpmn:outgoing>sToSub</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="sub">
+      <bpmn:incoming>sToSub</bpmn:incoming>
+      <bpmn:outgoing>sToAfter</bpmn:outgoing>
+      <bpmn:startEvent id="subStart">
+        <bpmn:outgoing>subToWork</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="scopedWork" name="Scoped work" operaton:type="external" operaton:topic="${topic}">
+        <bpmn:incoming>subToWork</bpmn:incoming>
+        <bpmn:outgoing>subToEnd</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="subEnd">
+        <bpmn:incoming>subToEnd</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="subToWork" sourceRef="subStart" targetRef="scopedWork"/>
+      <bpmn:sequenceFlow id="subToEnd" sourceRef="scopedWork" targetRef="subEnd"/>
+    </bpmn:subProcess>
+    <bpmn:userTask id="sAfter" name="After subprocess">
+      <bpmn:incoming>sToAfter</bpmn:incoming>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="sToSub" sourceRef="sStart" targetRef="sub"/>
+    <bpmn:sequenceFlow id="sToAfter" sourceRef="sub" targetRef="sAfter"/>
+  </bpmn:process>
+  <bpmn:error id="Error_it" name="IT error" errorCode="IT_ERROR"/>
+</bpmn:definitions>

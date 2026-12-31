@@ -1,0 +1,16 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserCreateConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserUpdateConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserDisableConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserDeleteConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserFindConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserGroupsAddConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserGroupsRemoveConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserRealmRolesAddConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserRealmRolesRemoveConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserClientRolesAddConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserClientRolesRemoveConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserExecuteActionsEmailConnectorProvider
+io.github.kthoms.operaton.connector.keycloakadmin.connector.UserLogoutConnectorProvider

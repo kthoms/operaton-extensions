@@ -1,0 +1,23 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.keycloakadmin.connector;
+
+import io.github.kthoms.operaton.connector.keycloakadmin.internal.KeycloakAdminAction;
+import org.operaton.connect.spi.Connector;
+import org.operaton.connect.spi.ConnectorProvider;
+
+/** Registers connector {@code keycloak-admin-user-create} with the Connect SPI. */
+public final class UserCreateConnectorProvider implements ConnectorProvider {
+
+    @Override
+    public String getConnectorId() {
+        return KeycloakAdminAction.USER_CREATE.id();
+    }
+
+    @Override
+    public Connector<?> createConnectorInstance() {
+        return new KeycloakAdminConnector(KeycloakAdminAction.USER_CREATE);
+    }
+}

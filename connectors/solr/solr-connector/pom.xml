@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.connector.solr</groupId>
+    <artifactId>solr-connector-parent</artifactId>
+    <version>0.1.1-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>solr-connector</artifactId>
+  <packaging>jar</packaging>
+
+  <name>Operaton Apache Solr</name>
+  <description>Index, atomically update, delete and query documents in Apache Solr collections from BPMN service tasks, with query results and facets mapped to process variables.</description>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/solr</url>
+
+  <dependencies>
+    <!-- SolrJ (Apache-2.0) with its JDK HTTP client (HttpJdkSolrClient) and javabin: no HTTP library of its own.
+         Excluded: Jackson (SolrJ needs it only for JSON requests and core admin answers, which the connector does
+         not send; the connector's own code does not use Jackson, but no test runs without it: the test classpath has it
+         through the Spin JSON data format, so running without Jackson is untested; resultAs=json needs it), jcl-over-slf4j (would clash with commons-logging in the host
+         application) and the runtime dependencies of solr-api that only its V2 API model uses (JAX-RS API,
+         Swagger annotations, semver4j). -->
+    <dependency>
+      <groupId>org.apache.solr</groupId>
+      <artifactId>solr-solrj</artifactId>
+      <version>${solr.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>jcl-over-slf4j</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>jakarta.ws.rs</groupId>
+          <artifactId>jakarta.ws.rs-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>io.swagger.core.v3</groupId>
+          <artifactId>swagger-annotations-jakarta</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.semver4j</groupId>
+          <artifactId>semver4j</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- The host application provides the engine: Operaton is always 'provided' -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.connect</groupId>
+      <artifactId>operaton-connect-core</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Only needed for resultAs=json -->
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-core</artifactId>
+      <scope>provided</scope>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-bpm-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <executions>
+          <!-- SolrJ's Jackson is excluded above and an application without the Spin JSON data format has none: run the
+               transport tests (add, atomic update, delete and query against a javabin stub) without any Jackson on
+               the classpath. The Testcontainers tests cannot run this way (docker-java needs Jackson) -->
+          <execution>
+            <id>no-jackson</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <test>SolrTransportTest,SolrConnectionTest,SolrParametersTest,DocumentValuesTest</test>
+              <classpathDependencyExcludes>
+                <classpathDependencyExclude>com.fasterxml.jackson.core:jackson-core</classpathDependencyExclude>
+                <classpathDependencyExclude>com.fasterxml.jackson.core:jackson-databind</classpathDependencyExclude>
+                <classpathDependencyExclude>com.fasterxml.jackson.core:jackson-annotations</classpathDependencyExclude>
+              </classpathDependencyExcludes>
+              <reportsDirectory>${project.build.directory}/surefire-reports/no-jackson</reportsDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <solr.image>${solr.image}</solr.image>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <!-- the default execution runs the integration tests against Solr 10.1 (solr.image); this one runs them
+               again against the 9.x line, so both claimed server lines are verified by the build -->
+          <execution>
+            <id>solr-9</id>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+            <configuration>
+              <systemPropertyVariables>
+                <solr.image>${solr9.image}</solr.image>
+              </systemPropertyVariables>
+              <!-- inside failsafe-reports, so that CI uploads these reports with the default run's -->
+              <reportsDirectory>${project.build.directory}/failsafe-reports/solr-9</reportsDirectory>
+              <summaryFile>${project.build.directory}/failsafe-reports/solr-9/failsafe-summary.xml</summaryFile>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

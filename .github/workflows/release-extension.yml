@@ -7,7 +7,8 @@
 #                  SBOM (.github/scripts/sbom.sh), push the tag;
 #                  Java: JReleaser full-release (GitHub release + Maven Central, signed)
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
-#                  publishing), crates.io, NuGet (trusted publishing); Go: tag only
+#                  publishing), crates.io, NuGet (trusted publishing), PHP (the split repository that
+#                  Packagist follows), RubyGems (trusted publishing); Go and Bash: tag only
 #   github-release clients: JReleaser creates the GitHub release
 #   released       a real release only: marks it as such (publish-npm.yml checks this job) and,
 #                  for npm, names the values for the Publish npm workflow
@@ -60,6 +61,8 @@ on:
       CARGO_REGISTRY_TOKEN:
         required: false
       NUGET_USER:
+        required: false
+      COMPOSER_SPLIT_TOKEN:
         required: false
     # no outputs: release.yml recognises the released extensions by their tags
 
@@ -129,17 +132,19 @@ jobs:
           HAS_MAVENCENTRAL: ${{ secrets.MAVENCENTRAL_USERNAME != '' && secrets.MAVENCENTRAL_PASSWORD != '' }}
           HAS_CARGO: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
           HAS_NUGET: ${{ secrets.NUGET_USER != '' }}
+          HAS_COMPOSER: ${{ secrets.COMPOSER_SPLIT_TOKEN != '' }}
         run: |
           case "$BUILD" in
             maven) SECRETS_OK=$([ "$HAS_GPG" = true ] && [ "$HAS_MAVENCENTRAL" = true ] && echo true || echo false) ;;
             cargo) SECRETS_OK="$HAS_CARGO" ;;
             dotnet) SECRETS_OK="$HAS_NUGET" ;;
-            *) SECRETS_OK=true ;; # npm: published by publish-npm.yml, python: trusted publishing, go: tag only
+            composer) SECRETS_OK="$HAS_COMPOSER" ;;
+            *) SECRETS_OK=true ;; # npm: published by publish-npm.yml, python and ruby: trusted publishing, go and bash: tag only
           esac
           DRY_RUN="$INPUT_DRY_RUN"
           if [ "$SECRETS_OK" != true ] && [ "$DRY_RUN" != true ]; then
             # a real release never turns into a green dry run: it would look released and publish nothing
-            echo "::error::Secrets for publishing a $BUILD extension are missing from the release environment (GPG_* and MAVENCENTRAL_* for maven, CARGO_REGISTRY_TOKEN for cargo, NUGET_USER for dotnet, the nuget.org user of the trusted publishing policy): add them, or run with dry_run"
+            echo "::error::Secrets for publishing a $BUILD extension are missing from the release environment (GPG_* and MAVENCENTRAL_* for maven, CARGO_REGISTRY_TOKEN for cargo, NUGET_USER for dotnet, the nuget.org user of the trusted publishing policy, COMPOSER_SPLIT_TOKEN for composer, a token that can push to the split repository): add them, or run with dry_run"
             exit 1
           fi
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
@@ -194,6 +199,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '8.0.x'
+      - name: Set up Ruby
+        if: steps.plan.outputs.build == 'ruby'
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
 
       - name: Set the release version and write the changelog
         env:
@@ -527,6 +538,162 @@ jobs:
         run: |
           dotnet nuget push nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
+  # The PHP client: Packagist needs composer.json at the root of a repository, so the client's tree of the
+  # release commit is pushed as one commit, tagged v<version>, to its split repository, which Packagist follows
+  # (a webhook of that repository). The job runs no repository code: it unpacks the release files, commits and pushes
+  # with COMPOSER_SPLIT_TOKEN (a fine-grained token with contents:write on the split repository only). A dry run
+  # makes the commit and the tag locally and pushes nothing.
+  publish-composer:
+    name: "Publish ${{ inputs.extension }} to the Packagist split repository"
+    needs: release
+    if: needs.release.outputs.build == 'composer'
+    environment: ${{ inputs.check && 'release-check' || 'release' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: release
+      - name: Unpack the release tree
+        env:
+          EXT: ${{ inputs.extension }}
+        run: |
+          set -euo pipefail
+          mkdir src tree && tar -xzf release/source.tar.gz -C src
+          [ -f "src/$EXT/composer.json" ] || { echo "::error::$EXT has no composer.json"; exit 1; }
+          cp -R "src/$EXT/." tree
+      # a dry run or a release check touches no remote and never sees COMPOSER_SPLIT_TOKEN: an empty
+      # repository stands in for the split repository
+      - name: Build the split commit locally (dry run)
+        if: needs.release.outputs.dry_run == 'true'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          git init -q -b main split
+          cd split
+          cp -R ../tree/. .
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Release $VERSION"
+          git tag "v$VERSION"
+          git log --stat --oneline -1 | tail -5
+      # a real release: the tree of the release commit replaces the contents of the split repository (a snapshot per
+      # release). A rerun is idempotent: the tag of this version with the same tree is a success, a tag with a
+      # different tree fails, and a tree equal to the branch head needs no commit
+      - name: Commit and push the split repository
+        if: needs.release.outputs.dry_run != 'true'
+        env:
+          COMPOSER_SPLIT_TOKEN: ${{ secrets.COMPOSER_SPLIT_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+          SPLIT_REPO: kthoms/operaton-external-task-client-php
+        run: |
+          set -euo pipefail
+          AUTH="$(printf 'x-access-token:%s' "$COMPOSER_SPLIT_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone -q "https://github.com/$SPLIT_REPO.git" split
+          cd split
+          git checkout -q -B main
+          find . -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
+          cp -R ../tree/. .
+          git add -A
+          new_tree="$(git write-tree)"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            tag_tree="$(git rev-parse "refs/tags/v$VERSION^{tree}")"
+            if [ "$tag_tree" = "$new_tree" ]; then
+              echo "The tag v$VERSION already exists in $SPLIT_REPO with the same content: nothing to publish (a rerun)."
+              exit 0
+            fi
+            echo "::error::The tag v$VERSION already exists in $SPLIT_REPO with different content (tree $tag_tree, this release $new_tree). A published version is never replaced: release a new version."
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "The split repository already holds this tree: tagging its head v$VERSION without a new commit."
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Release $VERSION"
+          fi
+          git tag "v$VERSION"
+          git log --stat --oneline -1 | tail -5
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin main "refs/tags/v$VERSION"
+
+  # Builds the gem in a job without id-token: a gemspec is Ruby code, and a check run builds the
+  # PR's code, so the job that can mint an OIDC token must never run it.
+  pack-rubygems:
+    name: "Pack ${{ inputs.extension }} for RubyGems"
+    needs: release
+    if: needs.release.outputs.build == 'ruby'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: release
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
+      - name: Pack
+        env:
+          EXT: ${{ inputs.extension }}
+        run: |
+          mkdir src && tar -xzf release/source.tar.gz -C src
+          cd "src/$EXT"
+          gemspec="$(find . -maxdepth 1 -name '*.gemspec' | head -n 1)"
+          [ -n "$gemspec" ] || { echo "::error::no *.gemspec in $EXT"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/gem"
+          gem build "$gemspec" --output "$RUNNER_TEMP/gem/$(basename "$gemspec" .gemspec).gem"
+          ls -l "$RUNNER_TEMP/gem"
+      - name: Upload the gem
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gem-${{ needs.release.outputs.artifact }}
+          path: ${{ runner.temp }}/gem/*.gem
+          if-no-files-found: error
+
+  # Real releases only (like publish-nuget): the only job with id-token that runs here, and it runs no
+  # repository code, only `gem push` of the packed gem.
+  publish-rubygems:
+    name: "Publish ${{ inputs.extension }} to RubyGems"
+    needs:
+      - release
+      - pack-rubygems
+    if: needs.release.outputs.build == 'ruby' && needs.release.outputs.dry_run != 'true'
+    environment: release # the trusted publisher policy on rubygems.org is bound to this environment
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # RubyGems trusted publishing: the OIDC token is exchanged for a short-lived API key
+    steps:
+      - name: Download the gem
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gem-${{ needs.release.outputs.artifact }}
+          path: gem
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: false
+      # trusted publishing is the action's default without api-token or role-to-assume; owner (the id
+      # of the rubygems.org account) is needed only for the first release, which creates the gem
+      # through a pending trusted publisher: set the repository variable RUBYGEMS_OWNER for it
+      - name: Configure RubyGems credentials (trusted publishing)
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          owner: ${{ vars.RUBYGEMS_OWNER }}
+      - name: Publish
+        run: |
+          shopt -s failglob
+          for gemfile in gem/*.gem; do gem push "$gemfile"; done
+
   github-release:
     name: "GitHub release of ${{ inputs.extension }}"
     needs:
@@ -536,6 +703,9 @@ jobs:
       - publish-cargo
       - pack-nuget
       - publish-nuget
+      - publish-composer
+      - pack-rubygems
+      - publish-rubygems
     if: >-
       always() && needs.release.result == 'success' && needs.release.outputs.build != 'maven'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')

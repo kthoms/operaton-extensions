@@ -1,0 +1,27 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/v0/appA1b2C3d4E5f6G7/Sessions",
+    "queryParameters": {
+      "filterByFormula": {
+        "equalTo": "{Name}=\"Restricted workshop\""
+      }
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "error": {
+        "type": "INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND",
+        "message": "Invalid permissions, or the requested model was not found. Check that both your user and your token have the required permissions, and that the model names and/or ids are correct."
+      }
+    }
+  },
+  "metadata": {
+    "description": "Walkthrough 6: the token has no access (HTTP 403) for the session 'Restricted workshop'"
+  }
+}

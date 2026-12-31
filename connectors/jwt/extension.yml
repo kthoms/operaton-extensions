@@ -1,0 +1,26 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: jwt
+kind: connector
+title: "JSON Web Token connector"
+shortDescription: "Signs, verifies, encrypts and decrypts JSON Web Tokens (JWS and JWE) in BPMN service tasks with named keys from configuration or a JWKS endpoint, and decodes tokens without verification, flagged as unverified."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "JSON Web Token (JWS, JWE, JWK)" }
+  - { name: "Nimbus JOSE+JWT", version: "10.11", property: nimbus-jose-jwt.version }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.jwt", artifactId: jwt-connector, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.jwt", artifactId: jwt-connector-spring-boot-starter, label: "Spring Boot starter", version: "0.1.0" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/jwt/README.md"

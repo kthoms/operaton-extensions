@@ -27,6 +27,6 @@ Ordered by priority, highest first.
 | connector | ebics | Upload payment files and download statements over EBICS 3.0 (the German/French/Swiss corporate banking channel), with key management and order types mapped to service tasks. | Fresh, depends on ebics-java-client (LGPL-2.1, used unmodified as a library; license-reviewer to confirm) | EBICS test server container or recorded exchanges |
 | connector | fints | Retrieve balances and transactions and submit SEPA transfers over FinTS/HBCI for German banks, with a user-task step for TAN approval. | Fresh, depends on hbci4java (LGPL-2.1, used unmodified as a library; license-reviewer to confirm) | FinTS test server or recorded dialogs |
 
-Not planned: Keycloak identity (exists as operaton/operaton-keycloak), REST/SOAP connectors
+Not planned: Keycloak as identity provider (exists as operaton/operaton-keycloak), REST/SOAP connectors
 (in Operaton core), anything whose source license forbids reuse is only reimplemented from the
 idea (n8n nodes, Camunda 8 connectors).

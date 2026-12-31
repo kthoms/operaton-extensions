@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="onboarding-connector-definitions" targetNamespace="http://operaton.org/test">
+  <bpmn:error id="conflict" name="User exists" errorCode="KEYCLOAK_CONFLICT"/>
+  <bpmn:process id="onboarding-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createUser"/>
+    <bpmn:serviceTask id="createUser" name="Create user">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="username">${username}</operaton:inputParameter>
+            <operaton:inputParameter name="email">${email}</operaton:inputParameter>
+            <operaton:inputParameter name="firstName">${firstName}</operaton:inputParameter>
+            <operaton:inputParameter name="lastName">${lastName}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">
+              <operaton:map>
+                <operaton:entry key="department">${department}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">CONFLICT</operaton:inputParameter>
+            <operaton:outputParameter name="userId">${userId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="userExists" attachedToRef="createUser">
+      <bpmn:errorEventDefinition errorRef="conflict" operaton:errorMessageVariable="conflictMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f2" sourceRef="userExists" targetRef="duplicate"/>
+    <bpmn:endEvent id="duplicate"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="createUser" targetRef="addGroups"/>
+    <bpmn:serviceTask id="addGroups" name="Add groups">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="groups">
+              <operaton:list>
+                <operaton:value>/employees/engineering</operaton:value>
+                <operaton:value>/contractors</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="groupCount">${groupCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-groups-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="addGroups" targetRef="addRealmRoles"/>
+    <bpmn:serviceTask id="addRealmRoles" name="Assign realm roles">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="roles">
+              <operaton:list>
+                <operaton:value>employee</operaton:value>
+                <operaton:value>auditor</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="realmRoleCount">${roleCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-realm-roles-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="addRealmRoles" targetRef="addClientRoles"/>
+    <bpmn:serviceTask id="addClientRoles" name="Assign client roles">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="client">hr-portal</operaton:inputParameter>
+            <operaton:inputParameter name="roles">
+              <operaton:list>
+                <operaton:value>viewer</operaton:value>
+                <operaton:value>editor</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="clientRoleCount">${roleCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-client-roles-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="addClientRoles" targetRef="sendActions"/>
+    <bpmn:serviceTask id="sendActions" name="Send required-actions email">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="actions">VERIFY_EMAIL,UPDATE_PASSWORD</operaton:inputParameter>
+            <operaton:inputParameter name="lifespan">${43200}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-execute-actions-email</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="sendActions" targetRef="findUser"/>
+    <bpmn:serviceTask id="findUser" name="Find user">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">${email}</operaton:inputParameter>
+            <operaton:outputParameter name="found">${found}</operaton:outputParameter>
+            <operaton:outputParameter name="foundUserId">${userId}</operaton:outputParameter>
+            <operaton:outputParameter name="foundEnabled">${enabled}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-find</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f8" sourceRef="findUser" targetRef="onboarded"/>
+    <bpmn:endEvent id="onboarded"/>
+  </bpmn:process>
+</bpmn:definitions>
