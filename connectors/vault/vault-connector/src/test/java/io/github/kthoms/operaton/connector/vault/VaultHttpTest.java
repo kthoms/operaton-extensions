@@ -203,6 +203,25 @@ class VaultHttpTest {
     }
 
     @Test
+    void aSuccessfulAnswerWithoutAVersionFailsLoudly() {
+        fake.on("/v1/transit/encrypt/kyc", 200, "{\"data\":{\"ciphertext\":\"vault:v1:abc\"}}");
+        fake.on("/v1/transit/rewrap/kyc", 200, "{\"data\":{\"ciphertext\":\"vault:v2:abc\",\"key_version\":\"2\"}}");
+        fake.on("/v1/transit/sign/kyc", 200, "{\"data\":{\"signature\":\"vault:v1:sig\"}}");
+        fake.on("/v1/secret/data/nometa", 200, "{\"data\":{\"data\":{\"x\":\"y\"},\"metadata\":{}}}");
+
+        assertThatThrownBy(() -> run(VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x")))
+                .hasMessage("Vault encrypt (connection 'default'): the answer has no data.key_version");
+        assertThatThrownBy(() -> run(VaultOperation.REWRAP, inputs("key", "kyc", "ciphertext", "vault:v1:a")))
+                .hasMessage("Vault rewrap (connection 'default'): the answer has no data.key_version");
+        assertThatThrownBy(() -> run(VaultOperation.SIGN, inputs("key", "kyc", "input", "x")))
+                .hasMessage("Vault sign (connection 'default'): the answer has no data.key_version");
+        assertThatThrownBy(() -> run(VaultOperation.KV_READ, inputs("path", "nometa", "resultVariable", "p")))
+                .hasMessage("Vault KV read of 'secret/nometa' (connection 'default'): the answer has no"
+                        + " data.metadata.version");
+        assertThat(secrets).isEmpty();
+    }
+
+    @Test
     void anUnreadableWriteConfirmationLeavesTheVersionUnset() {
         fake.on("/v1/secret/data/w", 200, "this is not json");
         fake.on("/v1/secret/data/big", FakeVault.chunked(VaultHttp.MAX_BODY_BYTES));

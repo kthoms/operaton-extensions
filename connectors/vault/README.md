@@ -174,9 +174,14 @@ Write with check-and-set and model the conflict as a BPMN error:
   </operaton:inputParameter>
   <operaton:inputParameter name="cas">${payoutVersion}</operaton:inputParameter>
   <operaton:inputParameter name="casMismatchErrorCode">CONCURRENT_UPDATE</operaton:inputParameter>
-  <operaton:outputParameter name="payoutVersion">${version}</operaton:outputParameter>
+  <operaton:outputParameter name="newPayoutVersion">${version}</operaton:outputParameter>
 </operaton:inputOutput>
 ```
+
+`newPayoutVersion` is a new variable: the input `cas` keeps reading `payoutVersion`, so a failed or unreadable write
+cannot overwrite the version the next attempt checks against. When Vault confirms a write with an answer the connector
+cannot read, `version` is `null`: gate the next write on `newPayoutVersion != null` (and read the current version with
+`vault-kv-read` when it is `null`) before you copy it into `payoutVersion`.
 
 ### Inputs
 
@@ -205,7 +210,8 @@ like credentials or endpoints (`token`, `password`, `secret`, `secret_id`, `role
 | kv-read | `field` | text | | Read one field of the secret instead of the whole secret. Same rules as `key`: letters, digits, `_`, `.`, `-`, at most 128 characters, not `.` or `..` (a field with other characters can only be read as part of the whole secret). A message that names a missing field shows its first 32 characters. |
 | kv-read | `resultVariable` | text, required | | Name of the **transient** variable: the secret as a `Map`, or the field's value (text, number, boolean, list or map). |
 | kv-write | `data` | map or JSON object text, required | | The secret's fields; values text, numbers, booleans, null, lists, maps. |
-| kv-write, kv-delete | `cas` | whole number ≥ 0 | | Check-and-set: write only if the current version is `cas` (`0`: only if the secret does not exist); delete only if the current version is `cas`, and then exactly that version. |
+| kv-write | `cas` | whole number ≥ 0 | | Check-and-set: write only if the current version is `cas` (`0`: only if the secret does not exist). |
+| kv-delete | `cas` | whole number ≥ 1 | | Check-and-set: delete only if the current version is `cas`, and then exactly that version (there is no version 0 to delete). |
 | kv-write, kv-delete | `casMismatchErrorCode` | text | | With `cas`: throw a `BpmnError` with this code on a mismatch instead of failing the task. |
 | kv-delete | `versions` | list or comma-separated whole numbers | latest | Delete (soft) these versions; at most one of `cas` and `versions`. |
 
@@ -215,11 +221,11 @@ Map them with output parameters (`${ciphertext}` and so on); they are never secr
 
 | Connector | Outputs |
 |---|---|
-| encrypt, rewrap | `ciphertext` (text), `keyVersion` (number, the key version used) |
-| sign | `signature` (text), `keyVersion` (number) |
+| encrypt, rewrap | `ciphertext` (text), `keyVersion` (number, the key version used; Vault always returns it, an answer without it fails the call) |
+| sign | `signature` (text), `keyVersion` (number; an answer without it fails the call) |
 | verify | `valid` (boolean) |
 | hmac | `hmac` (text) |
-| kv-read | `version` (number, the version read); the data goes to the transient `resultVariable` |
+| kv-read | `version` (number, the version read; an answer without it fails the call); the data goes to the transient `resultVariable` |
 | kv-write | `version` (number, the new version; `null` if Vault confirmed the write with an unreadable answer, see below) |
 | decrypt, kv-delete | none; decrypt's plaintext goes to the transient `resultVariable` |
 
@@ -276,7 +282,20 @@ Consequences for modelling:
   is `null` and a WARN names the call: failing would make the retry write a second version.
 - A check-and-set mismatch throws `VaultCasMismatchException`, or the `BpmnError` `casMismatchErrorCode`.
 - A missing KV secret, version or field fails with 404 or a message naming the field.
+- A successful answer without the field the connector reports fails the call (`the answer has no data.key_version` for
+  encrypt, rewrap and sign, `no data.metadata.version` for kv-read): Vault always sends them, so a missing one is a
+  proxy or a wrong mount, not a result to hand on as `null`. The one exception is kv-write's `version`, see above.
 - Answers over 4 MiB or nested deeper than 64 levels are refused. Redirects are not followed.
+
+### What a process author can reach
+
+A process author (anyone who can deploy a process or start one with variables) can use any configured connection (the
+`connection` input), any Transit key and KV path that the connection's token or AppRole policy allows, and any
+`resultVariable` name (a transient variable of the process instance). The Vault address, the namespace, the mounts and
+the credentials cannot be chosen from a process: inputs with such names are refused, and the connector follows no
+redirects. The policy of the token or AppRole is therefore the limit of what every process on the engine can do with
+that connection: give each connection a least-privilege policy (only the Transit keys and KV paths the processes need,
+only the capabilities they use), and use separate connections for processes with different trust.
 
 ### Keys and policies
 
@@ -411,7 +430,10 @@ throwaways of development servers.
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; no code copied from other projects or from `plugins/secrets-provider`. Naming follows that
+- Provenance: everything is new except `LongText`, which is copied from `connectors/notion` and ported there from
+  cibseven/cibseven `connect/ai-agent` (Apache-2.0; see `NOTICE` and `origin.yml`). The change against that code:
+  over-limit text is refused instead of being stored as a JSON object value. No code comes from
+  `plugins/secrets-provider`; naming follows that
   plugin where it overlaps (`address`, `auth-method` with `token`, `token`, `kv-mount` default `secret`,
   `allow-insecure-http` with the same loopback rule, `request-timeout` covering the answer body, the nesting limit of
   64, no redirects). That plugin has no AppRole, namespace or CA file; the names here (`approle.auth-mount`,
@@ -419,6 +441,12 @@ Design notes and best-guess decisions:
 - One connector per operation (`vault-<operation>`), all registered with `ServiceLoader`. The Connect SPI creates
   connectors without configuration, so `VaultConnectorPlugin` builds a `VaultRegistry` per engine and the connector finds it
   through the engine of the running command (`VaultRegistry.current()`).
+- Over-limit text is refused, not stored as a JSON object value (as `connectors/notion` and `connectors/ai-llm` do):
+  a connector's results reach process variables only through output mappings, which store plain strings, so a JSON
+  object value is not possible on the Connect path (the same decision as in `connectors/payments`). The refusal happens
+  after the Vault call. That is harmless for encrypt, rewrap, sign and hmac (they compute and write nothing to Vault;
+  encrypt can only create a missing key, see [Keys and policies](#keys-and-policies)), and for reads. `vault-kv-write`
+  returns only a number, so the check never applies to it.
 - No `JavaDelegate`, deliberately: see [Transient values](#transient-values). The connector writes its secret result
   itself as a transient variable instead of returning it as a response parameter, because output mappings store
   variables.
@@ -438,6 +466,7 @@ Design notes and best-guess decisions:
   They are the same on 2.0, 2.1 and 2.2, which the matrix verifies.
 - Known limits, with mitigations:
   - encrypt creates a missing key: a policy without `create` (see [Keys and policies](#keys-and-policies));
+  - a failed revocation of a replaced AppRole token (WARN in the log) leaves that token to expire by its TTL;
   - a token (auth-method `token`) is not renewed by the connector: use AppRole, or renew it outside (Vault Agent);
   - the transient value is lost at a wait state: model the decrypt and its use in one transaction, with
     `asyncBefore` on the decrypt;

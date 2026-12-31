@@ -106,7 +106,7 @@ public final class VaultClient {
         result.put(
                 "ciphertext",
                 storable(VaultOperation.ENCRYPT, "ciphertext", requiredText(data, "ciphertext", "encrypt")));
-        result.put("keyVersion", optionalInt(data, "key_version"));
+        result.put("keyVersion", requiredInt(data, "key_version", "encrypt"));
         return result;
     }
 
@@ -135,7 +135,7 @@ public final class VaultClient {
         result.put(
                 "ciphertext",
                 storable(VaultOperation.REWRAP, "ciphertext", requiredText(data, "ciphertext", "rewrap")));
-        result.put("keyVersion", optionalInt(data, "key_version"));
+        result.put("keyVersion", requiredInt(data, "key_version", "rewrap"));
         return result;
     }
 
@@ -150,7 +150,7 @@ public final class VaultClient {
         JsonNode data = transit("sign", key, body, deadline);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("signature", storable(VaultOperation.SIGN, "signature", requiredText(data, "signature", "sign")));
-        result.put("keyVersion", optionalInt(data, "key_version"));
+        result.put("keyVersion", requiredInt(data, "key_version", "sign"));
         return result;
     }
 
@@ -312,9 +312,14 @@ public final class VaultClient {
                     ? Variables.stringValue(node.asText(), true)
                     : Variables.untypedValue(Json.toJava(node), true);
         }
+        JsonNode versionNode = data.path("metadata").path("version");
+        if (!versionNode.isIntegralNumber() || !versionNode.canConvertToInt()) {
+            throw new VaultConnectorException(
+                    "Vault " + what + " (connection '" + name + "'): the answer has no data.metadata.version");
+        }
         sink.accept(VaultOperation.KV_READ.connectorId(), variable, value);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("version", optionalInt(data.path("metadata"), "version"));
+        result.put("version", versionNode.intValue());
         return result;
     }
 
@@ -503,9 +508,12 @@ public final class VaultClient {
         return node.asText();
     }
 
-    private static Integer optionalInt(JsonNode data, String field) {
+    private int requiredInt(JsonNode data, String field, String action) {
         JsonNode node = data.path(field);
-        return node.canConvertToInt() && !node.isMissingNode() && !node.isNull() ? node.intValue() : null;
+        if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+            throw new VaultConnectorException(where(action) + ": the answer has no data." + field);
+        }
+        return node.intValue();
     }
 
     private static void putIfPresent(Map<String, Object> body, String key, String value) {

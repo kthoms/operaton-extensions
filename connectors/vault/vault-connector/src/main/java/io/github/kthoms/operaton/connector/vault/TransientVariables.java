@@ -11,8 +11,8 @@ import org.operaton.bpm.engine.impl.context.ExecutionContext;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /**
- * Writes a transient variable on the execution that runs the current connector call: the one place
- * that reaches into the engine's internal {@link Context} (CODE-10). A transient variable is never
+ * Writes a transient variable on the execution that runs the current connector call, through the
+ * engine's internal {@link Context} (CODE-10; {@code VaultRegistry.current()} uses it too). A transient variable is never
  * written to the runtime or history tables; it lives until the transaction ends (the next wait state
  * or asynchronous continuation). The Connect SPI hands a connector no execution, and its response
  * parameters reach process variables only through output mappings, which store them, so the
