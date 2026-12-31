@@ -483,6 +483,12 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
             problems.add(name + " is not a valid URL: " + e.getMessage());
             return null;
         }
+        if (uri.getRawUserInfo() != null) {
+            // the URL is echoed in error messages and logs: a password in it would leak there
+            problems.add(name + " must not contain credentials (user info before the host); use the credential"
+                    + " settings of authenticationType instead");
+            return null;
+        }
         String scheme = uri.getScheme();
         if (scheme == null
                 || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))

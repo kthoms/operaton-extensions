@@ -114,7 +114,12 @@ public final class ScimHttpClient {
             }
 
             @Override
-            public void invalidate() {
+            public void invalidate(String rejected) {
+                // a static credential cannot be renewed
+            }
+
+            @Override
+            public void clear() {
                 // a static credential cannot be renewed
             }
         };
@@ -172,7 +177,7 @@ public final class ScimHttpClient {
     /** Drops the cached responses and the cached access token. */
     public void clearCache() {
         cache.clear();
-        authenticator.invalidate();
+        authenticator.clear();
     }
 
     /**
@@ -219,7 +224,7 @@ public final class ScimHttpClient {
         int status = response.statusCode();
         LOG.debug("SCIM GET {} -> {}", uri, status);
         if (status == 401 && mayRenewToken && authenticator.refreshable()) {
-            authenticator.invalidate();
+            authenticator.invalidate(authorization);
             return exchange(uri, false);
         }
         if (status != 200) {
