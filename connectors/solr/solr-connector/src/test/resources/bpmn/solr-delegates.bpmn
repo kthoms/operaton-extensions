@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_solr_delegates" targetNamespace="http://operaton.org/extensions/solr/test">
+  <bpmn:process id="solr-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="add"/>
+    <bpmn:serviceTask id="add" name="Index" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrAddDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="document"><operaton:expression>${document}</operaton:expression></operaton:field>
+        <operaton:field name="commit"><operaton:string>soft</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>indexed</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="add" targetRef="update"/>
+    <bpmn:serviceTask id="update" name="Approve" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrAtomicUpdateDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="id"><operaton:expression>${document.id}</operaton:expression></operaton:field>
+        <operaton:field name="update"><operaton:expression>${update}</operaton:expression></operaton:field>
+        <operaton:field name="commit"><operaton:string>soft</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="update" targetRef="query"/>
+    <bpmn:serviceTask id="query" name="Find" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>{!term f=checksum_s v=$checksum}</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${parameters}</operaton:expression></operaton:field>
+        <operaton:field name="fields"><operaton:string>id,status_s</operaton:string></operaton:field>
+        <operaton:field name="resultFormat"><operaton:string>singleDocument</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>found</operaton:string></operaton:field>
+        <operaton:field name="numFoundVariable"><operaton:expression>${prefix}Count</operaton:expression></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="query" targetRef="delete"/>
+    <bpmn:serviceTask id="delete" name="Delete" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>{!term f=checksum_s v=$checksum}</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${parameters}</operaton:expression></operaton:field>
+        <operaton:field name="commit"><operaton:string>hard</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="delete" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+  <bpmn:process id="query-from-expression" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="qs"/>
+    <bpmn:sequenceFlow id="qf1" sourceRef="qs" targetRef="badQuery"/>
+    <bpmn:serviceTask id="badQuery" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:expression>${userQuery}</operaton:expression></operaton:field>
+        <operaton:field name="numFoundVariable"><operaton:string>n</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="qf2" sourceRef="badQuery" targetRef="qe"/>
+    <bpmn:endEvent id="qe"/>
+  </bpmn:process>
+  <bpmn:process id="unused-output" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="us"/>
+    <bpmn:sequenceFlow id="uf1" sourceRef="us" targetRef="badOutput"/>
+    <bpmn:serviceTask id="badOutput" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="ids"><operaton:string>x</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>n</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="uf2" sourceRef="badOutput" targetRef="ue"/>
+    <bpmn:endEvent id="ue"/>
+  </bpmn:process>
+  <bpmn:process id="unused-input" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="is"/>
+    <bpmn:sequenceFlow id="if1" sourceRef="is" targetRef="badInput"/>
+    <bpmn:serviceTask id="badInput" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="ids"><operaton:string>x</operaton:string></operaton:field>
+        <operaton:field name="rows"><operaton:string>5</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="if2" sourceRef="badInput" targetRef="ie"/>
+    <bpmn:endEvent id="ie"/>
+  </bpmn:process>
+</bpmn:definitions>

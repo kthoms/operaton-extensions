@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_solr_connector" targetNamespace="http://operaton.org/extensions/solr/test">
+  <bpmn:process id="solr-crud" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="searchDuplicates"/>
+    <bpmn:serviceTask id="searchDuplicates" name="Search duplicates">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="checksum">${checksum}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="rows">0</operaton:inputParameter>
+            <operaton:outputParameter name="duplicatesBefore">${numFound}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="searchDuplicates" targetRef="index"/>
+    <bpmn:serviceTask id="index" name="Index documents">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="documents">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="id">${docId}</operaton:entry>
+                  <operaton:entry key="checksum_s">${checksum}</operaton:entry>
+                  <operaton:entry key="title_s">${title}</operaton:entry>
+                  <operaton:entry key="pages_i">${pages}</operaton:entry>
+                  <operaton:entry key="status_s">received</operaton:entry>
+                </operaton:map>
+                <operaton:map>
+                  <operaton:entry key="id">${docId}-copy</operaton:entry>
+                  <operaton:entry key="checksum_s">${checksum}</operaton:entry>
+                  <operaton:entry key="status_s">received</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="indexed">${count}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="index" targetRef="approve"/>
+    <bpmn:serviceTask id="approve" name="Mark approved">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-atomic-update</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${docId}</operaton:inputParameter>
+            <operaton:inputParameter name="update">
+              <operaton:map>
+                <operaton:entry key="status_s">
+                  <operaton:map>
+                    <operaton:entry key="set">approved</operaton:entry>
+                  </operaton:map>
+                </operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="approve" targetRef="facets"/>
+    <bpmn:serviceTask id="facets" name="Count by status">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="checksum">${checksum}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fields">id,status_s</operaton:inputParameter>
+            <operaton:inputParameter name="sort">id asc</operaton:inputParameter>
+            <operaton:inputParameter name="facetFields">status_s</operaton:inputParameter>
+            <operaton:outputParameter name="hits">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="duplicatesAfter">${numFound}</operaton:outputParameter>
+            <operaton:outputParameter name="statusCounts">${facets.status_s}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="facets" targetRef="removeCopy"/>
+    <bpmn:serviceTask id="removeCopy" name="Remove the copy">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="ids">${docId}-copy</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="removeCopy" targetRef="readBack"/>
+    <bpmn:serviceTask id="readBack" name="Read the document">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="checksum">${checksum}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fields">id,title_s,pages_i,status_s</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">singleDocument</operaton:inputParameter>
+            <operaton:outputParameter name="document">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="readBack" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

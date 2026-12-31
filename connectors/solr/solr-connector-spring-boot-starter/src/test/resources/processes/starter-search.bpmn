@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_starter_search" targetNamespace="http://operaton.org/extensions/solr/starter">
+  <bpmn:process id="starter-search" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="add"/>
+    <bpmn:serviceTask id="add" name="Index">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="document">
+              <operaton:map>
+                <operaton:entry key="id">${id}</operaton:entry>
+                <operaton:entry key="text_s">${text}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="add" targetRef="find"/>
+    <bpmn:serviceTask id="find" name="Find">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{!term f=id v=$id}</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="id">${id}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fields">text_s</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">singleDocument</operaton:inputParameter>
+            <operaton:outputParameter name="greeting">${result.text_s}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="find" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

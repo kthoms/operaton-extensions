@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_document_intake" targetNamespace="http://operaton.org/extensions/solr/example">
+  <bpmn:process id="document-intake" name="Document intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="documentReceived" name="Document received"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="documentReceived" targetRef="searchDuplicates"/>
+    <bpmn:serviceTask id="searchDuplicates" name="Search duplicates by checksum">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <!-- the checksum is bound as a request parameter ($checksum), never spliced into the query text -->
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="checksum">${checksum}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fields">id</operaton:inputParameter>
+            <operaton:inputParameter name="sort">received_dt asc</operaton:inputParameter>
+            <operaton:inputParameter name="rows">1</operaton:inputParameter>
+            <operaton:outputParameter name="duplicateCount">${numFound}</operaton:outputParameter>
+            <operaton:outputParameter name="duplicates">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="searchDuplicates" targetRef="isDuplicate"/>
+    <bpmn:exclusiveGateway id="isDuplicate" name="Already indexed?" default="notDuplicate"/>
+    <bpmn:sequenceFlow id="duplicate" name="yes" sourceRef="isDuplicate" targetRef="countDuplicate">
+      <bpmn:conditionExpression>${duplicateCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="notDuplicate" name="no" sourceRef="isDuplicate" targetRef="indexDocument"/>
+    <bpmn:serviceTask id="countDuplicate" name="Count the duplicate on the original">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-atomic-update</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${duplicates[0].id}</operaton:inputParameter>
+            <operaton:inputParameter name="update">
+              <operaton:map>
+                <operaton:entry key="duplicates_i">
+                  <operaton:map>
+                    <operaton:entry key="inc">${1}</operaton:entry>
+                  </operaton:map>
+                </operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="countDuplicate" targetRef="rejected"/>
+    <bpmn:endEvent id="rejected" name="Rejected as duplicate"/>
+    <bpmn:serviceTask id="indexDocument" name="Index document metadata">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="document">
+              <operaton:map>
+                <operaton:entry key="id">${documentId}</operaton:entry>
+                <operaton:entry key="title_s">${title}</operaton:entry>
+                <operaton:entry key="checksum_s">${checksum}</operaton:entry>
+                <operaton:entry key="pages_i">${pages}</operaton:entry>
+                <operaton:entry key="received_dt">${receivedAt}</operaton:entry>
+                <operaton:entry key="status_s">received</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="indexDocument" targetRef="approveDocument"/>
+    <bpmn:userTask id="approveDocument" name="Approve document" operaton:assignee="demo"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="approveDocument" targetRef="markApproved"/>
+    <bpmn:serviceTask id="markApproved" name="Mark approved">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-atomic-update</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${documentId}</operaton:inputParameter>
+            <operaton:inputParameter name="update">
+              <operaton:map>
+                <operaton:entry key="status_s">
+                  <operaton:map>
+                    <operaton:entry key="set">approved</operaton:entry>
+                  </operaton:map>
+                </operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="markApproved" targetRef="countByStatus"/>
+    <bpmn:serviceTask id="countByStatus" name="Count documents by status">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="rows">0</operaton:inputParameter>
+            <operaton:inputParameter name="facetFields">status_s</operaton:inputParameter>
+            <operaton:outputParameter name="statusCounts">${facets.status_s}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="countByStatus" targetRef="approved"/>
+    <bpmn:endEvent id="approved" name="Document approved"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_document_intake">
+    <bpmndi:BPMNPlane id="Plane_document_intake" bpmnElement="document-intake">
+      <bpmndi:BPMNShape id="documentReceived_di" bpmnElement="documentReceived">
+        <dc:Bounds x="152" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="138" y="265" width="64" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="searchDuplicates_di" bpmnElement="searchDuplicates">
+        <dc:Bounds x="240" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="isDuplicate_di" bpmnElement="isDuplicate" isMarkerVisible="true">
+        <dc:Bounds x="395" y="215" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="377" y="272" width="86" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="countDuplicate_di" bpmnElement="countDuplicate">
+        <dc:Bounds x="500" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="652" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="630" y="145" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="indexDocument_di" bpmnElement="indexDocument">
+        <dc:Bounds x="500" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approveDocument_di" bpmnElement="approveDocument">
+        <dc:Bounds x="650" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markApproved_di" bpmnElement="markApproved">
+        <dc:Bounds x="800" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="countByStatus_di" bpmnElement="countByStatus">
+        <dc:Bounds x="950" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approved_di" bpmnElement="approved">
+        <dc:Bounds x="1102" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1088" y="265" width="64" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="240"/><di:waypoint x="240" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="240"/><di:waypoint x="395" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="duplicate_di" bpmnElement="duplicate">
+        <di:waypoint x="420" y="215"/><di:waypoint x="420" y="120"/><di:waypoint x="500" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="160" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="notDuplicate_di" bpmnElement="notDuplicate">
+        <di:waypoint x="445" y="240"/><di:waypoint x="500" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="465" y="222" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="600" y="120"/><di:waypoint x="652" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="600" y="240"/><di:waypoint x="650" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="750" y="240"/><di:waypoint x="800" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="900" y="240"/><di:waypoint x="950" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="1050" y="240"/><di:waypoint x="1102" y="240"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

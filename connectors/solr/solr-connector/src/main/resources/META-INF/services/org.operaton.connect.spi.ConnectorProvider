@@ -1,0 +1,4 @@
+io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$Add
+io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$AtomicUpdate
+io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$Delete
+io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$Query
