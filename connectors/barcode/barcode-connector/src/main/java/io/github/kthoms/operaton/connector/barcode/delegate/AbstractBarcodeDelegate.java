@@ -71,13 +71,19 @@ abstract class AbstractBarcodeDelegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Set<String> declared = declaredInputs(execution);
-        Set<String> passed =
-                declared != null ? declared : execution.getVariablesLocal().keySet();
+        // the names only: reading the variables would deserialize every object variable of the scope
+        Set<String> passed = declared != null ? declared : execution.getVariableNamesLocal();
         for (String name : passed) {
             if (CREDENTIAL_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
                 throw new BarcodeConnectorException(
-                        "Unknown parameter '%s' for the barcode delegate: the connector takes no credentials"
-                                .formatted(name));
+                        ("Unknown parameter '%s' for the barcode delegate: the connector takes no credentials%s")
+                                .formatted(
+                                        name,
+                                        declared != null
+                                                ? ""
+                                                : "; the task has no inputOutput element, so every local variable of"
+                                                        + " its execution counts as an input: declare the inputs with"
+                                                        + " an inputOutput element"));
             }
         }
         Map<String, Object> parameters = new HashMap<>();

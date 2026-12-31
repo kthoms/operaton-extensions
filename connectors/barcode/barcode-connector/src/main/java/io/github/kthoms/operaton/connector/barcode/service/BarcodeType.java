@@ -24,7 +24,7 @@ public enum BarcodeType {
     AZTEC(BarcodeFormat.AZTEC, false, false, 1),
     /** Code 128 (ISO/IEC 15417), ASCII; GS1-128 with {@code gs1=true}. */
     CODE_128(BarcodeFormat.CODE_128, true, true, 10),
-    /** Code 39 (ISO/IEC 16388), ASCII (full ASCII through the extended encoding). */
+    /** Code 39 (ISO/IEC 16388), the plain alphabet: 0-9, A-Z, space and - . $ / + %. */
     CODE_39(BarcodeFormat.CODE_39, true, false, 10),
     /** EAN-13: 12 digits (the check digit is added) or 13 digits (the check digit is verified). */
     EAN_13(BarcodeFormat.EAN_13, true, false, 10),

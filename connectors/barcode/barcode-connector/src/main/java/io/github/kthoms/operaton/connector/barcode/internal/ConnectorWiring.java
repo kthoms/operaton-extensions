@@ -49,8 +49,9 @@ public final class ConnectorWiring {
     }
 
     /**
-     * Takes a service that was closed away from the connectors, so that they do not keep a closed service (the
-     * defaults apply again); a no-op for a connector that uses another service.
+     * Takes a service that was closed away from the connectors, so that they do not keep a closed service: they
+     * then refuse every call until a service is set again, and never fall back to the default limits; a no-op for a
+     * connector that uses another service.
      */
     public static void unwire(BarcodeService closed) {
         for (String id : IDS) {

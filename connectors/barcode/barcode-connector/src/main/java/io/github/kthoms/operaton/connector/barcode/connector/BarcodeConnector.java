@@ -28,7 +28,8 @@ import org.operaton.connect.spi.ConnectorRequestInterceptor;
  * {@link BarcodeService} (the default limits, created on first use) until the {@code BarcodePlugin} or the Spring Boot
  * starter sets the configured one with {@link #setService(BarcodeService, int)}; the default service is closed when the
  * last call that runs on it has ended. The plugin takes the configured service back when it is closed, and from then
- * on every call fails with an explanation (it never falls back to the default limits). A decoded text over the string-variable-limit is refused unless the call names a {@code textVariable}, see
+ * on every call fails with an explanation (it never falls back to the default limits). A decoded text over the
+ * string-variable-limit is refused unless the call names a {@code textVariable}, see
  * {@link BarcodeAction.Surface#CONNECTOR}.
  */
 public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeResponse> {

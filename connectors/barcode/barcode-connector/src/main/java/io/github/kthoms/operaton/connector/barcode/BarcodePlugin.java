@@ -234,7 +234,10 @@ public class BarcodePlugin extends AbstractProcessEnginePlugin implements AutoCl
         }
     }
 
-    /** Stops the worker threads of the service and hands the connectors back their defaults; idempotent. */
+    /**
+     * Stops the worker threads of the service and takes the service back from the connectors, which then refuse every
+     * call (they never fall back to the default limits); idempotent.
+     */
     @Override
     public synchronized void close() {
         if (service != null) {

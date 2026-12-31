@@ -180,6 +180,28 @@ class ProcessTest {
     }
 
     @Test
+    @Deployment(resources = "bpmn/decode-delegate-plain.bpmn")
+    void aDelegateWithoutInputMappingDoesNotDeserializeTheVariablesItDoesNotRead() {
+        byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
+        // a variable of a class that is not on the class path: reading it would fail the task, and checking the names
+        // of
+        // the variables for credentials must not read any value
+        ObjectValue foreign = Variables.serializedObjectValue("{\"a\":1}")
+                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
+                .objectTypeName("com.example.NotOnTheClassPath")
+                .create();
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "decode-delegate-plain",
+                        Variables.putValue(
+                                        "image", Variables.fileValue("scan.png").file(qr))
+                                .putValue("foreign", foreign));
+
+        assertThat(variable(instance, "barcodeText")).isEqualTo("PARCEL-4711");
+    }
+
+    @Test
     @Deployment(resources = "bpmn/decode-delegate-subprocess.bpmn")
     void aDelegateInASubprocessReadsTheInputsItsTaskDeclares() {
         byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
@@ -227,6 +249,24 @@ class ProcessTest {
                                 Variables.putValue(
                                         "image", Variables.fileValue("scan.png").file(qr))))
                 .hasMessageContaining("Unknown parameter 'apiKey' for the barcode delegate")
+                .message()
+                .doesNotContain("not-a-parameter");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/decode-delegate-plain.bpmn")
+    void aCredentialNamedVariableInTheScopeFailsATaskWithoutInputMappingAndTheMessageNamesTheRemedy() {
+        byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "decode-delegate-plain",
+                                Variables.putValue(
+                                                "image",
+                                                Variables.fileValue("scan.png").file(qr))
+                                        .putValue("username", "not-a-parameter")))
+                .hasMessageContaining("Unknown parameter 'username' for the barcode delegate")
+                .hasMessageContaining("declare the inputs with an inputOutput element")
                 .message()
                 .doesNotContain("not-a-parameter");
     }
