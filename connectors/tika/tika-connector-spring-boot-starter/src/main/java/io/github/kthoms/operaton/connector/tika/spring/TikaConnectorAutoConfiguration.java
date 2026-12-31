@@ -60,8 +60,9 @@ public class TikaConnectorAutoConfiguration {
     }
 
     static int maxConcurrentParses(int maxConcurrentParses) {
-        if (maxConcurrentParses < 1) {
-            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, got " + maxConcurrentParses);
+        if (maxConcurrentParses < 1 || maxConcurrentParses > TikaService.Settings.MAX_CONCURRENT_PARSES_LIMIT) {
+            throw new IllegalArgumentException("max-concurrent-parses must be between 1 and "
+                    + TikaService.Settings.MAX_CONCURRENT_PARSES_LIMIT + ", got " + maxConcurrentParses);
         }
         return maxConcurrentParses;
     }

@@ -60,7 +60,7 @@ public final class PdfService implements AutoCloseable {
      * @param maxHtmlLength the largest number of characters of a template and of the HTML it renders
      * @param parseTimeoutMillis the longest an extraction or a merge may take, waiting for a free parse slot included,
      *     at least 1
-     * @param maxConcurrentParses the largest number of extractions and merges that run at the same time, at least 1
+     * @param maxConcurrentParses the largest number of extractions and merges that run at the same time, 1 to 1000
      */
     public record Settings(
             PageSize pageSize,
@@ -78,6 +78,9 @@ public final class PdfService implements AutoCloseable {
 
         /** Default of {@code parseTimeoutMillis}: 30 seconds. */
         public static final long DEFAULT_PARSE_TIMEOUT_MILLIS = 30_000;
+
+        /** Largest accepted {@code maxConcurrentParses}; close() releases extra permits to wake waiters. */
+        public static final int MAX_CONCURRENT_PARSES_LIMIT = 1000;
 
         /** Default of {@code maxConcurrentParses}. */
         public static final int DEFAULT_MAX_CONCURRENT_PARSES = 4;
@@ -123,8 +126,9 @@ public final class PdfService implements AutoCloseable {
             if (parseTimeoutMillis < 1) {
                 throw new IllegalArgumentException("parseTimeoutMillis must be positive, got " + parseTimeoutMillis);
             }
-            if (maxConcurrentParses < 1) {
-                throw new IllegalArgumentException("maxConcurrentParses must be positive, got " + maxConcurrentParses);
+            if (maxConcurrentParses < 1 || maxConcurrentParses > MAX_CONCURRENT_PARSES_LIMIT) {
+                throw new IllegalArgumentException("maxConcurrentParses must be between 1 and "
+                        + MAX_CONCURRENT_PARSES_LIMIT + ", got " + maxConcurrentParses);
             }
         }
 

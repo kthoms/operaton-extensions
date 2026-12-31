@@ -1,0 +1,37 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "PATCH",
+    "url": "/v0/appA1b2C3d4E5f6G7/Attendees",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.performUpsert"
+      },
+      {
+        "matchesJsonPath": {
+          "expression": "$.records[0].fields.Email",
+          "equalTo": "grace@hopper.example"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 429,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8",
+      "Retry-After": "1"
+    },
+    "jsonBody": {
+      "error": {
+        "type": "RATE_LIMIT_REACHED",
+        "message": "Rate limit exceeded. Please try again later"
+      }
+    }
+  },
+  "metadata": {
+    "description": "Walkthrough 4: Grace's first upsert hits the rate limit; the retry falls through to attendee-upsert.json"
+  },
+  "scenarioName": "grace-rate-limit",
+  "requiredScenarioState": "Started",
+  "newScenarioState": "limit-cleared"
+}
