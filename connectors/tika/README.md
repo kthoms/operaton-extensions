@@ -196,7 +196,7 @@ Spring Boot properties under `operaton.extensions.connector.tika`; the plugin ha
 | `max-document-size` | data size | `50MB` | Largest document accepted as input; a larger one fails the call. Minimum 1 byte, at most 2 GiB minus 9 bytes (a document is held in a byte array); anything else stops the start. |
 | `max-text-length` | integer | `1000000` | Largest number of characters one text extraction returns; more fails unless the call has `truncate=true`. Minimum 1. |
 | `parse-timeout` | duration | `30s` | The longest a parse may take, waiting for a free parse slot included; longer fails the call and cancels the parse. Minimum 1 ms (plugin: `parseTimeoutMillis`, in milliseconds). |
-| `max-concurrent-parses` | integer | `4` | Largest number of parses that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. A parse that ignores the cancellation keeps its slot until it ends. Minimum 1. |
+| `max-concurrent-parses` | integer | `4` | Largest number of parses that run at the same time in this engine; a call waits for a slot up to `parse-timeout`. A parse that ignores the cancellation keeps its slot until it ends. Range 1 to 1000 (a value outside it stops the engine at startup). |
 | `max-metadata-entries` | integer | `500` | Largest number of metadata fields one extraction returns. Minimum 1. |
 | `max-metadata-values` | integer | `100` | Largest number of values of one metadata field (the recipients of an e-mail, repeated HTML `meta` tags). Minimum 1. |
 | `max-metadata-value-length` | integer | `2000` | Longest value of a metadata field in characters, 1 to 4000 and at most `string-variable-limit` (a value is mapped to a string variable of its own); anything else stops the start. |

@@ -88,6 +88,8 @@ class PluginConfigurationTest {
                 p -> p.setMaxTextLength(0),
                 p -> p.setParseTimeoutMillis(-1),
                 p -> p.setMaxConcurrentParses(0),
+                p -> p.setMaxConcurrentParses(1001),
+                p -> p.setMaxConcurrentParses(Integer.MAX_VALUE),
                 p -> p.setMaxMetadataEntries(0),
                 p -> p.setMaxMetadataValueLength(0),
                 p -> p.setMaxMetadataValues(0),
@@ -98,7 +100,8 @@ class PluginConfigurationTest {
             assertThatThrownBy(plugin::getService)
                     .as("invalid setting #%d", i)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("must be positive");
+                    .hasMessageMatching(
+                            "(?s).*(must be positive|maxConcurrentParses must be between 1 and 1000, got .*).*");
         }
     }
 

@@ -56,7 +56,7 @@ public class PdfConnectorProperties {
      */
     private Duration parseTimeout = Duration.ofMillis(PdfService.Settings.DEFAULT_PARSE_TIMEOUT_MILLIS);
 
-    /** The largest number of extractions and merges that run at the same time. */
+    /** The largest number of extractions and merges that run at the same time, 1 to 1000. */
     private int maxConcurrentParses = PdfService.Settings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     /**
