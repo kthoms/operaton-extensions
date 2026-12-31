@@ -67,6 +67,7 @@ extensions:
   - include: connectors/jms/extension.yml
   - include: connectors/jwt/extension.yml
   - include: connectors/kafka/extension.yml
+  - include: connectors/keycloak-admin/extension.yml
   - include: connectors/kubernetes-job/extension.yml
   - include: connectors/ldap/extension.yml
   - include: connectors/mail/extension.yml

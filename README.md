@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 85 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 86 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -97,6 +97,7 @@ yet shows its status, "Incubating".
 | [JMS connector](connectors/jms/README.md) | Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [JSON Web Token connector](connectors/jwt/README.md) | Signs, verifies, encrypts and decrypts JSON Web Tokens (JWS and JWE) in BPMN service tasks with named keys from configuration or a JWKS endpoint, and decodes tokens without verification, flagged as unverified. | 2.0, 2.1, 2.2 | Incubating |
 | [Kafka connector](connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Keycloak Admin connector](connectors/keycloak-admin/README.md) | Creates, updates, disables, deletes and finds Keycloak users, manages their group memberships and realm and client roles, sends required-action emails and logs out their sessions through the Keycloak Admin REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | Incubating |
 | [Kubernetes Job](connectors/kubernetes-job/README.md) | Runs a Kubernetes Job from a BPMN service task and continues the process when it finishes, with success and failure mapping, a bounded log tail and cleanup. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [LDAP connector](connectors/ldap/README.md) | Search, read, add, modify, delete and authenticate entries in an LDAP directory from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Mail connector](connectors/mail/README.md) | Sends, polls and deletes mail over SMTP/IMAP from BPMN, and starts or correlates processes from incoming mail. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

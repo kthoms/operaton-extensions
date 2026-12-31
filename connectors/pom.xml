@@ -105,6 +105,7 @@
     <module>jwt</module>
     <module>solr</module>
     <module>vault</module>
+    <module>keycloak-admin</module>
     <!-- extensions:end -->
   </modules>
 </project>
