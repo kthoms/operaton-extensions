@@ -260,9 +260,14 @@ A call that runs into `request-timeout` fails on the client side only: Elasticse
 `_delete_by_query` or a bulk, and the retry of the job then runs it again next to it. Raise `request-timeout` for slow
 bulk loads and delete by query, and keep those calls repeatable.
 
-An id or an index name of `.` or `..` is rejected: a proxy in front of the cluster would resolve it and change the path
-of the request. An id longer than 512 bytes (UTF-8), the most Elasticsearch accepts, is rejected before any request,
-also by `elasticsearch-get` with `allowMissing` and as a bulk `idField` value.
+An id or an index name with a `.` or `..` part between `/` (`..`, `x/..`, `a/./b`) is rejected before any request and
+with a message that does not repeat it: a proxy in front of the cluster that decodes `%2F` would resolve it and change
+the path of the request. Every other id stays legal and is sent as one percent-encoded path segment: `/`, `,`, a
+leading or later `_` (`tenant/_default`), control characters and Unicode. A bulk `idField` value goes into the request
+body: only a value of `.` or `..` and the length limit apply to it.
+
+An id longer than 512 bytes (UTF-8), the most Elasticsearch accepts, is rejected before any request, also by
+`elasticsearch-get` with `allowMissing` and as a bulk `idField` value.
 
 The text outputs are short: `id` has at most 512 bytes, `index` at most 255 bytes (Elasticsearch's limits), `result`
 and `totalRelation` are single words. They fit a String variable on every database the engine supports (4000

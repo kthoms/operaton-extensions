@@ -40,7 +40,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.keycloak-admin</groupId>
   <artifactId>keycloak-admin-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -74,7 +74,7 @@ The registry bean is closed by Spring when the application stops.
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.keycloak-admin</groupId>
   <artifactId>keycloak-admin-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -100,7 +100,7 @@ A plugin instance belongs to one engine: registering it with a second engine fai
 
 **Shared engine / distribution**: put these jars into the engine's `lib/`:
 
-- `keycloak-admin-connector-VERSION.jar`
+- `keycloak-admin-connector-0.1.0.jar`
 - `jackson-databind`, `jackson-core` and `jackson-annotations` 2.x, unless the engine already has them
 
 The plugin's `connections` are objects. The `bpm-platform.xml` property mapping can only set text, int, long, float and boolean values, so it cannot set them. A shared engine therefore needs a small subclass of `KeycloakAdminPlugin` that builds its connection in the constructor from environment variables. Register it in `bpm-platform.xml` by its class name:
