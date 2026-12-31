@@ -162,4 +162,50 @@ class ConditionalGetTest {
                 .hasMessage("Parameter 'lastModified' is longer than 2048 characters, was 2049");
         assertThat(server.getAllServeEvents()).isEmpty();
     }
+
+    @Test
+    void aValidatorOutsideVisibleAsciiIsRefusedBeforeAnyRequest() {
+        assertThatThrownBy(() -> new FetchRequest(url(), null, null, "\"v\u00fc\"", null, null))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage(
+                        "Parameter 'etag' must contain only visible ASCII characters and spaces (it is sent as an HTTP header)");
+        assertThatThrownBy(() -> new FetchRequest(url(), null, null, null, "Tue, 03 Mar 2026 09:00:00 GMT\u2028", null))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage(
+                        "Parameter 'lastModified' must contain only visible ASCII characters and spaces (it is sent as an HTTP header)");
+        // spaces, commas and W/ are header-safe
+        assertThat(new FetchRequest(url(), null, null, "W/\"a b\"", LAST_MODIFIED, null).etag())
+                .isEqualTo("W/\"a b\"");
+        assertThat(server.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aServerValidatorAtTheTokenLimitIsKeptAndOneOverItFails() {
+        String atLimit = "\"" + "e".repeat(1998) + "\"";
+        String overLimit = "\"" + "e".repeat(1999) + "\"";
+        server.stubFor(get(urlEqualTo("/at"))
+                .willReturn(aResponse().withHeader("ETag", atLimit).withBody(rss())));
+        server.stubFor(get(urlEqualTo("/over"))
+                .willReturn(aResponse().withHeader("ETag", overLimit).withBody(rss())));
+        server.stubFor(get(urlEqualTo("/long-date"))
+                .willReturn(aResponse()
+                        .withHeader("Last-Modified", "x".repeat(2001))
+                        .withBody(rss())));
+        server.stubFor(get(urlEqualTo("/latin"))
+                .willReturn(aResponse().withHeader("ETag", "\"caf\u00e9\"").withBody(rss())));
+        String base = "http://127.0.0.1:" + server.port();
+
+        assertThat(service.fetch(FetchRequest.of(base + "/at")).etag()).isEqualTo(atLimit);
+        assertThatThrownBy(() -> service.fetch(FetchRequest.of(base + "/over")))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage(
+                        "The server 127.0.0.1 sent the ETag header with 2001 characters, more than the limit of 2000 (the shorter of 2048 and string-variable-limit)");
+        assertThatThrownBy(() -> service.fetch(FetchRequest.of(base + "/long-date")))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessageStartingWith("The server 127.0.0.1 sent the Last-Modified header with 2001 characters");
+        assertThatThrownBy(() -> service.fetch(FetchRequest.of(base + "/latin")))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage(
+                        "The server 127.0.0.1 sent the ETag header with characters outside visible ASCII, which cannot be sent back");
+    }
 }

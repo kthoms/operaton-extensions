@@ -66,7 +66,7 @@ public class RssPlugin extends AbstractProcessEnginePlugin implements AutoClosea
     private boolean closed;
 
     /**
-     * The largest feed that is read, in bytes; default 5 MiB, 1 byte to 256 MiB.
+     * The largest feed that is read, in bytes; default 5 MiB, 1 byte to 64 MiB.
      *
      * @param maxFeedBytes the limit
      */
@@ -76,7 +76,7 @@ public class RssPlugin extends AbstractProcessEnginePlugin implements AutoClosea
     }
 
     /**
-     * The largest number of entries a feed may have; default 1000, 1 to 100000. A feed with more fails the call.
+     * The largest number of entries a feed may have; default 1000, 1 to 10000. A feed with more fails the call.
      *
      * @param maxEntries the limit
      */

@@ -22,7 +22,8 @@ import java.util.Locale;
  *     may call; without a port only the default port of the scheme (443 for https, 80 for http) is allowed; empty
  *     switches downloads off
  * @param allowInsecureHttp whether {@code http} URLs are accepted next to {@code https}
- * @param stringVariableLimit the longest text the delegate stores as a string variable
+ * @param stringVariableLimit the longest text stored as a string variable: the delegate stores a longer one as a
+ *     JSON object value, the connector refuses it (see {@link #maxTokenLength()})
  */
 public record Settings(
         long maxFeedBytes,
@@ -35,12 +36,12 @@ public record Settings(
 
     /** Default {@link #maxFeedBytes()}: 5 MiB. */
     public static final long DEFAULT_MAX_FEED_BYTES = 5L * 1024 * 1024;
-    /** Largest {@link #maxFeedBytes()}: 256 MiB. */
-    public static final long MAX_FEED_BYTES = 256L * 1024 * 1024;
+    /** Largest {@link #maxFeedBytes()}: 64 MiB. */
+    public static final long MAX_FEED_BYTES = 64L * 1024 * 1024;
     /** Default {@link #maxEntries()}. */
     public static final int DEFAULT_MAX_ENTRIES = 1_000;
     /** Largest {@link #maxEntries()}. */
-    public static final int MAX_ENTRIES = 100_000;
+    public static final int MAX_ENTRIES = 10_000;
     /** Default {@link #connectTimeout()}. */
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
     /** Default {@link #requestTimeout()}. */
@@ -97,5 +98,16 @@ public record Settings(
             throw new RssConnectorException(
                     "%s must be a duration between 1 millisecond and %s, was %s".formatted(name, MAX_TIMEOUT, value));
         }
+    }
+
+    /**
+     * The longest entry id, {@code ETag} and {@code Last-Modified} the connector accepts from a feed or a server: the
+     * shorter of {@link FetchRequest#MAX_TOKEN_LENGTH} and {@link #stringVariableLimit()}. A longer one fails the call,
+     * because it could neither be stored as a string variable nor be passed back as the marker of the next call.
+     *
+     * @return the length in characters
+     */
+    public int maxTokenLength() {
+        return Math.min(FetchRequest.MAX_TOKEN_LENGTH, stringVariableLimit);
     }
 }

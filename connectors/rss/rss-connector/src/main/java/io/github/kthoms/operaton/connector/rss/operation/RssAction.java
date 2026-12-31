@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 /**
  * Executes the fetch operation from its parameters; shared by the {@code rss-fetch} connector and the {@code rss}
@@ -77,6 +78,23 @@ public final class RssAction {
      * @throws RssConnectorException for an unknown or invalid parameter, or as {@link FeedService#fetch}
      */
     public static Map<String, Object> execute(FeedService service, Map<String, Object> parameters) {
+        return guarded(() -> run(service, parameters));
+    }
+
+    /**
+     * Runs {@code call} and turns an {@link IllegalArgumentException} (a library refusing a value; its message can
+     * quote the value) into an {@link RssConnectorException} with the class name only, so none reaches the engine
+     * unwrapped.
+     */
+    static <T> T guarded(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (IllegalArgumentException e) {
+            throw RssConnectorException.libraryFailure("The call failed on an invalid value", e);
+        }
+    }
+
+    private static Map<String, Object> run(FeedService service, Map<String, Object> parameters) {
         Set<String> unknown = new TreeSet<>(parameters.keySet());
         unknown.removeAll(PARAMETERS);
         if (!unknown.isEmpty()) {
@@ -105,21 +123,29 @@ public final class RssAction {
             entries.add(entry.toMap());
         }
         Map<String, Object> outputs = new LinkedHashMap<>();
-        outputs.put("entries", entries);
-        outputs.put("entryCount", entries.size());
-        outputs.put("notModified", result.notModified());
-        outputs.put("hasMore", result.hasMore());
-        outputs.put("markerFound", result.markerFound());
-        outputs.put("nextSinceId", result.nextSinceId());
-        outputs.put(
-                "nextSinceDate",
-                result.nextSinceDate() == null ? null : result.nextSinceDate().toString());
-        outputs.put("etag", result.etag());
-        outputs.put("lastModified", result.lastModified());
-        outputs.put("feedTitle", result.feedTitle());
-        outputs.put("feedLink", result.feedLink());
-        outputs.put("feedType", result.feedType());
+        for (String output : OUTPUTS) {
+            outputs.put(output, value(output, result, entries));
+        }
         return outputs;
+    }
+
+    private static Object value(String output, FetchResult result, List<Map<String, Object>> entries) {
+        return switch (output) {
+            case "entries" -> entries;
+            case "entryCount" -> entries.size();
+            case "notModified" -> result.notModified();
+            case "hasMore" -> result.hasMore();
+            case "markerFound" -> result.markerFound();
+            case "nextSinceId" -> result.nextSinceId();
+            case "nextSinceDate" ->
+                result.nextSinceDate() == null ? null : result.nextSinceDate().toString();
+            case "etag" -> result.etag();
+            case "lastModified" -> result.lastModified();
+            case "feedTitle" -> result.feedTitle();
+            case "feedLink" -> result.feedLink();
+            case "feedType" -> result.feedType();
+            default -> throw new IllegalStateException("not implemented: the output '" + output + "'");
+        };
     }
 
     private static Instant instant(Object value) {

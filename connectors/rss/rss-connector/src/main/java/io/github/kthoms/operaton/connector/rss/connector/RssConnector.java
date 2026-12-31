@@ -103,10 +103,12 @@ public class RssConnector extends AbstractConnector<RssRequest, RssResponse> {
     @Override
     public RssResponse execute(RssRequest request) {
         Map<String, Object> parameters = new HashMap<>(request.getRequestParameters());
-        Invocation invocation = new Invocation(service(), parameters, request, requestInterceptors);
+        FeedService service = service();
+        Invocation invocation = new Invocation(service, parameters, request, requestInterceptors);
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> outputs = (Map<String, Object>) invocation.proceed();
+            requireStorableText(outputs, service.settings().stringVariableLimit());
             return new RssResponse(outputs);
         } catch (RssConnectorException e) {
             throw new ConnectorRequestException("Connector '%s' failed: %s".formatted(ID, e.getMessage()), e);
@@ -115,6 +117,21 @@ public class RssConnector extends AbstractConnector<RssRequest, RssResponse> {
         } catch (Exception e) {
             throw new ConnectorRequestException(
                     "Connector '%s' failed (%s)".formatted(ID, e.getClass().getSimpleName()), e);
+        }
+    }
+
+    /**
+     * Refuses a text output longer than {@code string-variable-limit}: an output mapping stores it as a string
+     * variable, which the database cannot hold (the type of a JSON object value would not survive the mapping
+     * expression). The delegate stores such text as a JSON object value instead.
+     */
+    static void requireStorableText(Map<String, Object> outputs, int limit) {
+        for (Map.Entry<String, Object> output : outputs.entrySet()) {
+            if (output.getValue() instanceof String text && text.length() > limit) {
+                throw new RssConnectorException(
+                        "The output '%s' has %d characters, more than the string-variable-limit of %d: the connector cannot store longer text; use the rss delegate, which stores it as a JSON object value"
+                                .formatted(output.getKey(), text.length(), limit));
+            }
         }
     }
 

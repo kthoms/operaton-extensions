@@ -8,10 +8,11 @@ import io.github.kthoms.operaton.connector.rss.RssConnectorException;
 import io.github.kthoms.operaton.connector.rss.internal.BoundedHttp;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +48,7 @@ final class FeedFetcher implements AutoCloseable {
     private final BoundedHttp http;
     private final long maxBytes;
     private final Duration requestTimeout;
+    private final int maxTokenLength;
 
     FeedFetcher(Settings settings) {
         this(settings, new HostPolicy(settings.allowedHosts(), settings.allowInsecureHttp()));
@@ -54,7 +56,8 @@ final class FeedFetcher implements AutoCloseable {
 
     FeedFetcher(Settings settings, HostPolicy policy) {
         this.policy = policy;
-        this.http = new BoundedHttp(settings.connectTimeout());
+        this.http = new BoundedHttp(settings.connectTimeout(), policy::resolveChecked);
+        this.maxTokenLength = settings.maxTokenLength();
         this.maxBytes = settings.maxFeedBytes();
         this.requestTimeout = settings.requestTimeout();
     }
@@ -71,25 +74,26 @@ final class FeedFetcher implements AutoCloseable {
         Instant deadline = Instant.now().plus(requestTimeout);
         for (int redirects = 0; ; redirects++) {
             String host = uri.getHost().toLowerCase(Locale.ROOT);
-            policy.requireRoutable(uri);
             Duration remaining = Duration.between(Instant.now(), deadline);
             if (remaining.isNegative() || remaining.isZero()) {
                 throw new RssConnectorException("The download of the feed from %s took longer than %s (requestTimeout)"
                         .formatted(HostPolicy.clean(host), requestTimeout));
             }
-            HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
-                    .GET()
-                    .timeout(remaining)
-                    .header("Accept", ACCEPT)
-                    .header("User-Agent", "operaton-rss-connector");
+            Map<String, String> headers = new LinkedHashMap<>();
+            headers.put("Accept", ACCEPT);
+            headers.put("User-Agent", "operaton-rss-connector");
             if (etag != null) {
-                builder.header("If-None-Match", etag);
+                headers.put("If-None-Match", etag);
             }
             if (lastModified != null) {
-                builder.header("If-Modified-Since", lastModified);
+                headers.put("If-Modified-Since", lastModified);
             }
             BoundedHttp.Response response =
-                    http.exchange(builder.build(), HostPolicy.clean(host), maxBytes, remaining, requestTimeout);
+                    http.exchange(uri, headers, HostPolicy.clean(host), maxBytes, remaining, requestTimeout);
+            if (response.status() == 200 || response.status() == 304) {
+                validator(host, "ETag", response.etag());
+                validator(host, "Last-Modified", response.lastModified());
+            }
             int status = response.status();
             if (status == 200) {
                 return new Download(
@@ -114,6 +118,32 @@ final class FeedFetcher implements AutoCloseable {
             }
             throw new RssConnectorException("The server %s answered the feed download with the HTTP status %d"
                     .formatted(HostPolicy.clean(host), status));
+        }
+    }
+
+    /**
+     * Refuses an {@code ETag} or {@code Last-Modified} of the answer that could not be passed back as a validator of
+     * the next call (too long for {@code maxTokenLength}, or not visible ASCII): failing now is better than every
+     * later poll failing on its input.
+     */
+    private void validator(String host, String header, String value) {
+        if (value == null) {
+            return;
+        }
+        if (value.length() > maxTokenLength) {
+            throw new RssConnectorException(
+                    "The server %s sent the %s header with %d characters, more than the limit of %d (the shorter of %d and string-variable-limit)"
+                            .formatted(
+                                    HostPolicy.clean(host),
+                                    header,
+                                    value.length(),
+                                    maxTokenLength,
+                                    FetchRequest.MAX_TOKEN_LENGTH));
+        }
+        if (!FetchRequest.isHeaderSafe(value)) {
+            throw new RssConnectorException(
+                    "The server %s sent the %s header with characters outside visible ASCII, which cannot be sent back"
+                            .formatted(HostPolicy.clean(host), header));
         }
     }
 

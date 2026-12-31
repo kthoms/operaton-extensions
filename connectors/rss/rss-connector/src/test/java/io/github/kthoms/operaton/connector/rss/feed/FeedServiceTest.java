@@ -391,6 +391,50 @@ class FeedServiceTest {
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
     }
 
+    @Test
+    void anEntryIdAtTheTokenLimitIsReturnedAndOneOverItFailsNamingTheEntry() {
+        // string-variable-limit 40: the shorter of 2048 and 40 is the longest id that can come back as sinceId
+        FeedService small = new FeedService(new Settings(
+                Settings.DEFAULT_MAX_FEED_BYTES,
+                100,
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(5),
+                List.of("127.0.0.1:" + server.port()),
+                true,
+                40));
+        assertThat(small.settings().maxTokenLength()).isEqualTo(40);
+        String atLimit = "i".repeat(40);
+        String overLimit = "o".repeat(41);
+        serve("/ok", rss(item(atLimit, "Mon, 02 Mar 2026 09:00:00 GMT", "At the limit")));
+        serve("/long", rss(OLDEST, item(overLimit, "Mon, 02 Mar 2026 09:00:00 GMT", "Over the limit")));
+
+        assertThat(small.fetch(FetchRequest.of(url("/ok"))).nextSinceId()).isEqualTo(atLimit);
+        assertThatThrownBy(() -> small.fetch(FetchRequest.of(url("/long"))))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage(
+                        "Entry 2 of the feed from 127.0.0.1 has an id (guid, id or link) of 41 characters, more than the limit of 40 (the shorter of 2048 and string-variable-limit)")
+                .satisfies(e -> assertThat(e.toString()).doesNotContain(overLimit));
+        // an entry that is not returned (below the marker) does not matter
+        serve(
+                "/below",
+                rss(
+                        item("n-2", "Mon, 02 Mar 2026 10:00:00 GMT", "New"),
+                        item(overLimit, "Mon, 02 Mar 2026 09:00:00 GMT", "Old")));
+        assertThatThrownBy(() -> small.fetch(FetchRequest.of(url("/below")))).isInstanceOf(RssConnectorException.class);
+        assertThat(small.fetch(new FetchRequest(
+                                url("/below"), null, Instant.parse("2026-03-02T09:30:00Z"), null, null, null))
+                        .nextSinceId())
+                .isEqualTo("n-2");
+    }
+
+    @Test
+    void theTokenLimitIs2048WhenTheStringVariableLimitIsLarger() {
+        assertThat(new Settings(1, 1, Duration.ofSeconds(1), Duration.ofSeconds(1), List.of(), false, 4000)
+                        .maxTokenLength())
+                .isEqualTo(FetchRequest.MAX_TOKEN_LENGTH);
+        assertThat(Settings.defaults().maxTokenLength()).isEqualTo(2000);
+    }
+
     /** Every message of the failure and its causes, with their stack frames: what a log of it would show. */
     static String stackTrace(Throwable e) {
         StringBuilder text = new StringBuilder();

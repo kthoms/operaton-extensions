@@ -33,6 +33,8 @@ Maven dependencies, resolved from Maven Central), by license, as declared in the
 
 - Apache License 2.0: ROME 2.2.0 and ROME Utils 2.2.0 (com.rometools:rome, com.rometools:rome-utils;
   https://github.com/rometools/rome), which parse the RSS and Atom feeds.
+- Apache License 2.0: Apache HttpClient 5.6.5 (org.apache.httpcomponents.client5:httpclient5) and Apache HttpCore
+  5.4.4 (org.apache.httpcomponents.core5:httpcore5, httpcore5-h2; https://hc.apache.org/), which download the feeds.
 - JDOM license (an Apache-style license without the acknowledgment clause; https://github.com/hunterhacker/jdom/blob/master/LICENSE.txt):
   JDOM 2.0.6.1 (org.jdom:jdom2, Copyright (C) 2000-2012 Jason Hunter & Brett McLaughlin), the XML tree ROME builds on.
   Its conditions for binary redistribution: the copyright notice, the list of conditions and the disclaimer are

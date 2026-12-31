@@ -12,7 +12,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.github.kthoms.operaton.connector.rss.feed.Feeds.item;
 import static io.github.kthoms.operaton.connector.rss.feed.Feeds.rss;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -21,10 +20,12 @@ import io.github.kthoms.operaton.connector.rss.RssConnectorException;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -259,16 +260,87 @@ class FeedSecurityTest {
     }
 
     @Test
-    void aNameThatResolvesToAnInternalAddressIsRefusedAndOneNamedByAddressIsCalled() {
-        HostPolicy policy = new HostPolicy(List.of("feeds.example.org", "127.0.0.1:8080"), false, host ->
-                new InetAddress[] {InetAddress.getByAddress(host, new byte[] {(byte) 169, (byte) 254, 1, 1})});
+    void anAllowedNameThatResolvesToAnInternalAddressIsRefusedAtConnectTimeWithOneLookup() {
+        // DNS rebinding: the allowed name points at the engine's own network; the only lookup is the one the
+        // connection uses, so the check and the connection see the same answer
+        AtomicInteger lookups = new AtomicInteger();
+        HostPolicy policy = new HostPolicy(List.of("feeds.example.org:" + server.port()), true, host -> {
+            lookups.incrementAndGet();
+            return new InetAddress[] {InetAddress.getByAddress(host, new byte[] {127, 0, 0, 1})};
+        });
+        serve("/feed", rss());
+        FeedService rebinding = new FeedService(
+                settings(List.of("feeds.example.org:" + server.port()), true),
+                new FeedFetcher(settings(List.of("feeds.example.org:" + server.port()), true), policy));
 
-        assertThatThrownBy(() -> policy.requireRoutable(URI.create("https://feeds.example.org/feed")))
+        assertThatThrownBy(
+                        () -> rebinding.fetch(FetchRequest.of("http://feeds.example.org:" + server.port() + "/feed")))
                 .isInstanceOf(RssConnectorException.class)
-                .hasMessageStartingWith(
-                        "The host 'feeds.example.org' resolves to an internal address (loopback, link-local, private or metadata range)");
-        assertThatCode(() -> policy.requireRoutable(URI.create("https://127.0.0.1:8080/feed")))
-                .doesNotThrowAnyException();
+                .hasMessage(
+                        "The host 'feeds.example.org' resolves to an internal address (loopback, link-local, private, reserved or metadata range): list it by its IP address or as 'localhost' in allowedHosts if the connector is meant to call it");
+        assertThat(lookups).hasValue(1);
+        assertThat(server.getAllServeEvents()).isEmpty();
+        rebinding.close();
+    }
+
+    @Test
+    void theAddressesOfTheCheckAreTheOnesReturnedAndAHostNamedByAddressIsExempt() throws Exception {
+        InetAddress metadata = InetAddress.getByAddress(
+                "feeds.example.org", new byte[] {(byte) 169, (byte) 254, (byte) 169, (byte) 254});
+        InetAddress publicAddress =
+                InetAddress.getByAddress("feeds.example.org", new byte[] {93, (byte) 184, (byte) 215, 14});
+        HostPolicy mixed = new HostPolicy(
+                List.of("feeds.example.org", "127.0.0.1:8080"),
+                false,
+                host -> host.equals("127.0.0.1")
+                        ? new InetAddress[] {InetAddress.getByAddress(new byte[] {127, 0, 0, 1})}
+                        : new InetAddress[] {publicAddress, metadata});
+        // one internal address among public ones refuses the host
+        assertThatThrownBy(() -> mixed.resolveChecked("feeds.example.org"))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessageStartingWith("The host 'feeds.example.org' resolves to an internal address");
+        assertThat(mixed.resolveChecked("127.0.0.1"))
+                .extracting(InetAddress::getHostAddress)
+                .containsExactly("127.0.0.1");
+
+        HostPolicy clean =
+                new HostPolicy(List.of("feeds.example.org"), false, host -> new InetAddress[] {publicAddress});
+        assertThat(clean.resolveChecked("feeds.example.org")).containsExactly(publicAddress);
+        assertThatThrownBy(() -> clean.resolveChecked("other.example.org"))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage("The host 'other.example.org' is not in allowedHosts");
+
+        HostPolicy unknown = new HostPolicy(List.of("feeds.example.org"), false, host -> {
+            throw new UnknownHostException(host);
+        });
+        assertThatThrownBy(() -> unknown.resolveChecked("feeds.example.org"))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage("The host 'feeds.example.org' cannot be resolved");
+        HostPolicy empty = new HostPolicy(List.of("feeds.example.org"), false, host -> new InetAddress[0]);
+        assertThatThrownBy(() -> empty.resolveChecked("feeds.example.org"))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessage("The host 'feeds.example.org' cannot be resolved");
+    }
+
+    @Test
+    void aServerCertificateThatIsNotTrustedIsRefused() {
+        WireMockServer tls =
+                new WireMockServer(WireMockConfiguration.options().dynamicPort().dynamicHttpsPort());
+        tls.start();
+        try {
+            tls.stubFor(get(urlEqualTo("/feed")).willReturn(aResponse().withBody(rss())));
+            // WireMock's self-signed certificate is in no trust store: the JVM's default trust and host name
+            // verification stay on
+            FeedService strict = new FeedService(settings(List.of("127.0.0.1:" + tls.httpsPort()), false));
+
+            assertThatThrownBy(() -> strict.fetch(FetchRequest.of("https://127.0.0.1:" + tls.httpsPort() + "/feed")))
+                    .isInstanceOf(RssConnectorException.class)
+                    .hasMessageStartingWith("The download of the feed from 127.0.0.1 failed (SSL");
+            assertThat(tls.getAllServeEvents()).isEmpty();
+            strict.close();
+        } finally {
+            tls.stop();
+        }
     }
 
     @Test

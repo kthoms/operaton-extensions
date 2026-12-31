@@ -28,8 +28,8 @@ public record FetchRequest(
     /**
      * Validates the combination.
      *
-     * @throws RssConnectorException for a missing URL, both markers, a non-positive {@code maxResults} or a
-     *     validator with control characters
+     * @throws RssConnectorException for a missing URL, both markers, a non-positive {@code maxResults}, a marker or
+     *     validator with control characters, or a validator with characters outside visible ASCII
      */
     public FetchRequest {
         if (url == null || url.isBlank()) {
@@ -41,7 +41,9 @@ public record FetchRequest(
         }
         token("sinceId", sinceId);
         token("etag", etag);
+        validator("etag", etag);
         token("lastModified", lastModified);
+        validator("lastModified", lastModified);
         if (maxResults != null && maxResults < 1) {
             throw new RssConnectorException("Parameter 'maxResults' must be at least 1, was %d".formatted(maxResults));
         }
@@ -55,6 +57,25 @@ public record FetchRequest(
      */
     public static FetchRequest of(String url) {
         return new FetchRequest(url, null, null, null, null, null);
+    }
+
+    /**
+     * Whether {@code value} may be sent as an HTTP header value: visible ASCII and spaces only (0x20 to 0x7E). An
+     * {@code ETag} or {@code Last-Modified} of a well-behaved server always is.
+     *
+     * @param value the value
+     * @return {@code true} if it is
+     */
+    public static boolean isHeaderSafe(String value) {
+        return value.chars().allMatch(c -> c >= 0x20 && c <= 0x7e);
+    }
+
+    private static void validator(String name, String value) {
+        if (value != null && !isHeaderSafe(value)) {
+            throw new RssConnectorException(
+                    "Parameter '%s' must contain only visible ASCII characters and spaces (it is sent as an HTTP header)"
+                            .formatted(name));
+        }
     }
 
     private static void token(String name, String value) {

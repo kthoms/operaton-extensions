@@ -80,4 +80,38 @@ class StringVariableLimitEngineTest {
         assertThat(title.getType()).isEqualTo(ValueType.OBJECT);
         assertThat(title.getValue()).isEqualTo("t".repeat(LIMIT + 1));
     }
+
+    private ProcessInstance connectorWithTitle(String title) {
+        String path = "/c" + title.length() + ".xml";
+        SERVER.stubFor(get(urlEqualTo(path))
+                // a link under the limit, so that only the title is at the boundary
+                .willReturn(aResponse()
+                        .withBody(Feeds.rss()
+                                .replace("Regulator notices", title)
+                                .replace("https://regulator.example.org/notices", "https://r.example/"))));
+        java.util.Map<String, Object> variables = new java.util.HashMap<>();
+        variables.put("feedUrl", "http://127.0.0.1:" + SERVER.port() + path);
+        variables.put("sinceId", null);
+        variables.put("etag", null);
+        variables.put("maxResults", null);
+        return engine.getRuntimeService().startProcessInstanceByKey("fetch-connector", variables);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/fetch-connector.bpmn")
+    void theConnectorStoresATextAtTheLimit() {
+        ProcessInstance instance = connectorWithTitle("c".repeat(LIMIT));
+
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "feedTitle"))
+                .isEqualTo("c".repeat(LIMIT));
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/fetch-connector.bpmn")
+    void theConnectorRefusesATextOverTheLimitNamingTheOutput() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> connectorWithTitle("c".repeat(LIMIT + 1)))
+                .isInstanceOf(org.operaton.connect.ConnectorRequestException.class)
+                .hasMessage(
+                        "Connector 'rss-fetch' failed: The output 'feedTitle' has 31 characters, more than the string-variable-limit of 30: the connector cannot store longer text; use the rss delegate, which stores it as a JSON object value");
+    }
 }

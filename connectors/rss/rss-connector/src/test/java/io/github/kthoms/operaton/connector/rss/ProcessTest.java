@@ -245,4 +245,71 @@ class ProcessTest {
                 .satisfies(e -> assertThat(e.toString()).doesNotContain("s3cr3t-token-value"));
         assertThat(SERVER.getAllServeEvents()).isEmpty();
     }
+
+    @Test
+    @Deployment(resources = "bpmn/fetch-params.bpmn")
+    void everyInvalidParameterFailsTheStartNamingIt() {
+        String feed = url("/notices.xml");
+        Object[][] cases = {
+            {null, null, null, null, "Parameter 'url' is required"},
+            {42, null, null, null, "Parameter 'url' must be a string, got java.lang.Integer"},
+            {
+                feed,
+                "n-1",
+                "2026-03-01T00:00:00Z",
+                null,
+                "Parameters 'sinceId' and 'sinceDate' exclude each other: give at most one marker"
+            },
+            {feed, null, null, 0, "Parameter 'maxResults' must be at least 1, was 0"},
+            {feed, null, null, -1, "Parameter 'maxResults' must be at least 1, was -1"},
+            {feed, null, null, "many", "Parameter 'maxResults' must be an integer"},
+            {feed, null, null, 2.5, "Parameter 'maxResults' must be an integer, got java.lang.Double"},
+            {feed, null, 20260301, null, "Parameter 'sinceDate' must be a date-time, got java.lang.Integer"},
+            {feed, 7, null, null, "Parameter 'sinceId' must be a string, got java.lang.Integer"},
+        };
+        for (Object[] row : cases) {
+            Map<String, Object> variables = new java.util.HashMap<>();
+            variables.put("url", row[0]);
+            variables.put("sinceId", row[1]);
+            variables.put("sinceDate", row[2]);
+            variables.put("maxResults", row[3]);
+            assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("fetch-params", variables))
+                    .as("url=%s sinceId=%s sinceDate=%s maxResults=%s", row[0], row[1], row[2], row[3])
+                    .isInstanceOf(ConnectorRequestException.class)
+                    .hasMessage("Connector 'rss-fetch' failed: " + row[4]);
+        }
+        assertThat(SERVER.getAllServeEvents()).isEmpty();
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/fetch-params.bpmn")
+    void maxResultsOneIsTheSmallestThatPasses() {
+        Map<String, Object> variables = new java.util.HashMap<>();
+        variables.put("url", url("/notices.xml"));
+        variables.put("sinceId", null);
+        variables.put("sinceDate", null);
+        variables.put("maxResults", 1);
+
+        ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("fetch-params", variables);
+
+        assertThat(variable(instance, "entryCount")).isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/delegate-undeclared.bpmn")
+    void theDelegateIgnoresLocalsTheTaskDoesNotDeclareEvenNamedLikeAParameterOrACredential() {
+        // 'sinceId' and 'password' are locals of the scope (set by listeners) that the task does not declare
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey("delegate-undeclared", Map.of("feedUrl", url("/notices.xml")));
+
+        // sinceId 'n-2' was not used: all three entries are new
+        assertThat(variable(instance, "count")).isEqualTo(3);
+        assertThat(engine.getRuntimeService()
+                        .getActivityInstance(instance.getId())
+                        .getChildActivityInstances())
+                .extracting(a -> a.getActivityId())
+                .containsExactly("wait");
+    }
 }

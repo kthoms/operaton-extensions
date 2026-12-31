@@ -44,6 +44,13 @@
       <version>${rome.version}</version>
     </dependency>
 
+    <!-- downloads: resolves host names through the connector's checking resolver only (no DNS rebinding) -->
+    <dependency>
+      <groupId>org.apache.httpcomponents.client5</groupId>
+      <artifactId>httpclient5</artifactId>
+      <version>${httpclient5.version}</version>
+    </dependency>
+
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-bpm-junit5</artifactId>

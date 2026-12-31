@@ -76,7 +76,7 @@ class RssAutoConfigurationTest {
                         assertThat(context).hasFailed().getFailure().hasStackTraceContaining(PREFIX + "enabled"));
         runner.withPropertyValues(PREFIX + "max-entries=0")
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxEntries"));
-        runner.withPropertyValues(PREFIX + "max-feed-size=257MB")
+        runner.withPropertyValues(PREFIX + "max-feed-size=65MB")
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxFeedBytes"));
         runner.withPropertyValues(PREFIX + "allowed-hosts=https://feeds.example.com")
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("allowedHosts"));

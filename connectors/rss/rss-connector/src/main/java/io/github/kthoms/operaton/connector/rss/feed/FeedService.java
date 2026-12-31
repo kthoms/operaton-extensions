@@ -99,6 +99,7 @@ public final class FeedService implements AutoCloseable {
                     feed.entries().size());
         }
         List<FeedEntry> entries = selection.entries();
+        requireMarkerIds(entries, download.host());
         String nextSinceId = entries.isEmpty()
                 ? request.sinceId()
                 : entries.get(entries.size() - 1).id();
@@ -137,5 +138,26 @@ public final class FeedService implements AutoCloseable {
      */
     public boolean isClosed() {
         return fetcher.isClosed();
+    }
+
+    /**
+     * Refuses a returned entry whose id is longer than {@link Settings#maxTokenLength()}: it would become {@code
+     * nextSinceId}, which could neither be stored as a string variable nor be passed back as {@code sinceId}, so every
+     * later poll would fail. The message names the entry's position in the feed, not the id.
+     */
+    private void requireMarkerIds(List<FeedEntry> entries, String host) {
+        int max = settings.maxTokenLength();
+        for (FeedEntry entry : entries) {
+            if (entry.id() != null && entry.id().length() > max) {
+                throw new RssConnectorException(
+                        "Entry %d of the feed from %s has an id (guid, id or link) of %d characters, more than the limit of %d (the shorter of %d and string-variable-limit)"
+                                .formatted(
+                                        entry.position(),
+                                        HostPolicy.clean(host),
+                                        entry.id().length(),
+                                        max,
+                                        FetchRequest.MAX_TOKEN_LENGTH));
+            }
+        }
     }
 }

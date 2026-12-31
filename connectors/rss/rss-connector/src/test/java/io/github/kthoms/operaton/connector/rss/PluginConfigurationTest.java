@@ -74,17 +74,17 @@ class PluginConfigurationTest {
     void theLimitsAreCheckedAtTheirEdges() {
         assertThat(settingsOf(p -> p.setMaxFeedBytes(1)).maxFeedBytes()).isEqualTo(1);
         assertThat(settingsOf(p -> p.setMaxFeedBytes(Settings.MAX_FEED_BYTES)).maxFeedBytes())
-                .isEqualTo(268_435_456L);
-        refused(p -> p.setMaxFeedBytes(0), "maxFeedBytes must be between 1 and 268435456, was 0");
-        refused(p -> p.setMaxFeedBytes(-1), "maxFeedBytes must be between 1 and 268435456, was -1");
+                .isEqualTo(67_108_864L);
+        refused(p -> p.setMaxFeedBytes(0), "maxFeedBytes must be between 1 and 67108864, was 0");
+        refused(p -> p.setMaxFeedBytes(-1), "maxFeedBytes must be between 1 and 67108864, was -1");
         refused(
                 p -> p.setMaxFeedBytes(Settings.MAX_FEED_BYTES + 1),
-                "maxFeedBytes must be between 1 and 268435456, was 268435457");
+                "maxFeedBytes must be between 1 and 67108864, was 67108865");
 
         assertThat(settingsOf(p -> p.setMaxEntries(1)).maxEntries()).isEqualTo(1);
-        assertThat(settingsOf(p -> p.setMaxEntries(100_000)).maxEntries()).isEqualTo(100_000);
-        refused(p -> p.setMaxEntries(0), "maxEntries must be between 1 and 100000, was 0");
-        refused(p -> p.setMaxEntries(100_001), "maxEntries must be between 1 and 100000, was 100001");
+        assertThat(settingsOf(p -> p.setMaxEntries(10_000)).maxEntries()).isEqualTo(10_000);
+        refused(p -> p.setMaxEntries(0), "maxEntries must be between 1 and 10000, was 0");
+        refused(p -> p.setMaxEntries(10_001), "maxEntries must be between 1 and 10000, was 10001");
 
         assertThat(settingsOf(p -> p.setRequestTimeoutMillis(600_000)).requestTimeout())
                 .isEqualTo(Duration.ofMinutes(10));
@@ -132,7 +132,7 @@ class PluginConfigurationTest {
                     engine.close();
                 })
                 .isInstanceOf(RssConnectorException.class)
-                .hasMessage("maxEntries must be between 1 and 100000, was 0");
+                .hasMessage("maxEntries must be between 1 and 10000, was 0");
     }
 
     @Test

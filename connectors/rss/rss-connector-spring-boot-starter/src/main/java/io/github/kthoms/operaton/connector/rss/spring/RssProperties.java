@@ -25,10 +25,10 @@ public class RssProperties {
     /** Whether the auto-configuration is active. */
     private boolean enabled = true;
 
-    /** The largest feed that is read, 1 byte to 256 MB; a larger one fails the call. */
+    /** The largest feed that is read, 1 byte to 64 MB; a larger one fails the call. */
     private DataSize maxFeedSize = DataSize.ofBytes(Settings.DEFAULT_MAX_FEED_BYTES);
 
-    /** The largest number of entries a feed may have, 1 to 100000; a feed with more fails the call. */
+    /** The largest number of entries a feed may have, 1 to 10000; a feed with more fails the call. */
     private int maxEntries = Settings.DEFAULT_MAX_ENTRIES;
 
     /** The longest wait for a connection to a feed server, at most 10 minutes. */

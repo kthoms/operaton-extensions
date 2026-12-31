@@ -47,21 +47,21 @@ final class HostPolicy {
     }
 
     /**
-     * Refuses a host whose addresses are internal: loopback, link-local (which holds the cloud metadata address
-     * 169.254.169.254), site-local, unique-local (fc00::/7), carrier-grade NAT (100.64.0.0/10), "this network",
-     * multicast, reserved. An IPv6 address that embeds an IPv4 one (IPv4-mapped, IPv4-compatible, NAT64
-     * {@code 64:ff9b::/96}, 6to4 {@code 2002::/16}) is judged by the IPv4 rules on the embedded address. Other
-     * transition forms (Teredo and the like) are judged as plain IPv6 addresses. A name on the list that a DNS answer points to such an address would otherwise reach services behind
-     * the firewall. Exempt is a host that the list names as an IPv4 address or as {@code localhost}, because then
-     * calling it is the configured intent. The check resolves the name once; the connection resolves it again, so a
-     * DNS answer that changes between the two is not caught (see the README).
+     * Resolves {@code host} once and returns its addresses, after checking every one of them: the HTTP client connects
+     * to exactly these addresses (it resolves through this method), so the check and the connection use the same DNS
+     * answer and a name cannot be pointed elsewhere in between (DNS rebinding). Refused are internal addresses (see
+     * {@link #internal(InetAddress)}). Exempt is a host that the allow-list names as an IPv4 address or as {@code
+     * localhost}, because then calling it is the configured intent.
      *
-     * @throws RssConnectorException for an internal address or a name that cannot be resolved
+     * @param host the host name or address literal of the request
+     * @return the addresses to connect to, all checked
+     * @throws RssConnectorException for an internal address, a host that is not allowed, or a name that cannot be
+     *     resolved
      */
-    void requireRoutable(URI uri) {
-        String host = uri.getHost();
-        if (host == null || namedAsInternal(host.toLowerCase(Locale.ROOT))) {
-            return;
+    InetAddress[] resolveChecked(String host) {
+        if (host == null || !isAllowed(host)) {
+            throw new RssConnectorException(
+                    "The host '%s' is not in allowedHosts".formatted(host == null ? "none" : clean(host)));
         }
         InetAddress[] addresses;
         try {
@@ -71,13 +71,20 @@ final class HostPolicy {
                     "The host '%s' cannot be resolved".formatted(clean(host)),
                     new RssConnectorException.LibraryFailure(e));
         }
+        if (addresses == null || addresses.length == 0) {
+            throw new RssConnectorException("The host '%s' cannot be resolved".formatted(clean(host)));
+        }
+        if (namedAsInternal(host.toLowerCase(Locale.ROOT))) {
+            return addresses.clone();
+        }
         for (InetAddress address : addresses) {
             if (internal(address)) {
                 throw new RssConnectorException(
-                        "The host '%s' resolves to an internal address (loopback, link-local, private or metadata range): list it by its IP address or as 'localhost' in allowedHosts if the connector is meant to call it"
+                        "The host '%s' resolves to an internal address (loopback, link-local, private, reserved or metadata range): list it by its IP address or as 'localhost' in allowedHosts if the connector is meant to call it"
                                 .formatted(clean(host)));
             }
         }
+        return addresses.clone();
     }
 
     private boolean namedAsInternal(String lowerHost) {
@@ -92,51 +99,80 @@ final class HostPolicy {
     }
 
     /**
-     * Whether an address is internal, judged on its raw bytes. An IPv6 address that embeds an IPv4 address (IPv4-mapped
-     * {@code ::ffff:a.b.c.d}, IPv4-compatible {@code ::a.b.c.d}, NAT64 {@code 64:ff9b::/96}, 6to4 {@code 2002::/16})
-     * is judged by the IPv4 rules on the embedded address, so a name cannot reach an internal host through one of
-     * those forms.
+     * Whether an address is not on the public internet, judged on its raw bytes.
+     *
+     * <p>IPv4: this network 0/8, private 10/8, 172.16/12 and 192.168/16, carrier-grade NAT 100.64/10, loopback 127/8,
+     * link-local 169.254/16 (with the cloud metadata address 169.254.169.254), IETF protocol assignments 192.0.0/24,
+     * the documentation ranges 192.0.2/24, 198.51.100/24 and 203.0.113/24, benchmarking 198.18/15, multicast 224/4 and
+     * reserved 240/4 (with the broadcast address).
+     *
+     * <p>IPv6: unspecified and loopback, discard-only 100::/64, documentation 2001:db8::/32, unique-local fc00::/7,
+     * link-local fe80::/10, site-local fec0::/10 and multicast ff00::/8; the local-use NAT64 prefix 64:ff9b:1::/48 as a
+     * whole. Addresses that carry an IPv4 address are judged by the IPv4 rules on it: IPv4-mapped {@code
+     * ::ffff:a.b.c.d}, IPv4-compatible {@code ::a.b.c.d}, NAT64 {@code 64:ff9b::/96}, 6to4 {@code 2002::/16} (bytes 2
+     * to 5) and Teredo {@code 2001::/32} (the server address in bytes 4 to 7 and the client address, inverted, in
+     * bytes 12 to 15; either internal refuses).
+     *
+     * @param address the address
+     * @return {@code true} if it is internal
      */
-    private static boolean internal(InetAddress address) {
+    static boolean internal(InetAddress address) {
         byte[] b = address.getAddress();
         if (b.length == 4) {
-            return internalV4(b[0] & 0xff, b[1] & 0xff);
+            return internalV4(b[0] & 0xff, b[1] & 0xff, b[2] & 0xff);
         }
-        boolean zeroPrefix = true;
-        for (int i = 0; i < 10; i++) {
-            zeroPrefix &= b[i] == 0;
+        int[] u = new int[16];
+        for (int i = 0; i < 16; i++) {
+            u[i] = b[i] & 0xff;
         }
-        int embedded = -1;
-        if (zeroPrefix && (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff) {
-            embedded = 12; // IPv4-mapped
-        } else if (zeroPrefix && b[10] == 0 && b[11] == 0) {
-            if (b[12] == 0 && b[13] == 0 && b[14] == 0 && (b[15] == 0 || b[15] == 1)) {
-                return true; // unspecified and loopback
+        if (zero(u, 0, 10)) {
+            if (u[10] == 0xff && u[11] == 0xff) {
+                return internalV4(u[12], u[13], u[14]); // IPv4-mapped
             }
-            embedded = 12; // IPv4-compatible
-        } else if (b[0] == 0 && (b[1] & 0xff) == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b) {
-            boolean nat64 = true;
-            for (int i = 4; i < 12; i++) {
-                nat64 &= b[i] == 0;
+            if (u[10] == 0 && u[11] == 0) {
+                if (zero(u, 12, 15) && (u[15] == 0 || u[15] == 1)) {
+                    return true; // unspecified and loopback
+                }
+                return internalV4(u[12], u[13], u[14]); // IPv4-compatible
             }
-            if (nat64) {
-                embedded = 12;
+        }
+        if (u[0] == 0x00 && u[1] == 0x64 && u[2] == 0xff && u[3] == 0x9b) {
+            if (zero(u, 4, 12)) {
+                return internalV4(u[12], u[13], u[14]); // NAT64 well-known prefix
             }
-        } else if ((b[0] & 0xff) == 0x20 && b[1] == 0x02) {
-            embedded = 2; // 6to4
+            if (u[4] == 0x00 && u[5] == 0x01) {
+                return true; // local-use NAT64 64:ff9b:1::/48
+            }
         }
-        if (embedded >= 0 && internalV4(b[embedded] & 0xff, b[embedded + 1] & 0xff)) {
-            return true;
+        if (u[0] == 0x20 && u[1] == 0x02) {
+            return internalV4(u[2], u[3], u[4]); // 6to4
         }
-        int first = b[0] & 0xff;
-        int second = b[1] & 0xff;
-        return first == 0xff // multicast
-                || (first & 0xfe) == 0xfc // unique-local fc00::/7
-                || (first == 0xfe && (second & 0xc0) == 0x80) // link-local fe80::/10
-                || (first == 0xfe && (second & 0xc0) == 0xc0); // site-local fec0::/10 (deprecated)
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x00 && u[3] == 0x00) {
+            // Teredo: server address, and the client address stored inverted
+            return internalV4(u[4], u[5], u[6]) || internalV4(u[12] ^ 0xff, u[13] ^ 0xff, u[14] ^ 0xff);
+        }
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x0d && u[3] == 0xb8) {
+            return true; // documentation 2001:db8::/32
+        }
+        if (u[0] == 0x01 && u[1] == 0x00 && zero(u, 2, 8)) {
+            return true; // discard-only 100::/64
+        }
+        return u[0] == 0xff // multicast
+                || (u[0] & 0xfe) == 0xfc // unique-local fc00::/7
+                || (u[0] == 0xfe && (u[1] & 0xc0) == 0x80) // link-local fe80::/10
+                || (u[0] == 0xfe && (u[1] & 0xc0) == 0xc0); // site-local fec0::/10 (deprecated)
     }
 
-    private static boolean internalV4(int first, int second) {
+    private static boolean zero(int[] u, int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (u[i] != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean internalV4(int first, int second, int third) {
         return first == 0 // this network
                 || first == 10
                 || first == 127
@@ -144,7 +180,12 @@ final class HostPolicy {
                 || (first == 172 && second >= 16 && second <= 31)
                 || (first == 192 && second == 168)
                 || (first == 100 && second >= 64 && second <= 127) // carrier-grade NAT
-                || first >= 224; // multicast and reserved
+                || (first == 192 && second == 0 && third == 0) // IETF protocol assignments
+                || (first == 192 && second == 0 && third == 2) // TEST-NET-1
+                || (first == 198 && (second == 18 || second == 19)) // benchmarking
+                || (first == 198 && second == 51 && third == 100) // TEST-NET-2
+                || (first == 203 && second == 0 && third == 113) // TEST-NET-3
+                || first >= 224; // multicast 224/4, reserved 240/4 and broadcast
     }
 
     /**
@@ -270,21 +311,6 @@ final class HostPolicy {
             return lowerHost.length() > suffix.length() && lowerHost.endsWith(suffix);
         }
         return lowerHost.equals(pattern.host());
-    }
-
-    /**
-     * Whether {@code host} is a loopback name or address ({@code localhost}, {@code 127.x.y.z}, {@code [::1]}): the
-     * only hosts to which credentials may go over http, because the traffic does not leave the machine.
-     */
-    static boolean isLoopback(String host) {
-        if (host == null) {
-            return false;
-        }
-        String h = host.toLowerCase(Locale.ROOT);
-        return h.equals("localhost")
-                || h.equals("[::1]")
-                || h.matches(
-                        "127\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)");
     }
 
     /** A host for a message: cut and without control characters. */
