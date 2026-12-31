@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_solr_stub" targetNamespace="http://operaton.org/extensions/solr/test">
+  <!-- a Solr that reports partialResults: the call must fail, never return the partial hits -->
+  <bpmn:process id="partial-results" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="ps"/>
+    <bpmn:sequenceFlow id="pf1" sourceRef="ps" targetRef="search"/>
+    <bpmn:serviceTask id="search" name="Search">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>solr-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">partial</operaton:inputParameter>
+            <operaton:outputParameter name="hits">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="pf2" sourceRef="search" targetRef="pe"/>
+    <bpmn:endEvent id="pe"/>
+  </bpmn:process>
+  <!-- solr-query delegate without an output variable: refused before Solr is called -->
+  <bpmn:process id="query-without-output" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="ns"/>
+    <bpmn:sequenceFlow id="nf1" sourceRef="ns" targetRef="noOutput"/>
+    <bpmn:serviceTask id="noOutput" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>kind_s:invoice</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="nf2" sourceRef="noOutput" targetRef="ne"/>
+    <bpmn:endEvent id="ne"/>
+  </bpmn:process>
+</bpmn:definitions>

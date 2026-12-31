@@ -1,0 +1,30 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+# PostgreSQL holds the engine's database; CouchDB holds the inspections (a throwaway single node).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  couchdb:
+    image: couchdb:3.5.1
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: couchdb
+    ports:
+      - "127.0.0.1:5984:5984"
+    healthcheck:
+      # creates the inspections database on first run (a second PUT answers 412 and changes nothing), then checks it
+      test: ["CMD-SHELL", "curl -s -o /dev/null -u admin:couchdb -X PUT http://localhost:5984/inspections; curl -sf -u admin:couchdb http://localhost:5984/inspections"]
+      interval: 5s
+      retries: 30

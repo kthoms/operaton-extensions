@@ -1,0 +1,45 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      jwt:
+        keys:
+          # The partner's public keys, from its JWK set. The default is the fake partner (WireMock) of
+          # compose.yaml over plain http, which needs allow-insecure-http; for a real partner set
+          # PARTNER_JWKS_URL to its https URL and PARTNER_JWKS_ALLOW_HTTP to false (or remove the line).
+          partner:
+            jwks-url: ${PARTNER_JWKS_URL:http://localhost:8089/.well-known/jwks.json}
+            allow-insecure-http: ${PARTNER_JWKS_ALLOW_HTTP:true}
+            algorithms: ES256
+            issuer: https://partner.example
+            audience: operaton-shop
+          # The application's own signing key: a P-256 private key in PKCS#8 PEM, generated into
+          # example/.env (see the README). There is no default: the application does not start without it.
+          outbound:
+            pem: ${OUTBOUND_SIGNING_KEY_PEM}
+            algorithms: ES256
+            key-id: shop-2026
+            issuer: https://shop.example
+            audience: partner
+
+# Where the confirmation goes; the default is the fake partner of compose.yaml.
+partner:
+  confirmation-url: ${PARTNER_CONFIRMATION_URL:http://localhost:8089/confirmations}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

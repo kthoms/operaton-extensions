@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- The keys are generated when the test JVM starts (TestKeys); the partner's JWK set is served by
+       the HTTP server that AbstractEngineTest starts on a random loopback port -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="true" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="org.operaton.spin.plugin.impl.SpinProcessEnginePlugin"/>
+        <bean class="io.github.kthoms.operaton.connector.jwt.JwtPlugin">
+          <property name="defaultKey" value="outbound"/>
+          <property name="keys">
+            <map>
+              <entry key="outbound"><bean class="io.github.kthoms.operaton.connector.jwt.TestKeys" factory-method="rsa"/></entry>
+              <entry key="shared"><bean class="io.github.kthoms.operaton.connector.jwt.TestKeys" factory-method="hmac"/></entry>
+              <entry key="partner"><bean class="io.github.kthoms.operaton.connector.jwt.TestKeys" factory-method="partner"/></entry>
+              <entry key="sealed"><bean class="io.github.kthoms.operaton.connector.jwt.TestKeys" factory-method="encryption"/></entry>
+            </map>
+          </property>
+        </bean>
+      </list>
+    </property>
+  </bean>
+</beans>

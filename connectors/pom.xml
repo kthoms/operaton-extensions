@@ -99,6 +99,11 @@
     <module>aws-kinesis</module>
     <module>airtable</module>
     <module>shopify</module>
+    <module>archive</module>
+    <module>barcode</module>
+    <module>couchdb</module>
+    <module>jwt</module>
+    <module>solr</module>
     <module>vault</module>
     <!-- extensions:end -->
   </modules>

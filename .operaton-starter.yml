@@ -27,6 +27,7 @@ extensions:
   - include: connectors/ai-llm/extension.yml
   - include: connectors/airtable/extension.yml
   - include: connectors/amqp/extension.yml
+  - include: connectors/archive/extension.yml
   - include: connectors/aws-dynamodb/extension.yml
   - include: connectors/aws-eventbridge/extension.yml
   - include: connectors/aws-kinesis/extension.yml
@@ -36,12 +37,14 @@ extensions:
   - include: connectors/azure-eventhubs/extension.yml
   - include: connectors/azure-service-bus/extension.yml
   - include: connectors/azure-storage-queue/extension.yml
+  - include: connectors/barcode/extension.yml
   - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml
   - include: connectors/cassandra/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
   - include: connectors/confluence/extension.yml
+  - include: connectors/couchdb/extension.yml
   - include: connectors/data-transform/extension.yml
   - include: connectors/docusign/extension.yml
   - include: connectors/e-invoice/extension.yml
@@ -62,6 +65,7 @@ extensions:
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
   - include: connectors/jms/extension.yml
+  - include: connectors/jwt/extension.yml
   - include: connectors/kafka/extension.yml
   - include: connectors/kubernetes-job/extension.yml
   - include: connectors/ldap/extension.yml
@@ -90,6 +94,7 @@ extensions:
   - include: connectors/shopify/extension.yml
   - include: connectors/smb/extension.yml
   - include: connectors/sms/extension.yml
+  - include: connectors/solr/extension.yml
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
   - include: connectors/stripe/extension.yml

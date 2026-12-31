@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_jwt-delegate" targetNamespace="http://operaton.org/extensions/jwt/test">
+  <bpmn:process id="jwt-delegate-sign" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-delegate-sign"/>
+    <bpmn:serviceTask id="task-jwt-delegate-sign" name="Issue token" operaton:class="io.github.kthoms.operaton.connector.jwt.delegate.JwtSignDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="key">shared</operaton:inputParameter>
+          <operaton:inputParameter name="claims">${claimsText}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">outbound</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-delegate-sign"/>
+    <bpmn:sequenceFlow id="f1-jwt-delegate-sign" sourceRef="start-jwt-delegate-sign" targetRef="task-jwt-delegate-sign"/>
+    <bpmn:sequenceFlow id="f2-jwt-delegate-sign" sourceRef="task-jwt-delegate-sign" targetRef="end-jwt-delegate-sign"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-delegate-verify" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-delegate-verify"/>
+    <bpmn:serviceTask id="task-jwt-delegate-verify" name="Verify token" operaton:class="io.github.kthoms.operaton.connector.jwt.delegate.JwtVerifyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="key">shared</operaton:inputParameter>
+          <operaton:inputParameter name="jwt">${incoming}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-delegate-verify"/>
+    <bpmn:sequenceFlow id="f1-jwt-delegate-verify" sourceRef="start-jwt-delegate-verify" targetRef="task-jwt-delegate-verify"/>
+    <bpmn:sequenceFlow id="f2-jwt-delegate-verify" sourceRef="task-jwt-delegate-verify" targetRef="end-jwt-delegate-verify"/>
+    <bpmn:boundaryEvent id="invalid-jwt-delegate-verify" attachedToRef="task-jwt-delegate-verify">
+      <bpmn:errorEventDefinition errorRef="error-jwt-invalid" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="rejected-jwt-delegate-verify"/>
+    <bpmn:sequenceFlow id="f3-jwt-delegate-verify" sourceRef="invalid-jwt-delegate-verify" targetRef="rejected-jwt-delegate-verify"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-delegate-encrypt" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-delegate-encrypt"/>
+    <bpmn:serviceTask id="task-jwt-delegate-encrypt" name="Seal claims" operaton:class="io.github.kthoms.operaton.connector.jwt.delegate.JwtEncryptDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="key">sealed</operaton:inputParameter>
+          <operaton:inputParameter name="claims">${claimsText}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-delegate-encrypt"/>
+    <bpmn:sequenceFlow id="f1-jwt-delegate-encrypt" sourceRef="start-jwt-delegate-encrypt" targetRef="task-jwt-delegate-encrypt"/>
+    <bpmn:sequenceFlow id="f2-jwt-delegate-encrypt" sourceRef="task-jwt-delegate-encrypt" targetRef="end-jwt-delegate-encrypt"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-delegate-decrypt" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-delegate-decrypt"/>
+    <bpmn:serviceTask id="task-jwt-delegate-decrypt" name="Open token" operaton:class="io.github.kthoms.operaton.connector.jwt.delegate.JwtDecryptDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="key">sealed</operaton:inputParameter>
+          <operaton:inputParameter name="jwt">${jwtToken}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-delegate-decrypt"/>
+    <bpmn:sequenceFlow id="f1-jwt-delegate-decrypt" sourceRef="start-jwt-delegate-decrypt" targetRef="task-jwt-delegate-decrypt"/>
+    <bpmn:sequenceFlow id="f2-jwt-delegate-decrypt" sourceRef="task-jwt-delegate-decrypt" targetRef="end-jwt-delegate-decrypt"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-delegate-decode" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-delegate-decode"/>
+    <bpmn:serviceTask id="task-jwt-delegate-decode" name="Peek into token" operaton:class="io.github.kthoms.operaton.connector.jwt.delegate.JwtDecodeDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="jwt">${incoming}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-delegate-decode"/>
+    <bpmn:sequenceFlow id="f1-jwt-delegate-decode" sourceRef="start-jwt-delegate-decode" targetRef="task-jwt-delegate-decode"/>
+    <bpmn:sequenceFlow id="f2-jwt-delegate-decode" sourceRef="task-jwt-delegate-decode" targetRef="end-jwt-delegate-decode"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-delegate-token-local" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-delegate-token-local"/>
+    <bpmn:serviceTask id="task-jwt-delegate-token-local" name="Misnamed input" operaton:class="io.github.kthoms.operaton.connector.jwt.delegate.JwtVerifyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="key">shared</operaton:inputParameter>
+          <operaton:inputParameter name="jwt">${incoming}</operaton:inputParameter>
+          <operaton:inputParameter name="token">s3cr3t-local-value</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-delegate-token-local"/>
+    <bpmn:sequenceFlow id="f1-jwt-delegate-token-local" sourceRef="start-jwt-delegate-token-local" targetRef="task-jwt-delegate-token-local"/>
+    <bpmn:sequenceFlow id="f2-jwt-delegate-token-local" sourceRef="task-jwt-delegate-token-local" targetRef="end-jwt-delegate-token-local"/>
+  </bpmn:process>
+  <bpmn:error id="error-jwt-invalid" name="Invalid token" errorCode="JWT_INVALID"/>
+</bpmn:definitions>
