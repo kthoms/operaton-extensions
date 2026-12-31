@@ -354,6 +354,81 @@ and tested against every declared Operaton minor of every extension on it. **Rec
 job fails (or the run stopped before it), fix the cause and use "Re-run failed jobs" on that run:
 the update is recognised by tags and GitHub releases and idempotent.
 
+### SBOM (CycloneDX)
+
+Every release ships a CycloneDX SBOM (JSON, schema 1.6) of the extension, made the way
+operaton/operaton makes its own (`.devenv/scripts/build/build-sbom.sh` there), at release time
+only: nothing is committed and nothing runs on a POM change. `release-extension.yml` runs
+`.github/scripts/sbom.sh` after the build and the release tag, before the tag is pushed; the result,
+`<kinds>-<name>-<version>.cdx.json`, is attached to the extension's GitHub release by JReleaser
+(signed and checksummed for Java extensions, checksummed for clients; a missing file fails the
+release). Java extensions also deploy one SBOM per published module to Maven Central,
+`<artifactId>-<version>-cyclonedx.json` (the `release` profile of `parent/pom.xml`). A dry run and a
+release check keep the SBOM in the run's artifacts.
+
+**Patch releases** run the `sbom.sh` of the branch they check out. `release` has it once its shared
+tree has it: at the next minor release, or earlier through the same change opened as a pull
+request into `release` (see "`release` is never merged with `main`" below). Until then, a patch
+release started from `main` (Patch Release All, the monthly schedule) fails at the SBOM step with
+an error that says so, before its tag is pushed; one started from `release` runs `release`'s own
+workflow, which makes no SBOM.
+
+The SBOM lists what a user of the released artifacts gets at runtime; test and development
+dependencies are left out:
+
+| build | generator | test/dev dependencies are left out by |
+|---|---|---|
+| maven | `cyclonedx-maven-plugin` `makeAggregateBom` (`parent/pom.xml`) | `includeTestScope=false`; only the modules the release staged (no example) |
+| npm | `npm sbom` | `--omit dev` |
+| python | `cyclonedx-py environment` | a virtual environment with the package's runtime dependencies only |
+| cargo | `cargo-cyclonedx` on a consumer crate | a path dependency's dev-dependencies are never resolved; pruned to what `cargo tree` resolves |
+| go | `cyclonedx-gomod mod` | test imports are not followed |
+| dotnet | CycloneDX .NET tool | the `src/` project only, `--exclude-dev` |
+| composer | trivy on `composer.lock` | `require-dev` is never included |
+| ruby | trivy on a lockfile resolved from the gemspec alone | the Gemfile's groups are never resolved |
+| bash | the script itself | nothing is bundled (curl and jq come from the machine) |
+
+Maven's `provided` dependencies stay in the SBOM: a plugin built against the Operaton engine lists
+the engine (and Spring Boot, for a starter) at the version the release was built and tested
+against, although the consumer's engine supplies them at run time, at the consumer's own version
+of a declared minor. Dependency-Track therefore reports their findings against the build version.
+
+Then `sbom.sh` checks every SBOM and fails the release on any problem (`.github/scripts/sbom_check.py`,
+tested by `test_sbom_check.py`):
+
+- the build files carry the release version (Go: the release commit carries the tag
+  `<ext>/v<version>`), and the SBOM's root component has it, with the extension's own purl (Maven:
+  the extension's groupId and its reactor root, `<name>-<kind>-parent`, which is not deployed itself;
+  the others: the package name of the package's manifest);
+- no component is a test/dev-only dependency as the build tool itself reports them (Maven: reached
+  only through test-scoped paths of a deployed module, from the verbose dependency tree; npm and
+  composer dev packages; the Python dev extras; Cargo dev-dependencies; Go test imports; the .NET
+  test projects; the Ruby Gemfile groups). A test library an extension needs at runtime
+  (`plugins/mockito-helpers` needs Mockito and JUnit) is a runtime dependency and stays: only the
+  scope decides, never the name;
+- every runtime dependency the build tool resolves is a component (Maven: every staged module), so
+  an empty or truncated inventory fails, and every component has a purl;
+- there is no `vulnerabilities` section (an SBOM is an inventory: findings frozen at release time go
+  stale, and trivy's rating methods make Dependency-Track reject the whole document,
+  operaton/operaton#3855);
+- the CycloneDX CLI validates it against the schema; for Maven, each per-module SBOM the release
+  staged for Central passes the same checks;
+- making it changed no file of the working tree.
+
+Tool versions: the CycloneDX Maven plugin and `maven-dependency-plugin` in `parent/pom.xml`; the
+others in `tools/sbom/` (`requirements.in`, compiled with hashes into `requirements.txt` and
+installed with `--require-hashes`; `go.mod` and `go.sum`; `.config/dotnet-tools.json`; and the trivy
+and CycloneDX CLI images, by digest, in `Dockerfile`, which is never built), all kept current by
+Dependabot on `main` and never auto-merged (no pull request build runs them; a release check
+does); `cargo-cyclonedx` is pinned in `sbom.sh` and updated by hand.
+
+**OWASP Dependency-Track**: create a project per extension (name `<kinds>/<name>`, version the
+release version) and upload the `.cdx.json` from the GitHub release (UI: *Components → Upload
+BOM*, or `PUT /api/v1/bom` with `projectName`, `projectVersion`, `autoCreate` and the base64
+document, with an API key whose team has `BOM_UPLOAD`, and `PROJECT_CREATION_UPLOAD` for
+`autoCreate`). When the SBOM was introduced (#508), one SBOM of every build kind was imported into
+Dependency-Track 4.14.8, each with every component listed.
+
 ### Minor releases (`Release` run from `main`)
 
 1. Detect the extensions to release: the given extensions (each refused when unchanged since its
