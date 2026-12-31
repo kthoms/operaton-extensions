@@ -270,6 +270,11 @@ Consequences for modelling:
   token is valid, the 403 is a denial by policy: a new token has the same policy, so the 403 is reported as it is
   and **no new token is minted**; a misconfigured policy therefore does not create a token per job. A second 403 after
   the repeat fails. The scheduled re-login (four fifths of the lease) revokes the token it replaces too.
+- The AppRole login and the token check after a 403 are serialized per connection, so concurrent calls share one
+  login: the job executor threads wait for it, each no longer than its own `max-call-duration`. A call whose deadline passes while another
+  call's login is still running fails with `waiting for the AppRole login of another call would exceed
+  max-call-duration <duration>` (or `the token check and re-login`), and the job executor retries it. A call whose
+  token is still valid never waits for another call's login.
 - Every AppRole login uses the secret id once. Give the role `secret_id_num_uses=0` (unlimited) or enough uses for the
   logins of all engine nodes over the secret id's lifetime (one per lease, plus one per invalid token); with
   `secret_id_num_uses=1` the connector can log in once only. The token's default policy must allow

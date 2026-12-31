@@ -79,6 +79,11 @@ final class VaultHttp {
         this.client = builder.build();
     }
 
+    /** The clock the call deadlines are measured with. */
+    Clock clock() {
+        return clock;
+    }
+
     /**
      * One request. The answer is returned whatever its status; the caller decides what an error
      * status means.

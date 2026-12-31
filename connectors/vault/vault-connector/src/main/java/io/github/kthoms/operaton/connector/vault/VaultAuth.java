@@ -5,9 +5,12 @@
 package io.github.kthoms.operaton.connector.vault;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +26,12 @@ import org.slf4j.LoggerFactory;
  * expired, revoked or used-up one gets 403), and only an invalid token is replaced. The token that a login replaces is revoked ({@code POST auth/token/revoke-self}), so
  * a misconfigured process cannot pile up live tokens.
  *
- * <p>Thread-safe: the login is synchronized.
+ * <p>Thread-safe. The network calls (login, {@code lookup-self}, {@code revoke-self}) are made outside the object
+ * monitor, which guards only the token state in short sections. A {@link ReentrantLock} serializes the token check
+ * and the login, so that concurrent job executor threads log in once, not once each, and use the secret id once. A
+ * thread waits for that lock no longer than its own call deadline ({@code max-call-duration}): when another call's
+ * login is still running then, the call fails with a message naming the deadline (never a token or the secret id)
+ * and the job executor retries it. The revocation of a replaced token runs after the lock is released.
  */
 final class VaultAuth {
 
@@ -44,6 +52,8 @@ final class VaultAuth {
      */
     private static final long REFUSAL_RELOGIN_BACKOFF_NANOS = 30_000_000_000L;
 
+    private final ReentrantLock lock = new ReentrantLock();
+    // guarded by this (short sections only; the network calls are made outside the monitor)
     private String loginToken;
     private long refreshAtNanos;
     private boolean repeatDenied;
@@ -61,52 +71,138 @@ final class VaultAuth {
         return config.isAppRole();
     }
 
-    /** The token for the next request; logs in first when needed. */
-    synchronized String token(Instant deadline) {
+    /**
+     * The token for the next request; logs in first when needed.
+     *
+     * @throws VaultConnectorException when the login of another call holds the lock until past {@code deadline}
+     */
+    String token(Instant deadline) {
         if (!config.isAppRole()) {
             return config.getToken();
         }
-        if (loginToken == null || nanoClock.getAsLong() - refreshAtNanos >= 0) {
-            String old = loginToken;
-            login(deadline);
-            repeatDenied = false;
-            if (old != null) {
-                revoke(old, deadline, true);
-            }
+        String fresh = fresh();
+        if (fresh != null) {
+            return fresh;
         }
-        return loginToken;
+        String old;
+        String renewed;
+        acquire(deadline, "AppRole login");
+        try {
+            fresh = fresh(); // another call may have logged in while this one waited
+            if (fresh != null) {
+                return fresh;
+            }
+            synchronized (this) {
+                old = loginToken;
+            }
+            renewed = login(deadline);
+        } finally {
+            lock.unlock();
+        }
+        if (old != null) {
+            revoke(old, deadline, true);
+        }
+        return renewed;
+    }
+
+    /** The current token while its refresh time has not come, else {@code null}. */
+    private synchronized String fresh() {
+        return loginToken != null && nanoClock.getAsLong() - refreshAtNanos < 0 ? loginToken : null;
     }
 
     /**
      * Called when Vault answered 403 to {@code refused}. Logs in again only when that token is invalid.
      *
      * @return the new token to repeat the request with, or {@code null} when the 403 is a denial by policy and must be reported as it is
+     * @throws VaultConnectorException when the token check or login of another call holds the lock until past {@code deadline}
      */
-    synchronized String renewAfterRefusal(String refused, Instant deadline) {
-        if (!config.isAppRole() || refused == null || loginToken == null) {
+    String renewAfterRefusal(String refused, Instant deadline) {
+        if (!config.isAppRole() || refused == null) {
             return null;
         }
+        Decision before = decide(refused);
+        if (before != Decision.CHECK) {
+            return before == Decision.NEWER ? current() : null;
+        }
+        String renewed;
+        acquire(deadline, "token check and re-login");
+        try {
+            // decided again: another call may have logged in, or seen a repeat denied, while this one waited
+            Decision now = decide(refused);
+            if (now != Decision.CHECK) {
+                return now == Decision.NEWER ? current() : null;
+            }
+            if (!tokenIsInvalid(refused, deadline)) {
+                LOG.debug(
+                        "Vault connection '{}': 403, but the token is valid (a policy denial); not logging in again",
+                        connection);
+                return null;
+            }
+            renewed = login(deadline);
+        } finally {
+            lock.unlock();
+        }
+        revoke(refused, deadline, false);
+        return renewed;
+    }
+
+    private enum Decision {
+        /** No login token, so nothing to renew. */
+        NONE,
+        /** Another call has logged in since {@code refused} was sent: repeat with the newer token. */
+        NEWER,
+        /** Within the back-off after a repeat that was denied again: a policy denial. */
+        BACKED_OFF,
+        /** Check the refused token and log in again when it is invalid. */
+        CHECK
+    }
+
+    private synchronized Decision decide(String refused) {
+        if (loginToken == null) {
+            return Decision.NONE;
+        }
         if (!refused.equals(loginToken)) {
-            // another thread has logged in since the request was sent
-            return loginToken;
+            return Decision.NEWER;
         }
         if (repeatDenied && nanoClock.getAsLong() - repeatDeniedAtNanos < REFUSAL_RELOGIN_BACKOFF_NANOS) {
             LOG.debug(
                     "Vault connection '{}': 403 again for a token that a refusal gave less than 30 s ago;"
                             + " treated as a policy denial, not logging in again",
                     connection);
-            return null;
+            return Decision.BACKED_OFF;
         }
-        if (!tokenIsInvalid(refused, deadline)) {
-            LOG.debug(
-                    "Vault connection '{}': 403, but the token is valid (a policy denial); not logging in again",
-                    connection);
-            return null;
-        }
-        login(deadline);
-        repeatDenied = false;
-        revoke(refused, deadline, false);
+        return Decision.CHECK;
+    }
+
+    private synchronized String current() {
         return loginToken;
+    }
+
+    /**
+     * Waits for the login lock for at most the time left until {@code deadline}, never past it: the network
+     * calls of another call's login do not stretch this call beyond its {@code max-call-duration}.
+     */
+    private void acquire(Instant deadline, String step) {
+        Duration left = Duration.between(http.clock().instant(), deadline);
+        try {
+            if (!lock.tryLock(Math.max(saturatedNanos(left), 0L), TimeUnit.NANOSECONDS)) {
+                throw new VaultConnectorException("Vault connection '" + connection + "': waiting for the " + step
+                        + " of another call would exceed max-call-duration " + config.getMaxCallDuration()
+                        + "; the job fails and the engine's retry cycle takes over");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new VaultConnectorException(
+                    "Interrupted while waiting for the " + step + " of Vault connection '" + connection + "'", e);
+        }
+    }
+
+    private static long saturatedNanos(Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (ArithmeticException e) {
+            return duration.isNegative() ? Long.MIN_VALUE : Long.MAX_VALUE;
+        }
     }
 
     /**
@@ -170,7 +266,8 @@ final class VaultAuth {
         }
     }
 
-    private void login(Instant deadline) {
+    /** Logs in over the network without holding the monitor, then stores the new token in a short synchronized section. */
+    private String login(Instant deadline) {
         VaultConnectionProperties.AppRole approle = config.getApprole();
         Map<String, String> body = new LinkedHashMap<>();
         body.put("role_id", approle.getRoleId());
@@ -194,9 +291,14 @@ final class VaultAuth {
             throw new VaultConnectorException(where + " has no valid auth.lease_duration");
         }
         long leaseSeconds = Math.min(lease.asLong(), MAX_LEASE_SECONDS);
-        long now = nanoClock.getAsLong();
-        // lease 0: the token does not expire; it is replaced only after a 403
-        refreshAtNanos = leaseSeconds == 0 ? now + Long.MAX_VALUE / 2 : now + leaseSeconds * 800_000_000L;
-        loginToken = clientToken.asText();
+        String token = clientToken.asText();
+        synchronized (this) {
+            long now = nanoClock.getAsLong();
+            // lease 0: the token does not expire; it is replaced only after a 403
+            refreshAtNanos = leaseSeconds == 0 ? now + Long.MAX_VALUE / 2 : now + leaseSeconds * 800_000_000L;
+            loginToken = token;
+            repeatDenied = false;
+        }
+        return token;
     }
 }

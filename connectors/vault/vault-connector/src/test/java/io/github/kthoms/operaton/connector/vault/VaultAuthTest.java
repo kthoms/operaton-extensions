@@ -11,7 +11,13 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
@@ -202,6 +208,141 @@ class VaultAuthTest {
 
         assertThat(auth.token(deadline())).isEqualTo("hvs.t2");
         assertThat(revoked()).containsExactly("hvs.t1");
+    }
+
+    @Test
+    void aWaiterIsBoundedByItsOwnDeadlineWhileAnotherCallsLoginStalls() throws Exception {
+        CountDownLatch answer = new CountDownLatch(1);
+        fake.on(
+                "/v1/auth/approle/login",
+                heldUntil(answer, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}"));
+        VaultAuth auth = auth();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> first = pool.submit(() -> auth.token(deadline()));
+            awaitRequest("/v1/auth/approle/login");
+
+            long started = System.nanoTime();
+            assertThatThrownBy(() -> auth.token(Instant.now().plusMillis(300)))
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessage("Vault connection 'default': waiting for the AppRole login of another call would exceed"
+                            + " max-call-duration PT30S; the job fails and the engine's retry cycle takes over")
+                    .hasMessageNotContaining("secret-id-1");
+            long waitedMillis = (System.nanoTime() - started) / 1_000_000;
+            assertThat(waitedMillis).isBetween(250L, 3_000L);
+            assertThat(first).isNotDone();
+
+            answer.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo("hvs.one");
+        } finally {
+            answer.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(logins()).isEqualTo(1);
+    }
+
+    @Test
+    void aStalledTokenCheckBoundsOtherRefusedCallsButNotCallsWithAValidToken() throws Exception {
+        fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}");
+        CountDownLatch answer = new CountDownLatch(1);
+        fake.on("/v1/auth/token/lookup-self", heldUntil(answer, "{\"data\":{\"id\":\"hvs.one\"}}"));
+        VaultAuth auth = auth();
+        String token = auth.token(deadline());
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> checking = pool.submit(() -> auth.renewAfterRefusal(token, deadline()));
+            awaitRequest("/v1/auth/token/lookup-self");
+
+            // the monitor is not held during the lookup: a call whose token is fresh gets it at once
+            long started = System.nanoTime();
+            assertThat(auth.token(Instant.now().plusMillis(300))).isEqualTo("hvs.one");
+            assertThat((System.nanoTime() - started) / 1_000_000).isLessThan(250L);
+
+            assertThatThrownBy(() -> auth.renewAfterRefusal(token, Instant.now().plusMillis(300)))
+                    .isInstanceOf(VaultConnectorException.class)
+                    .hasMessage("Vault connection 'default': waiting for the token check and re-login of another call"
+                            + " would exceed max-call-duration PT30S; the job fails and the engine's retry cycle"
+                            + " takes over");
+            // a fully used-up deadline does not wait at all
+            assertThatThrownBy(() -> auth.renewAfterRefusal(token, Instant.now().minusSeconds(1)))
+                    .isInstanceOf(VaultConnectorException.class);
+
+            answer.countDown();
+            assertThat(checking.get(10, TimeUnit.SECONDS)).isNull(); // valid token: a policy denial
+        } finally {
+            answer.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(logins()).isEqualTo(1);
+        assertThat(count("/v1/auth/token/lookup-self")).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentCallersShareOneSlowLogin() throws Exception {
+        fake.on("/v1/auth/approle/login", exchange -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] bytes =
+                    "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+        VaultAuth auth = auth();
+        int threads = 12;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<String>> tokens = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                tokens.add(pool.submit(() -> {
+                    start.await();
+                    return auth.token(deadline());
+                }));
+            }
+            start.countDown();
+            for (Future<String> token : tokens) {
+                assertThat(token.get(30, TimeUnit.SECONDS)).isEqualTo("hvs.one");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(logins()).isEqualTo(1);
+        assertThat(count("/v1/auth/token/revoke-self")).isZero();
+    }
+
+    /** Answers {@code body} with 200 once {@code answer} is counted down. */
+    private static FakeVault.Answer heldUntil(CountDownLatch answer, String body) {
+        return exchange -> {
+            try {
+                if (!answer.await(30, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("the test never released the held answer");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted while holding the answer", e);
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        };
+    }
+
+    /** Waits until the fake has received a request for {@code path}. */
+    private void awaitRequest(String path) throws InterruptedException {
+        long until = System.nanoTime() + 10_000_000_000L;
+        while (count(path) == 0) {
+            if (System.nanoTime() - until > 0) {
+                throw new AssertionError("no request for " + path + " within 10 s");
+            }
+            Thread.sleep(10);
+        }
     }
 
     /** Every login answers with a new token, {@code hvs.t1}, {@code hvs.t2}, and so on, valid for 100 s. */
