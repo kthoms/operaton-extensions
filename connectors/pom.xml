@@ -102,6 +102,7 @@
     <module>archive</module>
     <module>barcode</module>
     <module>couchdb</module>
+    <module>jwt</module>
     <!-- extensions:end -->
   </modules>
 </project>

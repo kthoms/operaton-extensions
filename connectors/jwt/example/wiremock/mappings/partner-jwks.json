@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/.well-known/jwks.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "keys": [
+        {
+          "kty": "EC",
+          "use": "sig",
+          "crv": "P-256",
+          "kid": "partner-2026",
+          "x": "N3KcYg6UNbT4HRIIoEGqYqm_Xo59LHXTnNyYasO2YMM",
+          "y": "dhAbiyM4tMKs0LtanDaRPz_vmAmU5jcHa8w8yDrVrkU",
+          "alg": "ES256"
+        }
+      ]
+    }
+  }
+}
