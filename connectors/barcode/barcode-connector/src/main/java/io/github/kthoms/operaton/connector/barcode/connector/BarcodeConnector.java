@@ -20,6 +20,8 @@ import org.operaton.connect.impl.AbstractConnector;
 import org.operaton.connect.impl.AbstractRequestInvocation;
 import org.operaton.connect.spi.ConnectorRequest;
 import org.operaton.connect.spi.ConnectorRequestInterceptor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@code barcode-encode} and {@code barcode-decode} connectors, one instance per id. Registered through
@@ -33,6 +35,8 @@ import org.operaton.connect.spi.ConnectorRequestInterceptor;
  * {@link BarcodeAction.Surface#CONNECTOR}.
  */
 public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeResponse> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BarcodeConnector.class);
 
     /** The connector id of the encoding: {@code <operaton:connectorId>barcode-encode</operaton:connectorId>}. */
     public static final String ENCODE_ID = "barcode-encode";
@@ -78,7 +82,22 @@ public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeR
      */
     public synchronized void setService(BarcodeService service, int stringVariableLimit) {
         Objects.requireNonNull(service, "service");
-        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+        int checkedLimit = LongText.checkLimit(stringVariableLimit);
+        if (this.service != null
+                && this.service != service
+                && (!this.service.settings().equals(service.settings()) || this.stringVariableLimit != checkedLimit)) {
+            // the connectors are JVM-wide singletons: a second engine's plugin replaces the limits of the first
+            LOG.warn(
+                    "Connector '{}' replaces the barcode limits of another engine's plugin ({}, string-variable-limit {})"
+                            + " with {} (string-variable-limit {}); the connectors are shared by every engine in the JVM,"
+                            + " so the limits of the plugin that started last apply to all of them",
+                    getId(),
+                    this.service.settings(),
+                    this.stringVariableLimit,
+                    service.settings(),
+                    checkedLimit);
+        }
+        this.stringVariableLimit = checkedLimit;
         this.service = service;
         this.cleared = false;
         if (defaultService != null) {

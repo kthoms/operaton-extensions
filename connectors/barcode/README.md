@@ -15,6 +15,7 @@ Not for:
 
 - **Barcodes inside a PDF.** Render the page as an image first; the connector refuses PDF and SVG input.
 - **Several barcodes in one image.** The decoder returns the first one it finds. Crop the image or restrict `formats`.
+- **Restrict `formats` for linear codes.** With all formats allowed ZXing returns the first format whose pattern fits, which for a linear barcode can be a different format: a test image of a Code 128 label (`T8-3`) was read as EAN-8 `45310171`. A process that knows what it scans names the `formats`.
 - **Formats beyond the nine above** (ITF, Codabar, UPC-E, MaxiCode, GS1 DataBar): ZXing reads some of them, but this connector neither generates nor tests them, so it refuses them.
 - **Printing.** The connector makes the image; sending it to a printer is the job of the process (a mail, a print service).
 - **Validating GS1 data beyond its syntax**: the check digit of an SSCC or GTIN and the dates are not checked (see [GS1](#gs1)).
@@ -45,7 +46,7 @@ Maven (embedded engine):
 
 The connector needs Operaton Connect (`operaton-engine-plugin-connect`) on the engine's class path. For the GS1 element map and decoded texts longer than `string-variable-limit` it needs Spin JSON (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`); without it those values fail with a message that says so, everything else works.
 
-**Plain engine**: register the plugin after the connect plugin, in code or as a bean in `operaton.cfg.xml`:
+**Plain engine**: register the plugin (the order against the connect plugin does not matter: the plugin wires the connectors once the engine is built), in code or as a bean in `operaton.cfg.xml`:
 
 ```java
 BarcodePlugin barcode = new BarcodePlugin();
@@ -260,8 +261,9 @@ Design decisions and best guesses:
 - **PDF417 text beyond the Basic Multilingual Plane** (emoji) is encoded with ZXing's automatic ECI selection, which it needs for such characters; other PDF417 text uses UTF-8 with one ECI like the other 2D formats.
 - **`tryHarder` default `true`**: the main input of decoding is photos and scans; programs that decode their own clean output may switch it off.
 - **Content limit 10 000 characters**, above what any of the formats holds (a QR code holds at most 7089 digits), so the format's own limit fails first with a clear message; the limit stops a huge text from reaching the encoder.
+- **One plugin per JVM.** The connectors are shared by every engine in the JVM: a second plugin with other limits replaces the limits of the first (a WARN names both), and the limits of the plugin that started last apply to all engines. The delegates keep the limits of their own engine. Closing the engine whose plugin started last takes the connectors back, so they refuse calls (with a message that says so) until a plugin is started again, even for an engine that is still running; the delegates of that engine are not affected.
 - **Limits and the operation bound** follow the Tika and PDF connectors (#492, #496): one slot per running operation, the slot wait counted in the timeout, a slot returned exactly once on every path, a WARN when an operation is abandoned, `StackOverflowError` and `OutOfMemoryError` reported as failures of the call, any other `Error` rethrown. ZXing cannot be interrupted; an encoding or decoding that ignores the timeout keeps its slot until it ends, so at most `max-concurrent-operations` threads can be stuck.
-- **JDK image codecs only.** Images are read and written with the JDK's own ImageIO codecs: a reader that another library on the class path registered with ImageIO is not used, even for a supported format.
+- **JDK image codecs only.** Images are read and written with the JDK's own ImageIO codecs: a reader that another library on the class path registered with ImageIO is neither asked whether it accepts an image nor created, even for a supported format. The JDK's BMP reader (compression `BI_JPEG`, `BI_PNG`) and TIFF reader (JPEG compression) would hand an embedded image to whichever JPEG or PNG reader ImageIO lists first, outside the pixel limit, so such a BMP or TIFF is refused.
 - **A timed-out decoding is aborted.** When a call gives up, the image reader is told to abort (`ImageReader.abort()`; a reader does not react to an interrupt) and the luminance loop checks the flag, so a hostile image stops holding its slot at the next check instead of running to the end. The slot is returned when the operation really ends.
 - **Pixel limit from the header.** The image reader's declared width and height are checked against `max-image-pixels` before `read()`; a format whose header lies about its size is bounded by the JDK's decoder and the heap. The PNG of the tests declares 400 million pixels in under 200 KB and is refused.
 - Known limitations: one barcode per image (the first found), the nine formats above, no PDF input, no check-digit or date validation of GS1 data, and a 2D symbol with text beyond ISO-8859-1 needs a reader that honours ECIs.

@@ -354,6 +354,19 @@ class ProcessTest {
         assertThat(incident.getIncidentType()).isEqualTo(Incident.FAILED_JOB_HANDLER_TYPE);
         assertThat(incident.getIncidentMessage()).contains(expected);
         assertThat(incident.getActivityId()).isEqualTo("task");
+
+        // every failed attempt rolled back: the instance still waits before the task, with no job retries left, and no
+        // output of the failed step was written
+        assertThat(engine.getRuntimeService().getActiveActivityIds(instance.getId()))
+                .containsExactly("task");
+        Job exhausted = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .singleResult();
+        assertThat(exhausted.getRetries()).isZero();
+        assertThat(variable(instance, "found")).isNull();
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "scan"))
+                .isNotNull();
     }
 
     @Test

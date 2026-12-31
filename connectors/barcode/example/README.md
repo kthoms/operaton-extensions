@@ -44,7 +44,7 @@ curl -H 'Content-Type: application/json' \
   -d "{\"variables\":{\"storageBin\":{\"value\":\"A-12-03\"},\"shippingLabel\":{\"type\":\"File\",\"value\":\"$(base64 < example/samples/shipping-label.png | tr -d '\n')\",\"valueInfo\":{\"filename\":\"shipping-label.png\",\"mimeType\":\"image/png\"}}}}"
 ```
 
-The instance waits at `Put pallet away`, a task for the group `warehouse`. In Cockpit the variables are `labelFound` (`true`), `labelText` (`(00)340123451234567895(400)PO-2026-0815`), `sscc`, `orderNumber`, `labelElements` (a JSON object value with the keys `00` and `400`) and `palletLabel`, the file `pallet-340123451234567895.png`: download it and scan it with a phone, it reads `(00)340123451234567895(91)A-12-03`. Completing the task ends the process at `Pallet stored`.
+The instance waits at `Put pallet away`, a task for the group `warehouse`. In Cockpit the variables are `labelFound` (`true`), `labelText` (`(00)340123451234567895(400)PO-2026-0815`), `sscc`, `orderNumber`, `labelElements` (a JSON object value with the keys `00` and `400`) and `palletLabel`, the file `pallet-340123451234567895.png`: download it and scan it with a phone, it reads `(00)340123451234567895(91)A-12-03`. Completing the task ends the process at `Pallet stored`. `labelText` is mapped to a string variable because a shipping label is short; for text of unknown length name a `textVariable` or `gs1ElementsVariable` instead (see the connector README on long texts).
 
 Manual path: start it with a photo that has no barcode, or with a plain QR code (a carrier's tracking link). `sscc` stays empty and the instance waits at `Enter SSCC from label` for the group `goods-receipt`; complete it in Tasklist with an 18-digit SSCC, and the pallet label is generated as above.
 

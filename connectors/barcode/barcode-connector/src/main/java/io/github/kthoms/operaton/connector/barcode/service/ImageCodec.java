@@ -26,12 +26,17 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.metadata.IIOMetadataFormatImpl;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.spi.IIORegistry;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.spi.ImageReaderWriterSpi;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
+import org.w3c.dom.Node;
 
 /**
  * Turns a barcode's module matrix into a PNG or SVG image, and an image into the luminance the decoder reads. Images are
@@ -39,6 +44,8 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
  * immutable settings; thread-safe.
  */
 final class ImageCodec {
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ImageCodec.class);
 
     /**
      * The decoded image of a decoding may take this many bytes per pixel of {@code max-image-pixels}; the luminance
@@ -292,6 +299,7 @@ final class ImageCodec {
                             "'image' has %d × %d = %d pixels, more than the limit of %d (max-image-pixels)"
                                     .formatted(width, height, width * height, settings.maxImagePixels()));
                 }
+                refuseEmbeddedCodec(reader, reader.getOriginatingProvider());
                 requireMemoryBudget(reader, width, height);
                 reading.attach(reader);
                 try {
@@ -344,6 +352,9 @@ final class ImageCodec {
     private static final Set<String> SUPPORTED_FORMATS = Set.of("png", "jpeg", "gif", "bmp", "tiff", "wbmp");
 
     /** Only the JDK's own image codecs are used, never a reader a library on the classpath registered with ImageIO. */
+    /** The BMP compressions that decode without handing the data to another reader. */
+    private static final Set<String> BMP_PLAIN_COMPRESSIONS = Set.of("BI_RGB", "BI_RLE8", "BI_RLE4", "BI_BITFIELDS");
+
     private static final String JDK_MODULE = "java.desktop";
 
     static boolean fromJdk(ImageReaderWriterSpi provider) {
@@ -360,18 +371,132 @@ final class ImageCodec {
         return false;
     }
 
-    /** The first JDK reader for a supported format that accepts the stream, or {@code null}; others are disposed. */
-    private ImageReader trustedReader(ImageInputStream in) {
-        Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-        while (readers.hasNext()) {
-            ImageReader candidate = readers.next();
-            ImageReaderSpi provider = candidate.getOriginatingProvider();
-            if (trustedProvider.test(provider) && supportedFormat(provider.getFormatNames())) {
-                return candidate;
+    /**
+     * The first JDK reader for a supported format that accepts the stream, or {@code null}. Only the providers of
+     * trusted, supported readers are asked ({@code canDecodeInput}) and only their readers are created: going through
+     * {@link ImageIO#getImageReaders(Object)} would run the header probe and the constructor of every provider on the
+     * class path on the uploaded bytes before this filter could refuse them.
+     */
+    private ImageReader trustedReader(ImageInputStream in) throws IOException {
+        Iterator<ImageReaderSpi> providers = IIORegistry.getDefaultInstance()
+                .getServiceProviders(
+                        ImageReaderSpi.class,
+                        candidate -> trustedProvider.test((ImageReaderSpi) candidate)
+                                && supportedFormat(((ImageReaderSpi) candidate).getFormatNames()),
+                        true);
+        while (providers.hasNext()) {
+            ImageReaderSpi provider = providers.next();
+            if (accepts(provider, in)) {
+                return provider.createReaderInstance();
             }
-            candidate.dispose();
         }
         return null;
+    }
+
+    /**
+     * Asks one provider whether it accepts the stream, as {@code ImageIO.getImageReaders} does: the position is saved
+     * and restored around the probe, and a probe that fails with an {@link IOException} (a truncated upload) means "does
+     * not accept", so the next provider is asked and a short non-image is reported as such.
+     */
+    private static boolean accepts(ImageReaderSpi provider, ImageInputStream in) throws IOException {
+        in.mark();
+        try {
+            return provider.canDecodeInput(in);
+        } catch (IOException e) {
+            LOG.debug(
+                    "{} cannot probe the image ({})",
+                    provider.getClass().getName(),
+                    e.getClass().getSimpleName());
+            return false;
+        } finally {
+            in.reset();
+        }
+    }
+
+    /**
+     * Refuses an image whose container embeds a second image that a reader outside this class's control decodes: the
+     * JDK's BMP reader decodes {@code BI_JPEG} and {@code BI_PNG} through whichever JPEG or PNG reader ImageIO lists
+     * first (and ImageIO's file cache), and its TIFF reader does so for JPEG compression (BMPImageReader.readEmbedded,
+     * TIFFImageReader and TIFFJPEGDecompressor, each of them {@code ImageIO.getImageReadersByFormatName}). Neither the
+     * provider restriction nor the pixel limit would apply to the embedded image.
+     */
+    private static void refuseEmbeddedCodec(ImageReader reader, ImageReaderSpi provider) throws IOException {
+        Set<String> names = new java.util.HashSet<>();
+        for (String name : provider.getFormatNames()) {
+            names.add(name.toLowerCase(Locale.ROOT));
+        }
+        if (!names.contains("bmp") && !names.contains("tiff")) {
+            return;
+        }
+        IIOMetadata metadata = reader.getImageMetadata(0);
+        if (metadata == null) {
+            throw new BarcodeConnectorException("'image' has no metadata that tells how it is compressed");
+        }
+        if (names.contains("bmp")) {
+            String compression = standardCompression(metadata);
+            if ("BI_JPEG".equals(compression) || "BI_PNG".equals(compression)) {
+                throw new BarcodeConnectorException(
+                        "'image' is a BMP that embeds a JPEG or PNG image (%s), which is not supported"
+                                .formatted(compression));
+            }
+            if (compression == null || !BMP_PLAIN_COMPRESSIONS.contains(compression)) {
+                throw new BarcodeConnectorException("'image' is a BMP with a compression that is not supported");
+            }
+        } else {
+            for (int code : tiffCompression(metadata)) {
+                // 6 = old-style JPEG, 7 = JPEG; both decode through ImageIO's JPEG reader lookup
+                if (code == 6 || code == 7) {
+                    throw new BarcodeConnectorException(
+                            "'image' is a TIFF with JPEG compression (%d), which is not supported".formatted(code));
+                }
+            }
+        }
+    }
+
+    private static String standardCompression(IIOMetadata metadata) {
+        Node root = metadata.getAsTree(IIOMetadataFormatImpl.standardMetadataFormatName);
+        for (Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if ("Compression".equals(n.getNodeName())) {
+                for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
+                    if ("CompressionTypeName".equals(c.getNodeName())) {
+                        return ((IIOMetadataNode) c).getAttribute("value");
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The values of the Compression field (tag 259) in the native TIFF tree; empty if the tag is absent. */
+    private static java.util.List<Integer> tiffCompression(IIOMetadata metadata) {
+        java.util.List<Integer> codes = new java.util.ArrayList<>();
+        collectCompression(metadata.getAsTree(metadata.getNativeMetadataFormatName()), codes);
+        return codes;
+    }
+
+    private static void collectCompression(Node node, java.util.List<Integer> codes) {
+        if ("TIFFField".equals(node.getNodeName())
+                && node instanceof IIOMetadataNode field
+                && "259".equals(field.getAttribute("number"))) {
+            collectValues(node, codes);
+            return;
+        }
+        for (Node c = node.getFirstChild(); c != null; c = c.getNextSibling()) {
+            collectCompression(c, codes);
+        }
+    }
+
+    private static void collectValues(Node node, java.util.List<Integer> codes) {
+        if (node instanceof IIOMetadataNode element && element.hasAttribute("value")) {
+            try {
+                codes.add(Integer.parseInt(element.getAttribute("value").trim()));
+            } catch (NumberFormatException e) {
+                throw new BarcodeConnectorException("'image' has a TIFF compression value that cannot be read", e);
+            }
+        }
+        for (Node c = node.getFirstChild(); c != null; c = c.getNextSibling()) {
+            collectValues(c, codes);
+        }
     }
 
     private static ImageWriter jdkPngWriter() {
