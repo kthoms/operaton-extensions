@@ -36,7 +36,7 @@ Plain engine or any JVM application:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.rss</groupId>
   <artifactId>rss-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -62,7 +62,7 @@ Spring Boot: the starter configures everything from properties.
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.rss</groupId>
   <artifactId>rss-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
