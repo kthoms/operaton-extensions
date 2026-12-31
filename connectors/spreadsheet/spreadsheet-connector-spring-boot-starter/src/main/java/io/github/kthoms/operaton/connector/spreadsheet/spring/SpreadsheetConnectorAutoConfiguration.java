@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.spreadsheet.spring;
 
 import io.github.kthoms.operaton.connector.spreadsheet.SpreadsheetConnectorPlugin;
 import io.github.kthoms.operaton.connector.spreadsheet.connector.SpreadsheetDelegate;
+import io.github.kthoms.operaton.connector.spreadsheet.document.Settings;
 import io.github.kthoms.operaton.connector.spreadsheet.document.SpreadsheetService;
 import java.time.Duration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -38,9 +39,10 @@ public class SpreadsheetConnectorAutoConfiguration {
         plugin.setMaxZipEntries(properties.getMaxZipEntries());
         plugin.setMaxCells(properties.getMaxCells());
         plugin.setParseTimeoutMillis(parseTimeoutMillis(properties.getParseTimeout()));
-        if (properties.getMaxConcurrentParses() < 1) {
-            throw new IllegalArgumentException(
-                    "max-concurrent-parses must be at least 1, got %d".formatted(properties.getMaxConcurrentParses()));
+        if (properties.getMaxConcurrentParses() < 1
+                || properties.getMaxConcurrentParses() > Settings.MAX_CONCURRENT_PARSES_LIMIT) {
+            throw new IllegalArgumentException("max-concurrent-parses must be between 1 and %d, got %d"
+                    .formatted(Settings.MAX_CONCURRENT_PARSES_LIMIT, properties.getMaxConcurrentParses()));
         }
         plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
         // Spring resolves ${spreadsheet} from the context
