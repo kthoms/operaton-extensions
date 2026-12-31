@@ -176,7 +176,10 @@ class CouchDbOperationsIT {
                 .containsEntry("deleted", false)
                 .containsEntry("rev", null);
         assertThatThrownBy(() -> run(CouchDbOperation.DELETE, in("id", "gone", "rev", rev)))
-                .hasMessageContaining("not found");
+                .hasMessageContaining("not found")
+                .isInstanceOfSatisfying(
+                        CouchDbConnectorException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(404));
 
         assertThatThrownBy(() -> run(CouchDbOperation.GET, in("database", "nosuchdb", "id", "x", "allowMissing", true)))
                 .isInstanceOfSatisfying(

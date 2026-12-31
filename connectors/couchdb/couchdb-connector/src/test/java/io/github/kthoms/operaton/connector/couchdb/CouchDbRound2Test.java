@@ -19,8 +19,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Review round 2: demonstrations of reported defects against a stub server that records the raw requests. Tests that
- * assert the behaviour a fix should have are expected to fail until the production code is fixed.
+ * Review round 2 findings, pinned as regression tests against a stub server that records the raw requests (202 answers
+ * and path-segment ids cannot be produced by a single real CouchDB node or must be refused before any request).
  */
 class CouchDbRound2Test {
 
@@ -115,23 +115,7 @@ class CouchDbRound2Test {
                     .as("id %s", id)
                     .isInstanceOf(CouchDbConnectorException.class);
         }
-    }
-
-    /** Evidence for the reading of the finding: what actually goes on the wire for those ids. */
-    @Test
-    void theseIdsGoOnTheWireAsOneEncodedPathSegment() throws Exception {
-        CouchDbOperations ops = stub(200, "{\"_rev\":\"1-abc\"}");
-        for (String id : TRAVERSAL_IDS) {
-            try {
-                ops.execute(CouchDbOperation.GET, in("id", id));
-            } catch (CouchDbConnectorException refused) {
-                // a fix may refuse them; then nothing was sent for that id
-            }
-        }
-        for (String request : requests) {
-            String path = request.split(" ")[1];
-            assertThat(path).as(request).matches("/inspections/[^/]+");
-        }
+        assertThat(requests).as("an id refused before any request").isEmpty();
     }
 
     // second pass: a blank key, database names and control characters
