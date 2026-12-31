@@ -7,6 +7,9 @@ package io.github.kthoms.operaton.connector.barcode.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.Result;
+import com.google.zxing.ResultPoint;
 import io.github.kthoms.operaton.connector.barcode.BarcodeConnectorException;
 import io.github.kthoms.operaton.connector.barcode.TestImages;
 import java.awt.image.BufferedImage;
@@ -73,6 +76,52 @@ class RoundTripTest {
         assertThat(SERVICE.decode(image.bytes(), List.of(BarcodeType.EAN_13), false)
                         .text())
                 .isEqualTo("4006381333931");
+    }
+
+    @Test
+    void lowerCaseCode39ContentRoundTripsInExtendedMode() {
+        BarcodeService.EncodedImage image = SERVICE.encode(new BarcodeService.EncodeRequest(
+                BarcodeType.CODE_39, "Parcel-4711 de", ImageFormat.PNG, 1600, 200, null, null, false));
+
+        BarcodeService.Decoded decoded = SERVICE.decode(image.bytes(), List.of(BarcodeType.CODE_39), false);
+
+        assertThat(decoded.found()).isTrue();
+        assertThat(decoded.type()).isEqualTo(BarcodeType.CODE_39);
+        assertThat(decoded.text()).isEqualTo("Parcel-4711 de");
+    }
+
+    @Test
+    void anEan13WithALeadingZeroIsReportedAsEan13WhenOnlyEan13IsAskedFor() {
+        BarcodeService.EncodedImage image =
+                SERVICE.encode(BarcodeService.EncodeRequest.of(BarcodeType.EAN_13, "012345678901"));
+
+        BarcodeService.Decoded decoded = SERVICE.decode(image.bytes(), List.of(BarcodeType.EAN_13), false);
+
+        assertThat(decoded.found()).isTrue();
+        assertThat(decoded.type()).isEqualTo(BarcodeType.EAN_13);
+        assertThat(decoded.text()).isEqualTo("0123456789012");
+    }
+
+    @Test
+    void aUpcAResultIsRestoredToEan13OnlyWhenUpcAWasNotAskedFor() {
+        Result upcA = new Result("123456789012", null, new ResultPoint[0], BarcodeFormat.UPC_A);
+
+        BarcodeService.Decoded asEan = BarcodeService.decoded(upcA, Set.of(BarcodeType.EAN_13));
+        assertThat(asEan.type()).isEqualTo(BarcodeType.EAN_13);
+        assertThat(asEan.text()).isEqualTo("0123456789012");
+        BarcodeService.Decoded both = BarcodeService.decoded(upcA, EnumSet.allOf(BarcodeType.class));
+        assertThat(both.type()).isEqualTo(BarcodeType.UPC_A);
+        assertThat(both.text()).isEqualTo("123456789012");
+    }
+
+    @Test
+    void aResultWithoutMetadataIsNotGs1() {
+        Result plain = new Result("4711", null, new ResultPoint[0], BarcodeFormat.CODE_128);
+
+        BarcodeService.Decoded decoded = BarcodeService.decoded(plain, Set.of(BarcodeType.CODE_128));
+
+        assertThat(decoded)
+                .isEqualTo(new BarcodeService.Decoded(true, "4711", BarcodeType.CODE_128, false, null, null));
     }
 
     @ParameterizedTest

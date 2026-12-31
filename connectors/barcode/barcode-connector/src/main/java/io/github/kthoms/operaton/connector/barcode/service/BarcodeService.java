@@ -16,6 +16,7 @@ import com.google.zxing.ResultMetadataType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.oned.Code39Reader;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import io.github.kthoms.operaton.connector.barcode.BarcodeConnectorException;
 import java.util.ArrayList;
@@ -115,9 +116,10 @@ public final class BarcodeService implements AutoCloseable {
         public static final int DEFAULT_MAX_CONCURRENT_OPERATIONS = 4;
 
         /**
-         * Largest {@code maxConcurrentOperations}: each running operation holds a thread and up to about 5 bytes per
-         * pixel of its image, and {@link BarcodeService#close()} wakes the waiting callers by releasing
-         * {@value #CLOSE_WAKE_PERMITS} permits on top of the configured ones, which must fit into an {@code int}.
+         * Largest {@code maxConcurrentOperations}: each running operation holds a thread and up to about 9 bytes per
+         * pixel of its image (a 16-bit RGBA image), and {@link BarcodeService#close()} wakes the waiting callers by
+         * releasing {@value #CLOSE_WAKE_PERMITS} permits on top of the configured ones, which must fit into an
+         * {@code int}.
          */
         public static final int MAX_CONCURRENT_OPERATIONS_LIMIT = 1000;
 
@@ -359,20 +361,45 @@ public final class BarcodeService implements AutoCloseable {
                         e.getClass().getSimpleName());
                 return Decoded.notFound();
             }
-            return decoded(result);
+            if (result.getBarcodeFormat() == BarcodeFormat.CODE_39) {
+                result = extendedCode39(bitmap, hints, result);
+            }
+            return decoded(result, wanted);
         });
     }
 
-    private static Decoded decoded(Result result) {
+    /**
+     * ZXing reads Code 39 in the standard mode, where a lower-case letter or a control character appears as a pair
+     * ({@code +A} for {@code a}). The encoder writes such content in extended mode, so the symbol is read again in
+     * extended mode to restore it; a symbol that is no valid extended Code 39 (a {@code $}, {@code /}, {@code %} or
+     * {@code +} that is not followed by a letter) keeps the standard reading.
+     */
+    private static Result extendedCode39(BinaryBitmap bitmap, Map<DecodeHintType, Object> hints, Result standard) {
+        try {
+            return new Code39Reader(false, true).decode(bitmap, hints);
+        } catch (ReaderException e) {
+            LOG.debug(
+                    "The Code 39 symbol is no extended Code 39, keeping the standard reading ({})",
+                    e.getClass().getSimpleName());
+            return standard;
+        }
+    }
+
+    static Decoded decoded(Result result, Set<BarcodeType> wanted) {
         BarcodeType type = BarcodeType.of(result.getBarcodeFormat());
         if (type == null) {
             throw new BarcodeConnectorException(
                     "The decoder returned the format %s, which was not asked for".formatted(result.getBarcodeFormat()));
         }
         String text = result.getText();
+        if (type == BarcodeType.UPC_A && !wanted.contains(BarcodeType.UPC_A) && wanted.contains(BarcodeType.EAN_13)) {
+            // ZXing reads an EAN-13 with a leading 0 as a UPC-A without it; the caller asked for EAN_13 only
+            type = BarcodeType.EAN_13;
+            text = "0" + text;
+        }
         Map<ResultMetadataType, Object> metadata = result.getResultMetadata();
         Object symbology = metadata == null ? null : metadata.get(ResultMetadataType.SYMBOLOGY_IDENTIFIER);
-        if (!GS1_SYMBOLOGY.contains(symbology)) {
+        if (!(symbology instanceof String identifier && GS1_SYMBOLOGY.contains(identifier))) {
             return new Decoded(true, text, type, false, null, null);
         }
         // a GS1 DataMatrix carries its leading FNC1 as a group separator

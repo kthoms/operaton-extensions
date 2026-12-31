@@ -141,7 +141,7 @@ public final class Gs1 {
                                 .formatted(position));
             }
             String ai = text.substring(position + 1, close);
-            checkAi(ai);
+            checkAi(ai, position + 1);
             int next = text.indexOf('(', close);
             String data = text.substring(close + 1, next < 0 ? text.length() : next);
             checkData(ai, data);
@@ -168,7 +168,7 @@ public final class Gs1 {
                                 .formatted(position));
             }
             String ai = text.substring(position, position + aiLength);
-            checkAi(ai);
+            checkAi(ai, position);
             int end;
             int fixed = PREDEFINED_LENGTH[prefix];
             if (fixed > 0) {
@@ -216,10 +216,11 @@ public final class Gs1 {
         return c >= '0' && c <= '9';
     }
 
-    private static void checkAi(String ai) {
+    /** Checks an AI; a message never quotes the text, which is not yet validated, only its position. */
+    private static void checkAi(String ai, int position) {
         if (ai.length() < 2 || ai.length() > 4 || !ai.chars().allMatch(c -> c >= '0' && c <= '9')) {
             throw new BarcodeConnectorException(
-                    "A GS1 application identifier must have 2 to 4 digits, got '(%s)'".formatted(ai));
+                    "The GS1 application identifier at position %d must have 2 to 4 digits".formatted(position));
         }
         int prefix = Integer.parseInt(ai.substring(0, 2));
         if (AI_LENGTH[prefix] == 0) {

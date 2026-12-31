@@ -66,8 +66,8 @@ class Gs1Test {
             value = {
                 "(01)0950110153000|The data of the application identifier (01) must have 14 characters, it has 13",
                 "(01)095011015300031|The data of the application identifier (01) must have 14 characters, it has 15",
-                "(1)123|A GS1 application identifier must have 2 to 4 digits, got '(1)'",
-                "(0A)123|A GS1 application identifier must have 2 to 4 digits, got '(0A)'",
+                "(1)123|The GS1 application identifier at position 1 must have 2 to 4 digits",
+                "(0A)123|The GS1 application identifier at position 1 must have 2 to 4 digits",
                 "(010)09501101530003|The GS1 application identifier (010) must have 2 digits: the AIs starting with 01 have 2",
                 "(40)PO-1|The GS1 application identifier (40) must have 3 digits: the AIs starting with 40 have 3",
                 "(05)123|The GS1 application identifier (05) is not assigned: the GS1 General Specifications assign no AI starting with 05",
@@ -84,6 +84,21 @@ class Gs1Test {
         assertThatThrownBy(() -> Gs1.parse(text))
                 .isInstanceOf(BarcodeConnectorException.class)
                 .hasMessage(message);
+    }
+
+    @Test
+    void aMessageNeverQuotesTheUnvalidatedText() {
+        String crafted = "SECRET-PAYLOAD";
+
+        assertThatThrownBy(() -> Gs1.parse("(" + crafted + ")123"))
+                .isInstanceOf(BarcodeConnectorException.class)
+                .hasMessage("The GS1 application identifier at position 1 must have 2 to 4 digits")
+                .message()
+                .doesNotContain(crafted);
+        assertThatThrownBy(() -> Gs1.parse("01095011015300" + "03" + "10" + "1234\u001D" + crafted))
+                .isInstanceOf(BarcodeConnectorException.class)
+                .message()
+                .doesNotContain(crafted);
     }
 
     @Test

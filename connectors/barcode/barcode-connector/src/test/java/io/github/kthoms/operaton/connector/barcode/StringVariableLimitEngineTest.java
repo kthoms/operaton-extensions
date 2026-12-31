@@ -67,6 +67,7 @@ class StringVariableLimitEngineTest {
                 .createDeployment()
                 .addClasspathResource("bpmn/decode-delegate-plain.bpmn")
                 .addClasspathResource("bpmn/decode-connector-text-variable.bpmn")
+                .addClasspathResource("bpmn/decode-connector-gs1-variables.bpmn")
                 .deploy();
         return engine;
     }
@@ -124,6 +125,29 @@ class StringVariableLimitEngineTest {
         assertThat(stored.getValue()).isEqualTo("X".repeat(2500));
         assertThat(DEFAULT_LIMIT.getRuntimeService().getVariable(instance.getId(), "found"))
                 .isEqualTo(true);
+    }
+
+    @Test
+    void aLongGs1TextIsStoredInTheNamedVariablesAndRefusedWithoutThem() {
+        byte[] qr;
+        try (BarcodeService service = new BarcodeService(BarcodeService.Settings.defaults())) {
+            qr = service.encode(new BarcodeService.EncodeRequest(
+                            BarcodeType.QR_CODE, "(10)" + "X".repeat(2100), ImageFormat.PNG, 900, 900, null, "L", true))
+                    .bytes();
+        }
+
+        ProcessInstance instance = DEFAULT_LIMIT
+                .getRuntimeService()
+                .startProcessInstanceByKey("decode-connector-gs1-variables", Variables.putValue("scan", qr));
+
+        assertThat(DEFAULT_LIMIT.getRuntimeService().getVariable(instance.getId(), "decodedText"))
+                .isEqualTo("10" + "X".repeat(2100));
+        TypedValue elements = DEFAULT_LIMIT.getRuntimeService().getVariableTyped(instance.getId(), "decodedElements");
+        assertThat(elements).isInstanceOf(ObjectValue.class);
+        assertThat(elements.getValue()).isEqualTo(java.util.Map.of("10", "X".repeat(2100)));
+        BarcodeConnector connector = (BarcodeConnector) Connectors.getConnector(BarcodeConnector.DECODE_ID);
+        assertThatThrownBy(() -> connector.createRequest().with("image", qr).execute())
+                .hasMessageContaining("The decoded text has 2102 characters");
     }
 
     @Test

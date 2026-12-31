@@ -18,11 +18,13 @@ import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /**
- * Common part of the two delegates: reads the parameters of the operation from the local variables of the activity
- * (its input parameters, or the process variables when the task has none), which keeps the singleton delegate free of
- * per-task state and thread-safe, and writes every output as a local variable named {@code barcode} plus the
- * capitalized output name ({@code barcodeImage}, {@code barcodeText}, ...). Only the parameters of the operation are
- * read; other local variables are left alone. Thread-safe: immutable apart from the thread-safe service.
+ * Common part of the two delegates: reads the parameters of the operation from the variables visible to the activity,
+ * resolved through the scope chain (its input parameters first, then the variables of the enclosing scopes up to the
+ * process, so a task inside a subprocess or a multi-instance body sees the process variables), which keeps the
+ * singleton delegate free of per-task state and thread-safe, and writes every output as a local variable named
+ * {@code barcode} plus the capitalized output name ({@code barcodeImage}, {@code barcodeText}, ...). Only the
+ * parameters of the operation are read; other variables are left alone. Thread-safe: immutable apart from the
+ * thread-safe service.
  */
 abstract class AbstractBarcodeDelegate implements JavaDelegate {
 
@@ -40,8 +42,8 @@ abstract class AbstractBarcodeDelegate implements JavaDelegate {
     public void execute(DelegateExecution execution) {
         Map<String, Object> parameters = new HashMap<>();
         for (String name : operation.parameters()) {
-            if (execution.hasVariableLocal(name)) {
-                TypedValue typed = execution.getVariableLocalTyped(name);
+            if (execution.hasVariable(name)) {
+                TypedValue typed = execution.getVariableTyped(name);
                 // the image keeps its typed value (a file variable); every other parameter is a plain value
                 parameters.put(name, BarcodeAction.IMAGE.equals(name) ? typed : typed.getValue());
             }

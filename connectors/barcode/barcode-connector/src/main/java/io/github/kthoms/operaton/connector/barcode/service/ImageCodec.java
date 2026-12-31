@@ -17,10 +17,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Locale;
+import java.util.Set;
 import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageWriter;
+import javax.imageio.spi.ImageReaderSpi;
+import javax.imageio.spi.ImageReaderWriterSpi;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
@@ -113,7 +116,7 @@ final class ImageCodec {
             }
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("png").next();
+        ImageWriter writer = jdkPngWriter();
         try (ImageOutputStream stream = new MemoryCacheImageOutputStream(out)) {
             writer.setOutput(stream);
             writer.write(image);
@@ -207,14 +210,13 @@ final class ImageCodec {
 
     private BufferedImage read(byte[] bytes) {
         try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
-            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-            if (!readers.hasNext()) {
+            ImageReader reader = jdkReader(in);
+            if (reader == null) {
                 throw new BarcodeConnectorException(
                         looksLikeSvg(bytes)
                                 ? "'image' is an SVG document; only raster images can be decoded (PNG, JPEG, GIF, BMP, TIFF, WBMP)"
                                 : "'image' is not an image in a supported format (PNG, JPEG, GIF, BMP, TIFF, WBMP)");
             }
-            ImageReader reader = readers.next();
             try {
                 reader.setInput(in, true, true);
                 long width = reader.getWidth(0);
@@ -239,6 +241,52 @@ final class ImageCodec {
         } catch (IOException | RuntimeException e) {
             throw BarcodeConnectorException.libraryFailure("'image' cannot be read", e);
         }
+    }
+
+    /** The formats the connector documents; a reader of any other format is not used. */
+    private static final Set<String> SUPPORTED_FORMATS = Set.of("png", "jpeg", "gif", "bmp", "tiff", "wbmp");
+
+    /** Only the JDK's own image codecs are used, never a reader a library on the classpath registered with ImageIO. */
+    private static final String JDK_MODULE = "java.desktop";
+
+    private static boolean fromJdk(ImageReaderWriterSpi provider) {
+        return provider != null
+                && JDK_MODULE.equals(provider.getClass().getModule().getName());
+    }
+
+    private static boolean supportedFormat(String[] formatNames) {
+        for (String name : formatNames) {
+            if (SUPPORTED_FORMATS.contains(name.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The first JDK reader for a supported format that accepts the stream, or {@code null}; others are disposed. */
+    private static ImageReader jdkReader(ImageInputStream in) {
+        Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+        while (readers.hasNext()) {
+            ImageReader candidate = readers.next();
+            ImageReaderSpi provider = candidate.getOriginatingProvider();
+            if (fromJdk(provider) && supportedFormat(provider.getFormatNames())) {
+                return candidate;
+            }
+            candidate.dispose();
+        }
+        return null;
+    }
+
+    private static ImageWriter jdkPngWriter() {
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("png");
+        while (writers.hasNext()) {
+            ImageWriter candidate = writers.next();
+            if (fromJdk(candidate.getOriginatingProvider())) {
+                return candidate;
+            }
+            candidate.dispose();
+        }
+        throw new BarcodeConnectorException("The JDK's PNG image writer is not available");
     }
 
     private static boolean looksLikeSvg(byte[] bytes) {

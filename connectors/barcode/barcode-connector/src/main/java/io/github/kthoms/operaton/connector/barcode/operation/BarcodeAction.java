@@ -200,10 +200,14 @@ public final class BarcodeAction {
                                 + " variable to store it in with the parameter textVariable")
                         .formatted(decoded.text().length(), stringVariableLimit));
             }
-            if (decoded.gs1Text() != null && decoded.gs1Text().length() > stringVariableLimit) {
+            if (textVariable == null
+                    && elementsVariable == null
+                    && decoded.gs1Text() != null
+                    && decoded.gs1Text().length() > stringVariableLimit) {
                 throw new BarcodeConnectorException(("The GS1 text has %d characters, more than the"
-                                + " string-variable-limit of %d: use the barcodeDecode delegate, which stores it as a"
-                                + " JSON object value, or gs1ElementsVariable for the elements")
+                                + " string-variable-limit of %d: name a variable with the parameter textVariable or"
+                                + " gs1ElementsVariable to store the data in, or use the barcodeDecode delegate,"
+                                + " which stores it as a JSON object value")
                         .formatted(decoded.gs1Text().length(), stringVariableLimit));
             }
         }

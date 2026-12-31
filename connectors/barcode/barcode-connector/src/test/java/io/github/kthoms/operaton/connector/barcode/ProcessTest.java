@@ -180,6 +180,30 @@ class ProcessTest {
     }
 
     @Test
+    @Deployment(resources = "bpmn/decode-delegate-subprocess.bpmn")
+    void aDelegateInASubprocessFindsTheProcessVariablesThroughTheScopeChain() {
+        byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "decode-delegate-subprocess",
+                        Variables.putValue(
+                                "image", Variables.fileValue("scan.png").file(qr)));
+
+        String waiting = engine.getTaskService()
+                .createTaskQuery()
+                .processInstanceId(instance.getId())
+                .singleResult()
+                .getExecutionId();
+        // the outputs are local variables of the subprocess scope, visible from the waiting task's execution
+        assertThat(engine.getRuntimeService().getVariable(waiting, "barcodeFound"))
+                .isEqualTo(true);
+        assertThat(engine.getRuntimeService().getVariable(waiting, "barcodeText"))
+                .isEqualTo("PARCEL-4711");
+        assertThat(variable(instance, "barcodeText")).isNull();
+    }
+
+    @Test
     @Deployment(resources = "bpmn/roundtrip-delegate-mapped.bpmn")
     void aLabelPrintedByOneTaskIsReadByTheNext() {
         ProcessInstance instance = engine.getRuntimeService()
