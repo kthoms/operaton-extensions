@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="roundtrip-delegate-mapped" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="encode"/>
+    <serviceTask id="encode" name="Print the label" operaton:delegateExpression="${barcodeEncode}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="format">CODE_128</operaton:inputParameter>
+          <operaton:inputParameter name="content">(00)${sscc}(400)${order}</operaton:inputParameter>
+          <operaton:inputParameter name="gs1">true</operaton:inputParameter>
+          <operaton:inputParameter name="width">600</operaton:inputParameter>
+          <operaton:inputParameter name="height">120</operaton:inputParameter>
+          <operaton:outputParameter name="label">${execution.getVariableLocalTyped('barcodeImage')}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="encode" targetRef="decode"/>
+    <serviceTask id="decode" name="Scan the label" operaton:delegateExpression="${barcodeDecode}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="image">${execution.getVariableTyped('label')}</operaton:inputParameter>
+          <operaton:inputParameter name="formats">CODE_128</operaton:inputParameter>
+          <operaton:outputParameter name="scannedText">${barcodeGs1Text}</operaton:outputParameter>
+          <operaton:outputParameter name="scannedOrder">${barcodeGs1Elements['400']}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="decode" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f4" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

@@ -35,6 +35,7 @@ extensions:
   - include: connectors/azure-eventhubs/extension.yml
   - include: connectors/azure-service-bus/extension.yml
   - include: connectors/azure-storage-queue/extension.yml
+  - include: connectors/barcode/extension.yml
   - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml
   - include: connectors/cassandra/extension.yml
