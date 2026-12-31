@@ -698,6 +698,7 @@ public final class OpenSearchOperations {
      * able to store in a String variable.
      */
     private static String checkedId(String id) {
+        checkIdSegments(id);
         int bytes = id.getBytes(StandardCharsets.UTF_8).length;
         if (bytes > MAX_ID_BYTES) {
             throw new OpenSearchConnectorException(
@@ -706,12 +707,33 @@ public final class OpenSearchOperations {
         return id;
     }
 
+    /**
+     * Defence in depth for a document id that a proxy in front of the cluster may decode ({@code %2F} to {@code /}):
+     * refuses a {@code .} or {@code ..} segment between {@code /}, a segment starting with {@code _} after a
+     * {@code /} (an API endpoint such as {@code _bulk}) and control characters. The message never echoes the id.
+     */
+    static void checkIdSegments(String id) {
+        for (String segment : id.split("/", -1)) {
+            if (segment.equals(".") || segment.equals("..")) {
+                throw new OpenSearchConnectorException(
+                        "An id must not contain a '.' or '..' segment between '/' (it would change the request path)");
+            }
+        }
+        String[] segments = id.split("/", -1);
+        for (int i = 1; i < segments.length; i++) {
+            if (segments[i].startsWith("_")) {
+                throw new OpenSearchConnectorException(
+                        "An id must not contain a segment starting with '_' after a '/' (it could name an API endpoint)");
+            }
+        }
+        if (id.codePoints().anyMatch(Character::isISOControl)) {
+            throw new OpenSearchConnectorException("An id must not contain control characters");
+        }
+    }
+
     /** Path segment encoding of a document id: a comma is part of the id, only the whole segment {@code .}/{@code ..} is refused. */
     static String encodeId(String id) {
-        if (id.equals(".") || id.equals("..")) {
-            throw new OpenSearchConnectorException(
-                    "An id or index name must not be '.' or '..' (it would change the request path)");
-        }
+        checkIdSegments(id);
         return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
