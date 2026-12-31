@@ -418,6 +418,8 @@ cd connectors/vault   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl vault-connector -am verify -Doperaton.version=2.1.6
 ```
 
+### Tests
+
 Tested against: a real Vault 2.2.2 in development mode (Testcontainers, one container per test class) for every
 operation from BPMN in an embedded engine (H2, history level full) with a scan of every `ACT_` table and the log for
 the plaintext; token and AppRole authentication (including the re-login after a refused single-use token, a wrong
@@ -428,7 +430,7 @@ size cap or nesting limit, unreadable confirmations, proxy error pages, redirect
 HTTP server of the JDK in the tests. The root token `root-token-for-tests` and the example's `example-root-token` are
 throwaways of development servers.
 
-Design notes and best-guess decisions:
+### Design notes and best-guess decisions
 
 - Provenance: everything is new except `LongText`, which is copied from `connectors/notion` and ported there from
   cibseven/cibseven `connect/ai-agent` (Apache-2.0; see `NOTICE` and `origin.yml`). The change against that code:
@@ -459,7 +461,7 @@ Design notes and best-guess decisions:
 - No in-connector retry (the job executor retries), except the single AppRole re-login after a 403 for a token that
   `auth/token/lookup-self` reports as invalid; a policy denial is never answered with a new token.
 - Engine-internal classes used (everything else is the public API): `AbstractProcessEnginePlugin`,
-  `CompositeProcessEnginePlugin` and `ProcessEngineConfigurationImpl` (to find the plugin of the running engine),
+  `CompositeProcessEnginePlugin`, `ProcessEnginePlugin` and `ProcessEngineConfigurationImpl` (to find the plugin of the running engine),
   `Context` with `ExecutionContext`/`BpmnExecutionContext` (`Context.getExecutionContext()`, to set the transient
   variable on the service task's execution), and the Connect SPI base classes `AbstractConnector`,
   `AbstractConnectorRequest`, `AbstractConnectorResponse` and `AbstractRequestInvocation` (`org.operaton.connect.impl`).
