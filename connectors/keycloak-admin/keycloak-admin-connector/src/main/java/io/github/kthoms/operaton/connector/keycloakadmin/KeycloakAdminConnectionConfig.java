@@ -32,6 +32,8 @@ public class KeycloakAdminConnectionConfig {
     static final Duration MAX_WAIT = Duration.ofHours(1);
     /** The largest accepted {@code max-retries}. */
     static final int MAX_RETRIES = 10;
+    /** The single entry of {@code allowed-roles} or {@code allowed-group-paths} that allows every role or group. */
+    public static final String ALLOW_ALL = "*";
 
     private String serverUrl;
     private String realm;
@@ -173,10 +175,12 @@ public class KeycloakAdminConnectionConfig {
     }
 
     /**
-     * The role names (realm roles and client roles) that processes may add to or remove from users through
-     * this connection; empty (the default) allows every role. A name outside the list fails the call before
-     * any request. Names are compared exactly. An entry cannot hold a comma when it is set from a property
-     * text; set the list in code then.
+     * The roles that processes may add to or remove from users through this connection. A realm role entry is
+     * the role name ({@code employee}); a client role entry is {@code <clientId>/<roleName>} ({@code
+     * intranet/reader}) and matches only that client's role. The single entry {@link #ALLOW_ALL} allows every
+     * role. Empty (the default) refuses every role change: the call fails before any request, naming this
+     * property. Compared exactly; a composite role on the list also grants the roles it contains. An entry
+     * cannot hold a comma when it is set from a property text; set the list in code then.
      */
     public List<String> getAllowedRoles() {
         return allowedRoles;
@@ -188,9 +192,10 @@ public class KeycloakAdminConnectionConfig {
 
     /**
      * The group paths (for example {@code /departments/engineering}) that processes may add users to or remove
-     * them from through this connection; empty (the default) allows every group. Compared exactly. While the
-     * list is set, groups given by id are refused, because an id cannot be checked against a path without a
-     * request.
+     * them from through this connection. The single entry {@link #ALLOW_ALL} allows every group, by path or by
+     * id. Empty (the default) refuses every group membership change: the call fails before any request, naming
+     * this property. Compared exactly. While the list names paths, groups given by id are refused, because an
+     * id cannot be checked against a path without a request.
      */
     public List<String> getAllowedGroupPaths() {
         return allowedGroupPaths;
@@ -325,15 +330,52 @@ public class KeycloakAdminConnectionConfig {
     }
 
     private void checkAllowedRoles(String where) {
+        if (checkAllowAll(where, "allowed-roles", allowedRoles)) {
+            return;
+        }
         for (String role : allowedRoles) {
-            if (role == null || role.isBlank() || role.length() > 255 || hasControl(role) || Uris.isDotSegment(role)) {
-                throw new KeycloakAdminException(where + "allowed-roles must hold role names of 1 to 255 characters"
-                        + " without control characters, and not '.' or '..'");
+            if (!validRoleEntry(role)) {
+                throw new KeycloakAdminException(where + "allowed-roles must hold role names (realm roles) or"
+                        + " <clientId>/<roleName> (client roles), each part 1 to 255 characters without control"
+                        + " characters and not '.' or '..', the role name without '/'; or the single entry '*'");
             }
         }
     }
 
+    /** A realm role name, or {@code <clientId>/<roleName>} split at the last {@code /}; both parts non-blank. */
+    private static boolean validRoleEntry(String entry) {
+        if (entry == null || entry.isBlank() || hasControl(entry)) {
+            return false;
+        }
+        int slash = entry.lastIndexOf('/');
+        String role = entry.substring(slash + 1);
+        boolean valid = !role.isBlank() && role.length() <= 255 && !Uris.isDotSegment(role);
+        if (slash >= 0) {
+            String client = entry.substring(0, slash);
+            valid &= !client.isBlank() && client.length() <= 255 && !Uris.isDotSegment(client);
+        }
+        return valid;
+    }
+
+    /**
+     * Whether {@code entries} is the single entry {@link #ALLOW_ALL}; fails when {@code *} is one of several
+     * entries, which would read as a list but allow everything.
+     */
+    private static boolean checkAllowAll(String where, String property, List<String> entries) {
+        if (!entries.contains(ALLOW_ALL)) {
+            return false;
+        }
+        if (entries.size() > 1) {
+            throw new KeycloakAdminException(where + property + ": '*' allows everything and must be the only"
+                    + " entry; remove the other entries, or remove '*' to allow only the listed ones");
+        }
+        return true;
+    }
+
     private void checkAllowedGroupPaths(String where) {
+        if (checkAllowAll(where, "allowed-group-paths", allowedGroupPaths)) {
+            return;
+        }
         for (String path : allowedGroupPaths) {
             boolean valid = path != null && path.startsWith("/") && path.length() <= 1000 && !hasControl(path);
             if (valid) {

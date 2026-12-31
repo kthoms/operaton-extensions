@@ -84,6 +84,9 @@ acme.setServerUrl("https://sso.acme.example");
 acme.setRealm("acme");
 acme.setClientId("operaton-provisioning");
 acme.setClientSecret(System.getenv("KEYCLOAK_CLIENT_SECRET"));
+// what processes may grant; empty lists refuse every role and group change, List.of("*") allows all
+acme.setAllowedRoles(List.of("employee", "intranet/reader"));
+acme.setAllowedGroupPaths(List.of("/departments/engineering", "/departments/sales"));
 KeycloakAdminPlugin keycloak = new KeycloakAdminPlugin();
 keycloak.setConnections(Map.of("acme", acme));
 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
@@ -124,7 +127,7 @@ public class EnvKeycloakAdminPlugin extends KeycloakAdminPlugin {
 </plugin>
 ```
 
-Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine. The test `SharedEnginePluginTest` registers exactly this class.
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine. This connection sets no `allowed-roles` and no `allowed-group-paths`, so it refuses every role and group change; call `config.setAllowedRoles(...)` and `config.setAllowedGroupPaths(...)` in the constructor for the processes that need them. The test `SharedEnginePluginTest` registers exactly this class.
 
 **Keycloak side**:
 
@@ -182,13 +185,13 @@ For both, a name that looks like a credential or an endpoint fails the call. Exa
 
 ### Security
 
-What a process author can reach: only the Keycloak realm of the connections configured by name (the model cannot choose the host or the realm), with the rights of that connection's service account, restricted further by `allowed-roles` and `allowed-group-paths` when set.
+What a process author can reach: only the Keycloak realm of the connections configured by name (the model cannot choose the host or the realm), with the rights of that connection's service account, restricted further by `allowed-roles` and `allowed-group-paths`. Both lists deny by default: a connection without `allowed-roles` refuses every role add and remove, and one without `allowed-group-paths` refuses every group membership change, each before any request and with a message naming the property. The single entry `*` allows every role, or every group; it must be the only entry, otherwise the engine does not start.
 
-- **Names built from process data.** A model that builds a group path or role name from a variable (`/departments/${department}`) lets whoever sets the variable choose among all groups and roles the service account may grant. Validate the variable in the model, and set `allowed-group-paths` and `allowed-roles` on the connection so that only the intended groups and roles can be granted, whatever the variable holds. `allowed-roles` compares role *names* only: an entry matches the role of that name in every client and the realm role of that name, and a composite role on the list also grants the roles it contains. While `allowed-group-paths` is set, groups must be given as paths, not ids.
+- **Names built from process data.** A model that builds a group path or role name from a variable (`/departments/${department}`) lets whoever sets the variable choose among all groups and roles the service account may grant. Validate the variable in the model, and list in `allowed-group-paths` and `allowed-roles` only the groups and roles the models may grant, whatever the variable holds; `*` gives that choice back to the variable. In `allowed-roles`, a realm role is listed by its name (`employee`) and a client role as `<clientId>/<roleName>` (`intranet/reader`), which matches the role of that client only, never a realm role or another client's role of the same name. The entry is split at its last `/`, so a client id may contain `/` (SAML clients often use a URL), but a role name containing `/` cannot be listed: such a role is refused unless the list is `*`. A composite role on the list also grants the roles it contains; the connector does not expand composites, so list a composite only when every role it contains may be granted. While `allowed-group-paths` lists paths, groups must be given as paths, not ids; with `*`, ids are accepted too.
 - **`emailVerified`.** Other systems trust a verified email to link or sign in an account. Setting it to `true` from process data is refused unless the connection sets `allow-email-verified=true`. Leave it off unless the model's authors are trusted with that.
 - **Free attributes.** `attributes` on create and update can set any attribute the realm's user profile allows, including ones that applications use for authorization. The guard is Keycloak's user profile: declare the attributes with the permissions you intend (administrator-only for the sensitive ones) and keep *Unmanaged attributes* disabled where you can.
-- **Which user.** Delete, disable, update and logout accept any user of the realm, including the connection's own service-account user (`service-account-<client-id>`) and, when `realm` or `auth-realm` is `master`, administrators. A model that takes the user from process data can lock the connector out or disable an administrator; validate the user in the model, and give the service account only the realm-management roles the models need.
-- **Redirect URIs.** The actions email's `redirectUri` is checked by Keycloak against the valid redirect URIs of `client`. A wildcard such as `https://*` or `https://app.example.com/*` lets a process (or an attacker who controls the variable) send the user's one-time link to another page; register exact URIs.
+- **Which user.** Every operation on an existing user (update, disable, delete, groups add and remove, realm and client roles add and remove, execute-actions email, logout) first reads the user with `GET /users/{id}`, inside the same `max-call-duration`, and refuses a service-account user: one whose user name starts with `service-account-` (Keycloak names it `service-account-<clientId>` and refuses to rename it), or that the representation links to a client with `serviceAccountClientId`. Keycloak 26.8 leaves that field out of `GET /users/{id}`, so there the name is what identifies the user, and an ordinary user created with that prefix is refused too. That covers the connection's own service account and every other client's, so a model cannot lock the connector or another client out; the refusal fails the job and names neither the user nor the client. Other users of the realm are accepted, including administrators when `realm` is `master`; validate the user in the model, and give the service account only the realm-management roles the models need.
+- **Redirect URIs.** The actions email's `redirectUri` is passed on unchanged; Keycloak checks it against the valid redirect URIs of `client` and answers 400 when it does not match. A wildcard such as `https://*` or `https://app.example.com/*` lets a process (or an attacker who controls the variable) send the user's one-time link to another page; register exact URIs.
 - **Link lifetime.** `lifespan` is capped at seven days.
 - **Personal data in variables.** `keycloak-admin-user-find` returns the whole user record as `userJson`, and the other results hold user ids. These are personal data in a process variable and the history. Map only what a later step needs, and use a transient variable or a short history time to live for the rest.
 
@@ -256,6 +259,7 @@ These failures are never BPMN errors, because they describe the configuration an
 
 - a refused token request (wrong client id or secret, or service accounts switched off)
 - a missing realm-management role (403)
+- a refusal before the call: a role or group outside `allowed-roles` or `allowed-group-paths` (or an empty list), or a service-account user
 - rate limits
 - server errors
 
@@ -270,11 +274,11 @@ A failed service task fails its job, and the engine's job retry cycle runs the t
 | `keycloak-admin-user-execute-actions-email` | sends a second email. |
 | every other operation | has the same effect as the first call. |
 
-The connector itself never repeats create, delete or the execute-actions email after a server error or a lost answer. Mark every service task `operaton:asyncBefore="true"`, so that a failure of a later step does not roll back to before an earlier one and repeat it.
+The connector itself never repeats create, delete or the execute-actions email after a server error or a lost answer, nor after a 429 without `Retry-After`. Mark every service task `operaton:asyncBefore="true"`, so that a failure of a later step does not roll back to before an earlier one and repeat it.
 
 ### Retries and timeouts
 
-**429 answers.** A 429 is read as "the call was refused before it was carried out", which is what a rate limiter in front of Keycloak does; that is why it is the one answer that is also retried for create and the execute-actions email. A proxy that forwards the request and then answers 429 can therefore cause a duplicate email (a repeated create fails with 409), at most `max-retries` times per send. The connector waits for the time in `Retry-After`; without that header it backs off exponentially. It retries up to `max-retries` times, but only when the wait is at most `max-retry-wait` (default 5 seconds). A longer wait fails the call at once, and the job retry cycle takes over.
+**429 answers.** For the operations whose repeat has the same effect, a 429 is retried: the connector waits for the time in `Retry-After`, and without that header it backs off exponentially. Create, delete and the execute-actions email are retried after a 429 only when the answer carries a usable `Retry-After` (seconds or an HTTP date), the server's explicit statement that it refused the request and when to send it again. Without it the call fails at once and the job retry cycle takes over, because a proxy may have forwarded the request before it answered 429, and a repeat could send a second email (a repeated create fails with 409, a repeated delete with 404). Every retry happens at most `max-retries` times, and only when the wait is at most `max-retry-wait` (default 5 seconds); a longer wait fails the call at once, and the job retry cycle takes over.
 
 **Server errors and I/O failures** (502, 503, 504) are retried only for the operations whose repeat has the same effect.
 
@@ -298,8 +302,8 @@ These are the properties of the Spring Boot starter, under `operaton.extensions.
 | `connections.<name>.realm` | | The realm whose users are managed. One connection serves one realm. |
 | `connections.<name>.auth-realm` | the `realm` | The realm of the service-account client, for example `master`. |
 | `connections.<name>.client-id` | | The confidential client whose service account calls the API. |
-| `connections.<name>.allowed-roles` | empty (every role) | The role names, realm or client roles, that processes may add or remove through this connection. Compared exactly, by name only: it matches that role of every client and the realm role (see [Security](#security)); checked before the call. A property text separates entries at commas, so a name with a comma needs the plugin setter. |
-| `connections.<name>.allowed-group-paths` | empty (every group) | The group paths that processes may add users to or remove them from. Compared exactly; checked before the call. While set, group ids are refused. |
+| `connections.<name>.allowed-roles` | empty (refuses every role) | The roles that processes may add or remove through this connection: a realm role by its name (`employee`), a client role as `<clientId>/<roleName>` (`intranet/reader`, that client's role only). `*` as the only entry allows every role. Compared exactly, checked before the call; an empty list fails every role add and remove naming this property. A composite role on the list also grants the roles it contains (see [Security](#security)). A property text separates entries at commas, so a name with a comma needs the plugin setter. |
+| `connections.<name>.allowed-group-paths` | empty (refuses every group) | The group paths that processes may add users to or remove them from. `*` as the only entry allows every group, by path or id. Compared exactly, checked before the call; an empty list fails every group membership change naming this property. While the list names paths, group ids are refused. |
 | `connections.<name>.allow-email-verified` | `false` | Lets a process set `emailVerified=true` on create and update. See [Security](#security). |
 | `connections.<name>.client-secret` | | The client's secret. Keep it in the environment (`client-secret: ${KEYCLOAK_CLIENT_SECRET}`), never in the model or a process variable. |
 | `connections.<name>.connect-timeout` | `PT10S` | At most `PT10M`. |
@@ -377,7 +381,10 @@ These were made without asking and are open to change:
 - **The client of a client role is the `client` parameter**, because `clientId` is refused as a credential name.
 - **Update and disable read, merge and write the user**, because Keycloak's `PUT` replaces the whole representation. Attributes are merged by name.
 - **The connector never repeats create, delete or the execute-actions email** after a server error or a lost answer, because their repeat gives a different result (409, 404, a second email).
-- **A name is one name.** `groups` and `roles` are never split at commas, and `.` and `..` are refused as path segments, because process data reaches them. `allowed-roles` and `allowed-group-paths` are opt-in (an empty list allows everything), and `allow-email-verified` is off by default.
+- **A name is one name.** `groups` and `roles` are never split at commas, and `.` and `..` are refused as path segments, because process data reaches them. `allowed-roles` and `allowed-group-paths` deny by default (an empty list refuses every role or group change, `*` alone allows all), and `allow-email-verified` is off by default.
+- **Client roles in `allowed-roles` are `<clientId>/<roleName>`**, split at the last `/`, so that an entry names one client's role and never a realm role or another client's role of the same name. A role name with `/` is refused unless the list is `*`, because it could not be told apart from such an entry.
+- **Service-account users are refused** by every operation on an existing user, at the cost of one `GET /users/{id}` per call for the operations that did not read the user already (update and disable did). The user name prefix `service-account-` counts, because Keycloak 26.8 does not return `serviceAccountClientId` in `GET /users/{id}` (the field counts too, should a version return it) and refuses to rename a service-account user; an ordinary user whose name starts with that prefix is refused too.
+- **A 429 without `Retry-After` is not retried for create, delete and the execute-actions email**, so that a proxy that forwarded the request before answering 429 cannot cause a second email.
 - **403 is never a BPMN error**: it means a missing realm-management role, which is a configuration error.
 - **Find answers `found = false` without the other keys**, instead of empty defaults, so a model cannot mistake a missing user for one with empty fields.
 - **A create whose answer has no `Location` header** logs a warning and leaves `userId` unset, instead of failing a call that created the user and would then repeat it. Keycloak always sends the header; a proxy might strip it.

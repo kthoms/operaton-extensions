@@ -122,12 +122,12 @@ public final class KeycloakAdminClient {
             return config.getRealm();
         }
 
-        /** The connection's {@code allowed-roles}; empty allows every role. */
+        /** The connection's {@code allowed-roles}: empty refuses every role, {@code *} alone allows every role. */
         public List<String> allowedRoles() {
             return config.getAllowedRoles();
         }
 
-        /** The connection's {@code allowed-group-paths}; empty allows every group. */
+        /** The connection's {@code allowed-group-paths}: empty refuses every group, {@code *} alone allows every group. */
         public List<String> allowedGroupPaths() {
             return config.getAllowedGroupPaths();
         }

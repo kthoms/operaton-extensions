@@ -26,6 +26,9 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 class KeycloakAdminActionTest {
 
     private static final String USER = "ada";
+    /** An ordinary user whose name carries the service-account prefix. */
+    private static final String LOOKALIKE = "service-account-lookalike";
+
     private static KeycloakAdminRegistry registry;
 
     @BeforeAll
@@ -42,6 +45,7 @@ class KeycloakAdminActionTest {
     void cleanRealm() {
         KeycloakServer.deleteUser(USER);
         KeycloakServer.deleteUser("grace");
+        KeycloakServer.deleteUser(LOOKALIKE);
     }
 
     private static Map<String, Object> run(KeycloakAdminAction action, Object... keyValues) {
@@ -222,7 +226,8 @@ class KeycloakAdminActionTest {
 
         assertThatThrownBy(() -> run(KeycloakAdminAction.USER_DELETE, "userId", id))
                 .isInstanceOf(KeycloakAdminApiException.class)
-                .hasMessageContaining("DELETE /users/{id} in realm 'operaton-test'")
+                // the service-account check reads the user first, so an unknown id fails before the DELETE
+                .hasMessageContaining("GET /users/{id} in realm 'operaton-test'")
                 .hasMessageContaining("failed with HTTP 404");
         assertThatThrownBy(() -> run(KeycloakAdminAction.USER_DELETE, "username", USER, "bpmnErrorOn", "not-found"))
                 .isInstanceOf(BpmnError.class)
@@ -655,10 +660,10 @@ class KeycloakAdminActionTest {
     }
 
     @Test
-    void onlyAllowedRolesCanBeAddedOrRemoved() {
+    void onlyAllowedRolesCanBeAddedOrRemovedAndAClientRoleEntryNamesItsClient() {
         String id = createAda();
         KeycloakAdminConnectionConfig config = KeycloakServer.connection();
-        config.setAllowedRoles(List.of("employee", "viewer"));
+        config.setAllowedRoles(List.of("employee", "hr-portal/viewer"));
         KeycloakAdminRegistry restricted = registryOf(config);
         KeycloakAdminClient client = restricted.connection(null);
 
@@ -671,6 +676,14 @@ class KeycloakAdminActionTest {
         assertThatThrownBy(() -> KeycloakAdminAction.USER_CLIENT_ROLES_REMOVE.execute(
                         restricted, Map.of("userId", id, "client", "hr-portal", "roles", "editor"), true))
                 .hasMessageContaining("allowed-roles");
+        // the client role entry "hr-portal/viewer" is no realm role "viewer", and the realm role entry
+        // "employee" is no client role "employee"
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_REALM_ROLES_ADD.execute(
+                        restricted, Map.of("userId", id, "roles", "viewer"), true))
+                .hasMessageContaining("allowed-roles");
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_CLIENT_ROLES_ADD.execute(
+                        restricted, Map.of("userId", id, "client", "hr-portal", "roles", "employee"), true))
+                .hasMessageContaining("allowed-roles (a client role is listed as <clientId>/<roleName>)");
         assertThat(client.tokenRequests()).isZero();
 
         KeycloakAdminAction.USER_REALM_ROLES_ADD.execute(restricted, Map.of("userId", id, "roles", "employee"), true);
@@ -704,6 +717,106 @@ class KeycloakAdminActionTest {
 
         KeycloakAdminAction.USER_GROUPS_ADD.execute(restricted, Map.of("userId", id, "groups", "/contractors"), true);
         assertThat(KeycloakServer.groupPaths(id)).containsExactly("/contractors");
+    }
+
+    @Test
+    void emptyAllowListsRefuseEveryRoleAndGroupChangeBeforeAnyRequest() {
+        String id = createAda();
+        KeycloakAdminConnectionConfig config = KeycloakServer.connection();
+        config.setAllowedRoles(List.of());
+        config.setAllowedGroupPaths(List.of());
+        KeycloakAdminRegistry closed = registryOf(config);
+        KeycloakAdminClient client = closed.connection(null);
+
+        for (KeycloakAdminAction action : List.of(
+                KeycloakAdminAction.USER_REALM_ROLES_ADD,
+                KeycloakAdminAction.USER_REALM_ROLES_REMOVE,
+                KeycloakAdminAction.USER_CLIENT_ROLES_ADD,
+                KeycloakAdminAction.USER_CLIENT_ROLES_REMOVE)) {
+            assertThatThrownBy(() -> action.execute(
+                            closed, Map.of("userId", id, "client", "hr-portal", "roles", "viewer"), false))
+                    .as(action.id())
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageStartingWith(action.id() + ": the connection's allowed-roles is empty, which refuses"
+                            + " every role change");
+        }
+        for (KeycloakAdminAction action :
+                List.of(KeycloakAdminAction.USER_GROUPS_ADD, KeycloakAdminAction.USER_GROUPS_REMOVE)) {
+            assertThatThrownBy(() -> action.execute(closed, Map.of("userId", id, "groups", "/contractors"), true))
+                    .as(action.id())
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageStartingWith(action.id() + ": the connection's allowed-group-paths is empty, which"
+                            + " refuses every group membership change");
+        }
+
+        assertThat(client.tokenRequests()).isZero();
+        assertThat(KeycloakServer.groupPaths(id)).isEmpty();
+        assertThat(KeycloakServer.clientRoles(id, "hr-portal")).isEmpty();
+        // the other operations do not need the lists
+        assertThat(KeycloakAdminAction.USER_FIND.execute(closed, Map.of("username", USER), true))
+                .containsEntry("userId", id);
+    }
+
+    @Test
+    void everyOperationOnAnExistingUserRefusesAServiceAccountUserAndChangesNothing() {
+        Map<String, Object> before = KeycloakServer.serviceAccountUser(KeycloakServer.READONLY_CLIENT_ID);
+        // the evidence the check relies on: Keycloak names the user after its client. Keycloak 26.8 does not put
+        // serviceAccountClientId into GET /users/{id} (only into realm exports), so the name is what identifies it
+        // there, and Keycloak refuses to rename a service-account user (username is read-only for it)
+        assertThat(before).containsEntry("username", "service-account-" + KeycloakServer.READONLY_CLIENT_ID);
+        String serviceAccountId = (String) before.get("id");
+        List<String> rolesBefore = KeycloakServer.realmRoles(serviceAccountId);
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("userId", serviceAccountId);
+        parameters.put("groups", "/contractors");
+        parameters.put("roles", "auditor");
+        parameters.put("client", "hr-portal");
+        parameters.put("actions", "UPDATE_PASSWORD");
+        parameters.put("firstName", "Mallory");
+
+        for (KeycloakAdminAction action : KeycloakAdminAction.values()) {
+            if (action == KeycloakAdminAction.USER_CREATE || action == KeycloakAdminAction.USER_FIND) {
+                continue; // they act on no existing user
+            }
+            Map<String, Object> call = new HashMap<>(parameters);
+            if (action == KeycloakAdminAction.USER_CLIENT_ROLES_ADD
+                    || action == KeycloakAdminAction.USER_CLIENT_ROLES_REMOVE) {
+                call.put("roles", "viewer");
+            }
+            assertThatThrownBy(() -> action.execute(registry, call, false))
+                    .as(action.id())
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessage(action.id() + ": the user is the service-account user of a client in realm"
+                            + " 'operaton-test'; operations on existing users refuse service-account users");
+        }
+
+        // found by username, it is refused the same way
+        assertThatThrownBy(() -> run(
+                        KeycloakAdminAction.USER_DISABLE,
+                        "username",
+                        "service-account-" + KeycloakServer.READONLY_CLIENT_ID))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageEndingWith("operations on existing users refuse service-account users");
+
+        Map<String, Object> after = KeycloakServer.serviceAccountUser(KeycloakServer.READONLY_CLIENT_ID);
+        assertThat(after).isEqualTo(before);
+        assertThat(KeycloakServer.realmRoles(serviceAccountId)).isEqualTo(rolesBefore);
+        assertThat(KeycloakServer.groupPaths(serviceAccountId)).isEmpty();
+        assertThat(KeycloakServer.clientRoles(serviceAccountId, "hr-portal")).isEmpty();
+    }
+
+    @Test
+    void anOrdinaryUserNamedWithTheServiceAccountPrefixIsRefusedToo() {
+        // Keycloak lets an administrator create such a user; the connector cannot tell it from a service account
+        KeycloakServer.createUser(LOOKALIKE, "lookalike@example.org", "lookalike-password");
+
+        assertThatThrownBy(() -> run(KeycloakAdminAction.USER_DISABLE, "username", LOOKALIKE))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageEndingWith("operations on existing users refuse service-account users");
+        assertThat(KeycloakServer.user(LOOKALIKE)).containsEntry("enabled", true);
     }
 
     @Test

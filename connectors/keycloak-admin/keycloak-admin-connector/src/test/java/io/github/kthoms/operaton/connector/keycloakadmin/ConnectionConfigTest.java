@@ -92,6 +92,24 @@ class ConnectionConfigTest {
                         (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of(" ")),
                         "allowed-roles must hold role names"),
                 Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of("employee", "*")),
+                        "allowed-roles: '*' allows everything and must be the only entry"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of("/viewer")),
+                        "allowed-roles must hold role names"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of("intranet/")),
+                        "allowed-roles must hold role names"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of("intranet/..")),
+                        "allowed-roles must hold role names"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of("../viewer")),
+                        "allowed-roles must hold role names"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedGroupPaths(List.of("*", "/staff")),
+                        "allowed-group-paths: '*' allows everything and must be the only entry"),
+                Arguments.of(
                         (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedGroupPaths(List.of("departments")),
                         "allowed-group-paths must hold group paths"),
                 Arguments.of(
@@ -207,5 +225,18 @@ class ConnectionConfigTest {
                 .containsExactly("slow");
         assertThat(registry.connectionsExceeding(Duration.ofMinutes(10).toMillis()))
                 .isEmpty();
+    }
+
+    @Test
+    void theAllowListsTakeRealmRolesClientRolesPathsAndTheSingleStar() {
+        KeycloakAdminConnectionConfig lists = valid();
+        lists.setAllowedRoles(List.of("employee", "intranet/reader", "https://app.example.org/saml/viewer"));
+        lists.setAllowedGroupPaths(List.of("/departments/engineering"));
+        KeycloakAdminConnectionConfig all = valid();
+        all.setAllowedRoles(List.of("*"));
+        all.setAllowedGroupPaths(List.of("*"));
+
+        assertThat(registry(lists).connection("hr").realm()).isEqualTo("acme");
+        assertThat(registry(all).connection("hr").realm()).isEqualTo("acme");
     }
 }

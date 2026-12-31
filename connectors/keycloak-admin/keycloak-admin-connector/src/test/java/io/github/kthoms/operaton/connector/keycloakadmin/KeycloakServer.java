@@ -101,6 +101,10 @@ final class KeycloakServer {
         config.setClientSecret(CLIENT_SECRET);
         // the tests set emailVerified=true; the default (refused) is tested with a connection of its own
         config.setAllowEmailVerified(true);
+        // the tests grant every role and group of the test realm; the default (refused) and named lists are tested
+        // with connections of their own
+        config.setAllowedRoles(List.of(KeycloakAdminConnectionConfig.ALLOW_ALL));
+        config.setAllowedGroupPaths(List.of(KeycloakAdminConnectionConfig.ALLOW_ALL));
         return config;
     }
 
@@ -158,6 +162,16 @@ final class KeycloakServer {
                 List.of(Map.of("type", "password", "value", password, "temporary", false)));
         admin("POST", "/users", rep);
         return (String) user(username).get("id");
+    }
+
+    /** The service-account user of client {@code clientId}, as {@code GET /users/{id}} represents it. */
+    static Map<String, Object> serviceAccountUser(String clientId) {
+        String client = (String) list(admin("GET", "/clients?clientId=" + encode(clientId), null))
+                .get(0)
+                .get("id");
+        String userId = (String) object(admin("GET", "/clients/" + client + "/service-account-user", null))
+                .get("id");
+        return object(admin("GET", "/users/" + userId, null));
     }
 
     /** The paths of the user's groups. */

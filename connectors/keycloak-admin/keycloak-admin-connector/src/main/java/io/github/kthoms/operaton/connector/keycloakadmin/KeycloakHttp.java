@@ -36,9 +36,11 @@ import org.slf4j.LoggerFactory;
 /**
  * The HTTP exchanges of one Keycloak connection: a deadline per attempt that covers the complete answer
  * (headers and body), answers read size-bounded, and the bounded retry of answers that say "try again":
- * HTTP 429 for every request (Keycloak, or a proxy in front of it, did not carry it out), HTTP 502, 503, 504
- * and I/O failures only for requests that are safe to repeat. The wait is {@code Retry-After}, else
- * {@code retry-delay} doubled per retry; a wait longer than {@code max-retry-wait}, or one that would pass
+ * HTTP 429 for requests that are safe to repeat, and for the others only when the answer carries a usable
+ * {@code Retry-After} (a proxy may have forwarded the request before it answered 429, so without the server's
+ * explicit go-ahead a repeat could duplicate the effect); HTTP 502, 503, 504 and I/O failures only for requests
+ * that are safe to repeat. The wait is {@code Retry-After}, else {@code retry-delay} doubled per retry; a wait
+ * longer than {@code max-retry-wait}, or one that would pass
  * the call's deadline ({@code max-call-duration}), ends the retries. Redirects are never followed: the
  * client secret and the access token must not travel to another URL.
  *
@@ -127,6 +129,16 @@ final class KeycloakHttp {
                 return response;
             }
             Duration requested = retryAfter(response.headers(), clock);
+            if (status == 429 && !idempotent && requested == null) {
+                // a proxy may have forwarded the request before it answered 429; only the server's explicit
+                // Retry-After says it was refused, so a request whose repeat duplicates an effect stops here
+                throw new KeycloakAdminApiException(
+                        described + " answered HTTP 429 without a usable Retry-After; a request that is not safe to"
+                                + " repeat is retried only when the server asks for it with Retry-After, so the job"
+                                + " fails and the engine's retry cycle takes over",
+                        status,
+                        null);
+            }
             Duration wait = requested != null ? requested : backoff(retries);
             if (wait.compareTo(config.getMaxRetryWait()) > 0) {
                 throw new KeycloakAdminApiException(

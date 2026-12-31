@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.keycloakadmin.internal;
 
 import io.github.kthoms.operaton.connector.keycloakadmin.KeycloakAdminApiException;
 import io.github.kthoms.operaton.connector.keycloakadmin.KeycloakAdminClient;
+import io.github.kthoms.operaton.connector.keycloakadmin.KeycloakAdminConnectionConfig;
 import io.github.kthoms.operaton.connector.keycloakadmin.KeycloakAdminException;
 import io.github.kthoms.operaton.connector.keycloakadmin.KeycloakAdminRegistry;
 import java.util.ArrayList;
@@ -25,7 +26,8 @@ import org.slf4j.LoggerFactory;
  * The operations, shared by the connectors and the delegates: request parameters in, response parameters
  * out. Not API; the parameters and results are documented in the README, the requests follow the Keycloak
  * Admin REST API (https://www.keycloak.org/docs-api/latest/rest-api/index.html), sections Users, Groups,
- * Role Mapper, Roles and Clients.
+ * Role Mapper, Roles and Clients. Every operation on an existing user first reads it with
+ * {@code GET /users/{id}} and refuses a service-account user.
  */
 public enum KeycloakAdminAction {
 
@@ -156,11 +158,11 @@ public enum KeycloakAdminAction {
         }
     },
 
-    /** DELETE /users/{id}; not repeated after an unknown outcome (a repeat would answer 404). */
+    /** GET /users/{id}, then DELETE /users/{id}; not repeated after an unknown outcome (a repeat would answer 404). */
     USER_DELETE("keycloak-admin-user-delete", true, "userId", "username") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            String userId = resolveUser(call, p);
+            String userId = existingUser(call, p);
             call.delete("/users/" + Uris.segment(userId), null, "DELETE /users/{id}", false);
             return userResult(userId);
         }
@@ -211,8 +213,9 @@ public enum KeycloakAdminAction {
     USER_GROUPS_ADD("keycloak-admin-user-groups-add", false, "userId", "username", "groups") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            String userId = resolveUser(call, p);
-            List<String> groupIds = resolveGroups(call, p);
+            List<String> lookups = groupLookups(call, p);
+            String userId = existingUser(call, p);
+            List<String> groupIds = groupIds(call, lookups);
             for (String groupId : groupIds) {
                 call.put(
                         "/users/" + Uris.segment(userId) + "/groups/" + Uris.segment(groupId),
@@ -229,8 +232,9 @@ public enum KeycloakAdminAction {
     USER_GROUPS_REMOVE("keycloak-admin-user-groups-remove", false, "userId", "username", "groups") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            String userId = resolveUser(call, p);
-            List<String> groupIds = resolveGroups(call, p);
+            List<String> lookups = groupLookups(call, p);
+            String userId = existingUser(call, p);
+            List<String> groupIds = groupIds(call, lookups);
             for (String groupId : groupIds) {
                 call.delete(
                         "/users/" + Uris.segment(userId) + "/groups/" + Uris.segment(groupId),
@@ -246,8 +250,8 @@ public enum KeycloakAdminAction {
     USER_REALM_ROLES_ADD("keycloak-admin-user-realm-roles-add", false, "userId", "username", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            List<String> names = roleNames(call, p);
-            String userId = resolveUser(call, p);
+            List<String> names = roleNames(call, p, null);
+            String userId = existingUser(call, p);
             List<Map<String, Object>> roles = realmRoles(call, names);
             call.post(
                     "/users/" + Uris.segment(userId) + "/role-mappings/realm",
@@ -262,8 +266,8 @@ public enum KeycloakAdminAction {
     USER_REALM_ROLES_REMOVE("keycloak-admin-user-realm-roles-remove", false, "userId", "username", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            List<String> names = roleNames(call, p);
-            String userId = resolveUser(call, p);
+            List<String> names = roleNames(call, p, null);
+            String userId = existingUser(call, p);
             List<Map<String, Object>> roles = realmRoles(call, names);
             call.delete(
                     "/users/" + Uris.segment(userId) + "/role-mappings/realm",
@@ -278,9 +282,10 @@ public enum KeycloakAdminAction {
     USER_CLIENT_ROLES_ADD("keycloak-admin-user-client-roles-add", false, "userId", "username", "client", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            List<String> names = roleNames(call, p);
-            String userId = resolveUser(call, p);
-            String client = resolveClient(call, p);
+            String clientId = clientParameter(p);
+            List<String> names = roleNames(call, p, clientId);
+            String userId = existingUser(call, p);
+            String client = resolveClient(call, clientId);
             List<Map<String, Object>> roles = clientRoles(call, names, client);
             call.post(
                     "/users/" + Uris.segment(userId) + "/role-mappings/clients/" + Uris.segment(client),
@@ -296,9 +301,10 @@ public enum KeycloakAdminAction {
             "keycloak-admin-user-client-roles-remove", false, "userId", "username", "client", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            List<String> names = roleNames(call, p);
-            String userId = resolveUser(call, p);
-            String client = resolveClient(call, p);
+            String clientId = clientParameter(p);
+            List<String> names = roleNames(call, p, clientId);
+            String userId = existingUser(call, p);
+            String client = resolveClient(call, clientId);
             List<Map<String, Object>> roles = clientRoles(call, names, client);
             call.delete(
                     "/users/" + Uris.segment(userId) + "/role-mappings/clients/" + Uris.segment(client),
@@ -343,7 +349,7 @@ public enum KeycloakAdminAction {
             if (redirectUri != null) {
                 query.put("redirect_uri", redirectUri);
             }
-            String userId = resolveUser(call, p);
+            String userId = existingUser(call, p);
             call.put(
                     "/users/" + Uris.segment(userId) + "/execute-actions-email",
                     query,
@@ -358,7 +364,7 @@ public enum KeycloakAdminAction {
     USER_LOGOUT("keycloak-admin-user-logout", false, "userId", "username") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
-            String userId = resolveUser(call, p);
+            String userId = existingUser(call, p);
             call.post("/users/" + Uris.segment(userId) + "/logout", null, "POST /users/{id}/logout", true);
             return userResult(userId);
         }
@@ -404,6 +410,9 @@ public enum KeycloakAdminAction {
 
     /** An upper bound of a user id a result holds: Keycloak's own ids have 36 characters, federated ones more. */
     public static final int LONGEST_USER_ID = 255;
+
+    /** The user name Keycloak gives the service-account user of a client: this prefix and the client id. */
+    static final String SERVICE_ACCOUNT_PREFIX = "service-account-";
 
     private static final Pattern ACTION = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
 
@@ -522,34 +531,71 @@ public enum KeycloakAdminAction {
         return checkedId("id", required(users.get(0), "id", String.class));
     }
 
-    /** The user as Keycloak represents it, for a read-modify-write update. */
+    /**
+     * The user as Keycloak represents it ({@code GET /users/{id}}), refused when it is a service-account user.
+     * Every operation on an existing user reads it with this before its change, within the same call deadline.
+     */
     Map<String, Object> readUser(KeycloakAdminClient.Call call, String userId) {
-        return call.get("/users/" + Uris.segment(userId), Map.of(), "GET /users/{id}")
+        Map<String, Object> user = call.get("/users/" + Uris.segment(userId), Map.of(), "GET /users/{id}")
                 .object(id + ": the user");
+        refuseServiceAccount(call, user);
+        return user;
+    }
+
+    /** {@link #resolveUser}, then {@link #readUser} for its service-account check; returns the user's id. */
+    String existingUser(KeycloakAdminClient.Call call, Params p) {
+        String userId = resolveUser(call, p);
+        readUser(call, userId);
+        return userId;
     }
 
     /**
-     * The ids of {@code groups}: a path ({@code /staff/engineering}) is looked up, anything else is an id. Every
-     * entry is checked before the first request. Each entry is one name taken whole, never split at a comma.
+     * Fails when {@code user} is the service-account user of a client: Keycloak names it {@code
+     * service-account-<clientId>} and refuses to rename it. Keycloak 26.8 does not return {@code
+     * serviceAccountClientId} in {@code GET /users/{id}} (only in realm exports); the field is honoured should a
+     * version return it. An ordinary user created with the prefix is refused too. Changing, disabling,
+     * deleting or logging out such a user (the connection's own or another client's) breaks that client, so no
+     * operation of this connector acts on one. The message names neither the user nor the client.
      */
-    List<String> resolveGroups(KeycloakAdminClient.Call call, Params p) {
+    void refuseServiceAccount(KeycloakAdminClient.Call call, Map<String, Object> user) {
+        boolean linked = user.get("serviceAccountClientId") instanceof String link && !link.isEmpty();
+        boolean named = user.get("username") instanceof String name && name.startsWith(SERVICE_ACCOUNT_PREFIX);
+        if (linked || named) {
+            throw new KeycloakAdminException(id + ": the user is the service-account user of a client in realm '"
+                    + call.realm() + "'; operations on existing users refuse service-account users");
+        }
+    }
+
+    /**
+     * The groups of {@code groups}, checked against the connection's {@code allowed-group-paths} without a
+     * request: an encoded path ({@code /staff/engineering}) to look up, or a group id. An empty list refuses
+     * every group, the single entry {@code *} allows every group. Each entry is one name taken whole, never
+     * split at a comma.
+     */
+    List<String> groupLookups(KeycloakAdminClient.Call call, Params p) {
         List<String> groups = p.strings("groups");
         if (groups.isEmpty()) {
             throw new KeycloakAdminException(id + ": parameter 'groups' is required (group paths such as"
                     + " /staff/engineering, or group ids)");
         }
         List<String> allowed = call.allowedGroupPaths();
+        if (allowed.isEmpty()) {
+            throw new KeycloakAdminException(id + ": the connection's allowed-group-paths is empty, which refuses"
+                    + " every group membership change; list the group paths processes may use, or set the single"
+                    + " entry '*' to allow every group");
+        }
+        boolean allowAll = allowed.equals(List.of(KeycloakAdminConnectionConfig.ALLOW_ALL));
         List<String> lookups = new ArrayList<>();
         for (String group : groups) {
             if (!group.startsWith("/")) {
-                if (!allowed.isEmpty()) {
-                    throw new KeycloakAdminException(id + ": the connection has allowed-group-paths, so parameter"
-                            + " 'groups' must hold group paths, not ids");
+                if (!allowAll) {
+                    throw new KeycloakAdminException(id + ": the connection's allowed-group-paths lists paths, so"
+                            + " parameter 'groups' must hold group paths, not ids");
                 }
                 lookups.add(checkedId("groups", group));
                 continue;
             }
-            if (!allowed.isEmpty() && !allowed.contains(group)) {
+            if (!allowAll && !allowed.contains(group)) {
                 throw new KeycloakAdminException(
                         id + ": a group in parameter 'groups' is not in the connection's allowed-group-paths");
             }
@@ -564,6 +610,11 @@ public enum KeycloakAdminAction {
             }
             lookups.add("/" + String.join("/", segments));
         }
+        return lookups;
+    }
+
+    /** The ids of the groups of {@link #groupLookups}: a path is looked up, an id is taken as it is. */
+    List<String> groupIds(KeycloakAdminClient.Call call, List<String> lookups) {
         List<String> ids = new ArrayList<>();
         for (String lookup : lookups) {
             if (!lookup.startsWith("/")) {
@@ -600,18 +651,41 @@ public enum KeycloakAdminAction {
         return roles;
     }
 
-    /** The role names, each one taken whole and checked before the first request. */
-    List<String> roleNames(KeycloakAdminClient.Call call, Params p) {
+    /**
+     * The role names, each one taken whole and checked against the connection's {@code allowed-roles} before the
+     * first request: a realm role ({@code client == null}) must be listed by its name, a client role as {@code
+     * <clientId>/<roleName>}. An empty list refuses every role, the single entry {@code *} allows every role.
+     *
+     * @param client the {@code clientId} of the roles, {@code null} for realm roles
+     */
+    List<String> roleNames(KeycloakAdminClient.Call call, Params p, String client) {
         List<String> names = p.strings("roles");
         if (names.isEmpty()) {
             throw new KeycloakAdminException(id + ": parameter 'roles' is required");
         }
-        List<String> allowed = call.allowedRoles();
         for (String name : names) {
             checkedSegment("roles", name, 255);
-            if (!allowed.isEmpty() && !allowed.contains(name)) {
+        }
+        List<String> allowed = call.allowedRoles();
+        if (allowed.isEmpty()) {
+            throw new KeycloakAdminException(id + ": the connection's allowed-roles is empty, which refuses every"
+                    + " role change; list the roles processes may grant (realm roles by name, client roles as"
+                    + " <clientId>/<roleName>), or set the single entry '*' to allow every role");
+        }
+        if (allowed.equals(List.of(KeycloakAdminConnectionConfig.ALLOW_ALL))) {
+            return names;
+        }
+        for (String name : names) {
+            if (name.contains("/")) {
+                // "a/b" as a realm role, or role "b/c" of client "a", could not be told from another entry
+                throw new KeycloakAdminException(id + ": a role in parameter 'roles' contains '/', which the"
+                        + " connection's allowed-roles cannot name unambiguously; only '*' allows such a role");
+            }
+            String entry = client == null ? name : client + "/" + name;
+            if (!allowed.contains(entry)) {
                 throw new KeycloakAdminException(
-                        id + ": a role in parameter 'roles' is not in the connection's allowed-roles");
+                        id + ": a role in parameter 'roles' is not in the connection's" + " allowed-roles"
+                                + (client == null ? "" : " (a client role is listed as <clientId>/<roleName>)"));
             }
         }
         return names;
@@ -625,10 +699,13 @@ public enum KeycloakAdminAction {
         return reference;
     }
 
-    /** The internal id of the client whose {@code clientId} is {@code client}. */
-    String resolveClient(KeycloakAdminClient.Call call, Params p) {
-        String clientId = p.required("client");
-        checkedSegment("client", clientId, 255);
+    /** The {@code client} parameter of the client role operations: required, checked before any request. */
+    String clientParameter(Params p) {
+        return checkedSegment("client", p.required("client"), 255);
+    }
+
+    /** The internal id of the client whose {@code clientId} is {@code clientId}. */
+    String resolveClient(KeycloakAdminClient.Call call, String clientId) {
         Map<String, String> query = new LinkedHashMap<>();
         query.put("clientId", clientId);
         query.put("search", "false");

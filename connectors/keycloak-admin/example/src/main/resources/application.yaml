@@ -26,14 +26,15 @@ operaton:
             # a real installation reads it from its secret store
             client-secret: ${KEYCLOAK_CLIENT_SECRET}
             # what a process may reach with this account, checked before every call: the group names are built
-            # from the start variable "department", so only these groups, and only these roles, can be granted
+            # from the start variable "department", so only these groups, and only these roles, can be granted.
+            # Empty lists would refuse every group and role change; "*" alone would allow all of them.
             allowed-group-paths:
               - /departments/engineering
               - /departments/sales
               - /departments/finance
             allowed-roles:
-              - employee
-              - reader
+              - employee            # the realm role
+              - intranet/reader     # the role "reader" of the client "intranet", and of no other client
 
 # The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
 # Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
