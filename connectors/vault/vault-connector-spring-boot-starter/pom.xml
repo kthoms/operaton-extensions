@@ -17,7 +17,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton HashiCorp Vault - Spring Boot Starter</name>
-  <description>Spring Boot auto-configuration for the Operaton HashiCorp Vault: Encrypts, decrypts, rewraps, signs, verifies and HMACs data with the HashiCorp Vault Transit engine and reads, writes and deletes KV v2 secrets from BPMN service tasks, keeping decrypted values out of process variables and history.</description>
+  <description>Spring Boot auto-configuration for the Operaton HashiCorp Vault: Encrypts, decrypts and signs data with HashiCorp Vault Transit and reads and writes KV v2 secrets from BPMN, with no plaintext in history.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/vault</url>
 
   <dependencyManagement>

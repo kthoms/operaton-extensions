@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * The one JSON mapper of the connector: Jackson with a nesting limit of {@value #MAX_DEPTH}, so a
- * hostile answer fails with {@link VaultException} instead of a {@code StackOverflowError}. Parser
+ * hostile answer fails with {@link VaultConnectorException} instead of a {@code StackOverflowError}. Parser
  * messages are never passed on: they can quote the input. Thread-safe.
  */
 final class Json {
@@ -41,14 +41,15 @@ final class Json {
         try {
             JsonNode node = MAPPER.readTree(json);
             if (node == null || node.isMissingNode()) {
-                throw new VaultException(what + " is empty");
+                throw new VaultConnectorException(what + " is empty");
             }
             return node;
         } catch (JsonProcessingException e) {
-            throw new VaultException(what + " is not valid JSON or nested deeper than " + MAX_DEPTH + " levels" + " ("
-                    + e.getClass().getSimpleName() + ")");
+            throw new VaultConnectorException(what + " is not valid JSON or nested deeper than " + MAX_DEPTH + " levels"
+                    + " (" + e.getClass().getSimpleName() + ")");
         } catch (IOException e) {
-            throw new VaultException(what + " cannot be read (" + e.getClass().getSimpleName() + ")");
+            throw new VaultConnectorException(
+                    what + " cannot be read (" + e.getClass().getSimpleName() + ")");
         }
     }
 
@@ -56,7 +57,7 @@ final class Json {
     static Map<String, Object> readObject(String json, String what) {
         JsonNode node = read(json.getBytes(StandardCharsets.UTF_8), what);
         if (!node.isObject()) {
-            throw new VaultException(what + " is not a JSON object");
+            throw new VaultConnectorException(what + " is not a JSON object");
         }
         return MAPPER.convertValue(node, MAP);
     }
@@ -71,7 +72,7 @@ final class Json {
         try {
             return MAPPER.writeValueAsBytes(value);
         } catch (JsonProcessingException e) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     what + " cannot be written as JSON (" + e.getClass().getSimpleName() + ")");
         }
     }

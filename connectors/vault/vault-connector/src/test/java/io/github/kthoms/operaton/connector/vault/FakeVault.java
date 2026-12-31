@@ -52,8 +52,8 @@ final class FakeVault implements AutoCloseable {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
-    VaultConnectionConfig connection() {
-        VaultConnectionConfig config = new VaultConnectionConfig();
+    VaultConnectionProperties connection() {
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress(address());
         config.setToken("fake-token");
         return config;

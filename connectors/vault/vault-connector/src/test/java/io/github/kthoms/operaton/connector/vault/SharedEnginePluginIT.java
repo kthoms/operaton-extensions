@@ -32,9 +32,9 @@ class SharedEnginePluginIT {
     static VaultContainer vault = VaultContainer.vault();
 
     /** The subclass of the README, reading system properties where the README reads environment variables. */
-    public static class KycVaultPlugin extends VaultPlugin {
-        public KycVaultPlugin() {
-            VaultConnectionConfig vaultConnection = new VaultConnectionConfig();
+    public static class KycVaultConnectorPlugin extends VaultConnectorPlugin {
+        public KycVaultConnectorPlugin() {
+            VaultConnectionProperties vaultConnection = new VaultConnectionProperties();
             vaultConnection.setAddress(System.getProperty("test.vault.addr"));
             vaultConnection.setToken(System.getProperty("test.vault.token"));
             setConnections(Map.of("default", vaultConnection));
@@ -46,7 +46,7 @@ class SharedEnginePluginIT {
         vault.withTransitKeys();
         System.setProperty("test.vault.addr", vault.address());
         System.setProperty("test.vault.token", VaultContainer.ROOT_TOKEN);
-        ProcessEnginePlugin plugin = (ProcessEnginePlugin) Class.forName(KycVaultPlugin.class.getName())
+        ProcessEnginePlugin plugin = (ProcessEnginePlugin) Class.forName(KycVaultConnectorPlugin.class.getName())
                 .getDeclaredConstructor()
                 .newInstance();
         ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
@@ -70,7 +70,7 @@ class SharedEnginePluginIT {
                     .startsWith("vault:v1:");
         } finally {
             engine.close();
-            ((KycVaultPlugin) plugin).close();
+            ((KycVaultConnectorPlugin) plugin).close();
             System.clearProperty("test.vault.addr");
             System.clearProperty("test.vault.token");
         }

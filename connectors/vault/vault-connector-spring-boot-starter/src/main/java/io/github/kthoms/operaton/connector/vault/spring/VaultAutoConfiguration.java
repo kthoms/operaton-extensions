@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.vault.spring;
 
-import io.github.kthoms.operaton.connector.vault.VaultPlugin;
+import io.github.kthoms.operaton.connector.vault.VaultConnectorPlugin;
 import io.github.kthoms.operaton.connector.vault.VaultRegistry;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -21,7 +21,7 @@ import org.springframework.context.annotation.Bean;
  * operaton.extensions.connector.vault.enabled=false} to switch it off.
  */
 @AutoConfiguration
-@ConditionalOnClass(VaultPlugin.class)
+@ConditionalOnClass(VaultConnectorPlugin.class)
 @ConditionalOnProperty(prefix = VaultProperties.PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(VaultProperties.class)
 public class VaultAutoConfiguration {
@@ -46,7 +46,7 @@ public class VaultAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public VaultPlugin vaultPlugin(VaultRegistry registry) {
-        return new VaultPlugin(registry);
+    public VaultConnectorPlugin vaultConnectorPlugin(VaultRegistry registry) {
+        return new VaultConnectorPlugin(registry);
     }
 }

@@ -8,6 +8,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -20,7 +21,7 @@ import java.util.regex.Pattern;
  * <p>The token and the AppRole secret id are only ever read from configuration, never from a
  * process variable, and they do not appear in {@link #toString()}, logs or exception messages.
  */
-public class VaultConnectionConfig {
+public class VaultConnectionProperties {
 
     /** {@link #getAuthMethod()} for a fixed Vault token. */
     public static final String AUTH_TOKEN = "token";
@@ -47,6 +48,7 @@ public class VaultConnectionConfig {
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(10);
     private Duration maxCallDuration = Duration.ofSeconds(30);
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** The AppRole settings ({@code approle.*}), used with {@code auth-method: approle}. */
     public static class AppRole {
@@ -217,6 +219,19 @@ public class VaultConnectionConfig {
         this.maxCallDuration = maxCallDuration;
     }
 
+    /**
+     * The longest text a result ({@code ciphertext}, {@code signature}, {@code hmac}) may have; default 2000
+     * (the string variable width on Oracle), at most 4000. A longer one fails the call, because the output mapping
+     * stores a string variable.
+     */
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     boolean isAppRole() {
         return AUTH_APPROLE.equals(authMethod);
     }
@@ -234,8 +249,8 @@ public class VaultConnectionConfig {
      * A copy of every setting. {@link VaultRegistry} validates and keeps a copy, so a later change of
      * the bound bean can never bypass {@link #validate(String)}.
      */
-    VaultConnectionConfig copy() {
-        VaultConnectionConfig copy = new VaultConnectionConfig();
+    VaultConnectionProperties copy() {
+        VaultConnectionProperties copy = new VaultConnectionProperties();
         copy.address = address;
         copy.namespace = namespace;
         copy.authMethod = authMethod;
@@ -248,10 +263,11 @@ public class VaultConnectionConfig {
         copy.connectTimeout = connectTimeout;
         copy.requestTimeout = requestTimeout;
         copy.maxCallDuration = maxCallDuration;
+        copy.stringVariableLimit = stringVariableLimit;
         return copy;
     }
 
-    /** Checks the configuration; throws {@link VaultException} naming the connection and the property. */
+    /** Checks the configuration; throws {@link VaultConnectorException} naming the connection and the property. */
     void validate(String name) {
         String where = "Vault connection '" + name + "': ";
         checkAddress(where);
@@ -261,56 +277,57 @@ public class VaultConnectionConfig {
         checkPath(where, "transit-mount", transitMount);
         checkPath(where, "kv-mount", kvMount);
         if (approle == null) {
-            throw new VaultException(where + "approle must not be null");
+            throw new VaultConnectorException(where + "approle must not be null");
         }
         if (AUTH_TOKEN.equals(authMethod)) {
             if (token == null) {
-                throw new VaultException(where + "token is required with auth-method token");
+                throw new VaultConnectorException(where + "token is required with auth-method token");
             }
             checkVisibleAscii(where, "token", token);
             if (approle.roleId != null || approle.secretId != null) {
-                throw new VaultException(
+                throw new VaultConnectorException(
                         where + "approle.role-id and approle.secret-id must be unset with auth-method token");
             }
         } else if (AUTH_APPROLE.equals(authMethod)) {
             if (token != null) {
-                throw new VaultException(where + "token must be unset with auth-method approle");
+                throw new VaultConnectorException(where + "token must be unset with auth-method approle");
             }
             if (approle.roleId == null) {
-                throw new VaultException(where + "approle.role-id is required with auth-method approle");
+                throw new VaultConnectorException(where + "approle.role-id is required with auth-method approle");
             }
             if (approle.secretId == null) {
-                throw new VaultException(where + "approle.secret-id is required with auth-method approle");
+                throw new VaultConnectorException(where + "approle.secret-id is required with auth-method approle");
             }
             checkVisibleAscii(where, "approle.role-id", approle.roleId);
             checkVisibleAscii(where, "approle.secret-id", approle.secretId);
             checkPath(where, "approle.auth-mount", approle.authMount);
         } else {
-            throw new VaultException(where + "auth-method must be 'token' or 'approle', was "
+            throw new VaultConnectorException(where + "auth-method must be 'token' or 'approle', was "
                     + (authMethod == null ? "empty" : "'" + authMethod + "'"));
         }
         if (tlsCaFile != null) {
             if (isHttp()) {
-                throw new VaultException(where + "tls-ca-file is set, but the address uses http");
+                throw new VaultConnectorException(where + "tls-ca-file is set, but the address uses http");
             }
             if (!Files.isRegularFile(Path.of(tlsCaFile)) || !Files.isReadable(Path.of(tlsCaFile))) {
-                throw new VaultException(where + "tls-ca-file " + tlsCaFile + " is not a readable file");
+                throw new VaultConnectorException(where + "tls-ca-file " + tlsCaFile + " is not a readable file");
             }
         }
         checkDuration(where, "request-timeout", requestTimeout, MIN_TIMEOUT, MAX_REQUEST_TIMEOUT);
         checkDuration(where, "connect-timeout", connectTimeout, MIN_TIMEOUT, requestTimeout);
         checkDuration(where, "max-call-duration", maxCallDuration, requestTimeout, MAX_CALL_DURATION);
+        LongText.checkLimit(stringVariableLimit, where);
     }
 
     private void checkAddress(String where) {
         if (address == null) {
-            throw new VaultException(where + "address is required");
+            throw new VaultConnectorException(where + "address is required");
         }
         URI uri;
         try {
             uri = URI.create(address);
         } catch (IllegalArgumentException e) {
-            throw new VaultException(where + "address is not a valid URL", e);
+            throw new VaultConnectorException(where + "address is not a valid URL", e);
         }
         String scheme = uri.getScheme();
         if (!("https".equals(scheme) || "http".equals(scheme))
@@ -318,13 +335,14 @@ public class VaultConnectionConfig {
                 || uri.getRawUserInfo() != null
                 || uri.getRawQuery() != null
                 || uri.getRawFragment() != null) {
-            throw new VaultException(where
+            throw new VaultConnectorException(where
                     + "address must be an absolute http or https URL with a host and without user info, query or"
                     + " fragment");
         }
         if ("http".equals(scheme) && !isLoopback(uri.getHost()) && !allowInsecureHttp) {
-            throw new VaultException(where + "address uses http to a host that is not loopback; use https, or set"
-                    + " allow-insecure-http (tokens and values then travel unencrypted)");
+            throw new VaultConnectorException(
+                    where + "address uses http to a host that is not loopback; use https, or set"
+                            + " allow-insecure-http (tokens and values then travel unencrypted)");
         }
     }
 
@@ -334,22 +352,27 @@ public class VaultConnectionConfig {
     }
 
     private static void checkPath(String where, String property, String value) {
-        if (value == null || !PATH.matcher(value).matches() || value.contains("..")) {
-            throw new VaultException(where + property
-                    + " must be a path of letters, digits, '_', '.' and '-' segments separated by '/', without '..'");
+        if (value == null
+                || !PATH.matcher(value).matches()
+                || Arrays.stream(value.split("/", -1))
+                        .anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
+            throw new VaultConnectorException(where + property
+                    + " must be a path of letters, digits, '_', '.' and '-' segments separated by '/', without a"
+                    + " '.' or '..' segment");
         }
     }
 
     private static void checkVisibleAscii(String where, String property, String value) {
         if (!value.chars().allMatch(c -> c >= 0x21 && c <= 0x7E)) {
             // a secret: the message names the property, never the value
-            throw new VaultException(where + property + " must consist of visible ASCII characters only");
+            throw new VaultConnectorException(where + property + " must consist of visible ASCII characters only");
         }
     }
 
     private static void checkDuration(String where, String property, Duration value, Duration min, Duration max) {
         if (value == null || value.compareTo(min) < 0 || value.compareTo(max) > 0) {
-            throw new VaultException(where + property + " must be between " + min + " and " + max + ", was " + value);
+            throw new VaultConnectorException(
+                    where + property + " must be between " + min + " and " + max + ", was " + value);
         }
     }
 
@@ -370,10 +393,11 @@ public class VaultConnectionConfig {
 
     @Override
     public String toString() {
-        return "VaultConnectionConfig[address=" + address + ", namespace=" + namespace + ", authMethod=" + authMethod
+        return "VaultConnectionProperties[address=" + address + ", namespace=" + namespace + ", authMethod="
+                + authMethod
                 + ", token=" + (token == null ? "none" : "***") + ", approle=" + approle + ", transitMount="
                 + transitMount + ", kvMount=" + kvMount + ", tlsCaFile=" + tlsCaFile + ", allowInsecureHttp="
                 + allowInsecureHttp + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
-                + ", maxCallDuration=" + maxCallDuration + "]";
+                + ", maxCallDuration=" + maxCallDuration + ", stringVariableLimit=" + stringVariableLimit + "]";
     }
 }

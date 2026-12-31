@@ -4,7 +4,7 @@
 id: vault
 kind: connector
 title: "HashiCorp Vault"
-shortDescription: "Encrypts, decrypts, rewraps, signs, verifies and HMACs data with the HashiCorp Vault Transit engine and reads, writes and deletes KV v2 secrets from BPMN service tasks, keeping decrypted values out of process variables and history."
+shortDescription: "Encrypts, decrypts and signs data with HashiCorp Vault Transit and reads and writes KV v2 secrets from BPMN, with no plaintext in history."
 icon: "🔌"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

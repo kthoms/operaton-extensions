@@ -30,7 +30,8 @@ class VaultHttpTest {
         fake.close();
     }
 
-    private Map<String, Object> run(VaultConnectionConfig config, VaultOperation operation, Map<String, Object> in) {
+    private Map<String, Object> run(
+            VaultConnectionProperties config, VaultOperation operation, Map<String, Object> in) {
         return new VaultRegistry(Map.of("default", config), null)
                 .execute(operation, in, (op, name, value) -> secrets.add(value));
     }
@@ -42,7 +43,7 @@ class VaultHttpTest {
     @Test
     void sendsTheTokenTheNamespaceAndTheBase64Plaintext() {
         fake.on("/v1/transit/encrypt/kyc", 200, "{\"data\":{\"ciphertext\":\"vault:v1:abc\",\"key_version\":1}}");
-        VaultConnectionConfig config = fake.connection();
+        VaultConnectionProperties config = fake.connection();
         config.setNamespace("/team-a/kyc/");
 
         Map<String, Object> result =
@@ -62,7 +63,7 @@ class VaultHttpTest {
     @Test
     void anAddressWithAPathKeepsIt() {
         fake.on("/gateway/vault/v1/transit/hmac/kyc", 200, "{\"data\":{\"hmac\":\"vault:v1:h\"}}");
-        VaultConnectionConfig config = fake.connection();
+        VaultConnectionProperties config = fake.connection();
         config.setAddress(fake.address() + "/gateway/vault/");
 
         assertThat(run(config, VaultOperation.HMAC, inputs("key", "kyc", "input", "x")))
@@ -72,13 +73,13 @@ class VaultHttpTest {
     @Test
     void aStalledBodyFailsWithinTheRequestTimeout() {
         fake.on("/v1/transit/encrypt/kyc", FakeVault.stalledBody());
-        VaultConnectionConfig config = fake.connection();
+        VaultConnectionProperties config = fake.connection();
         config.setRequestTimeout(Duration.ofMillis(300));
         config.setConnectTimeout(Duration.ofMillis(300));
         long started = System.nanoTime();
 
         assertThatThrownBy(() -> run(config, VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x")))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("Vault transit encrypt with key 'kyc' (connection 'default'): no complete answer within"
                         + " 300 ms (request-timeout PT0.3S, max-call-duration PT30S)");
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
@@ -87,7 +88,7 @@ class VaultHttpTest {
     @Test
     void maxCallDurationBoundsAllRequestsOfOneCall() {
         fake.on("/v1/secret/metadata/a", FakeVault.stalledBody());
-        VaultConnectionConfig config = fake.connection();
+        VaultConnectionProperties config = fake.connection();
         config.setRequestTimeout(Duration.ofMillis(400));
         config.setConnectTimeout(Duration.ofMillis(400));
         config.setMaxCallDuration(Duration.ofMillis(400));
@@ -115,15 +116,17 @@ class VaultHttpTest {
 
     @Test
     void anAnswerExactlyAtTheCapIsRead() {
-        String prefix = "{\"data\":{\"ciphertext\":\"vault:v1:";
-        String suffix = "\"}}";
-        String body = prefix + "a".repeat(VaultHttp.MAX_BODY_BYTES - prefix.length() - suffix.length()) + suffix;
+        // a KV read: its value goes to a transient variable and has no string-variable-limit
+        String prefix = "{\"data\":{\"data\":{\"x\":\"";
+        String suffix = "\"},\"metadata\":{\"version\":1}}}";
+        int length = VaultHttp.MAX_BODY_BYTES - prefix.length() - suffix.length();
+        String body = prefix + "a".repeat(length) + suffix;
         assertThat(body).hasSize(VaultHttp.MAX_BODY_BYTES);
-        fake.on("/v1/transit/encrypt/kyc", 200, body);
+        fake.on("/v1/secret/data/big", 200, body);
 
-        assertThat((String) run(VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x"))
-                        .get("ciphertext"))
-                .hasSize(VaultHttp.MAX_BODY_BYTES - prefix.length() - suffix.length() + "vault:v1:".length());
+        run(VaultOperation.KV_READ, inputs("path", "big", "field", "x", "resultVariable", "v"));
+
+        assertThat((String) secrets.get(0).getValue()).hasSize(length);
     }
 
     @Test
@@ -137,7 +140,7 @@ class VaultHttpTest {
         assertThat(run(VaultOperation.KV_READ, inputs("path", "ok", "resultVariable", "v")))
                 .containsEntry("version", 3);
         assertThatThrownBy(() -> run(VaultOperation.KV_READ, inputs("path", "deep", "resultVariable", "v")))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage(
                         "Vault KV read of 'secret/deep' (connection 'default'): the answer (HTTP 200) is not valid JSON or nested deeper than"
                                 + " 64 levels (StreamConstraintsException)");
@@ -212,7 +215,7 @@ class VaultHttpTest {
 
     @Test
     void anUnreachableVaultIsReportedAndAWriteMayHaveHappened() {
-        VaultConnectionConfig config = fake.connection();
+        VaultConnectionProperties config = fake.connection();
         config.setAddress("http://127.0.0.1:1");
 
         assertThatThrownBy(() -> run(config, VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x")))

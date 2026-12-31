@@ -35,26 +35,26 @@ public final class VaultRegistry implements AutoCloseable {
      * @param configs the connections by name; at least one
      * @param defaultConnection the connection used when a call names none; may be {@code null} when
      *     there is exactly one connection or one named {@code default}
-     * @throws VaultException for an empty or invalid configuration
+     * @throws VaultConnectorException for an empty or invalid configuration
      */
-    public VaultRegistry(Map<String, VaultConnectionConfig> configs, String defaultConnection) {
+    public VaultRegistry(Map<String, VaultConnectionProperties> configs, String defaultConnection) {
         this(configs, defaultConnection, Clock.systemUTC());
     }
 
-    VaultRegistry(Map<String, VaultConnectionConfig> configs, String defaultConnection, Clock clock) {
+    VaultRegistry(Map<String, VaultConnectionProperties> configs, String defaultConnection, Clock clock) {
         if (configs == null || configs.isEmpty()) {
-            throw new VaultException("No Vault connection configured: define at least one under"
+            throw new VaultConnectorException("No Vault connection configured: define at least one under"
                     + " operaton.extensions.connector.vault.connections");
         }
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
-                throw new VaultException("A Vault connection needs a non-blank name");
+                throw new VaultConnectorException("A Vault connection needs a non-blank name");
             }
             if (config == null) {
-                throw new VaultException("Vault connection '" + name + "' has no configuration");
+                throw new VaultConnectorException("Vault connection '" + name + "' has no configuration");
             }
             // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
-            VaultConnectionConfig snapshot = config.copy();
+            VaultConnectionProperties snapshot = config.copy();
             snapshot.validate(name);
             if (snapshot.isHttp() && !snapshot.isLoopbackHttp()) {
                 LOG.warn(
@@ -66,7 +66,7 @@ public final class VaultRegistry implements AutoCloseable {
         });
         String chosen = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection.trim();
         if (chosen != null && !clients.containsKey(chosen)) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     "The default Vault connection '" + chosen + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultConnection = chosen;
@@ -75,7 +75,7 @@ public final class VaultRegistry implements AutoCloseable {
     /**
      * The registry of the engine that executes the current command.
      *
-     * @throws VaultException when called outside a command or when {@link VaultPlugin} is not
+     * @throws VaultConnectorException when called outside a command or when {@link VaultConnectorPlugin} is not
      *     registered with the engine
      */
     public static VaultRegistry current() {
@@ -83,29 +83,29 @@ public final class VaultRegistry implements AutoCloseable {
         try {
             configuration = Context.getProcessEngineConfiguration();
         } catch (RuntimeException e) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     "No Vault connections: the vault connectors must run inside a process engine command", e);
         }
         if (configuration == null) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     "No Vault connections: the vault connectors must run inside a process engine command");
         }
-        VaultPlugin found = find(configuration.getProcessEnginePlugins());
+        VaultConnectorPlugin found = find(configuration.getProcessEnginePlugins());
         if (found == null) {
-            throw new VaultException("VaultPlugin is not registered with process engine '"
+            throw new VaultConnectorException("VaultConnectorPlugin is not registered with process engine '"
                     + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
         }
         return found.getRegistry();
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
-    private static VaultPlugin find(List<ProcessEnginePlugin> plugins) {
+    private static VaultConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
         for (ProcessEnginePlugin plugin : plugins) {
-            if (plugin instanceof VaultPlugin vaultPlugin) {
+            if (plugin instanceof VaultConnectorPlugin vaultPlugin) {
                 return vaultPlugin;
             }
             if (plugin instanceof CompositeProcessEnginePlugin composite) {
-                VaultPlugin nested = find(composite.getPlugins());
+                VaultConnectorPlugin nested = find(composite.getPlugins());
                 if (nested != null) {
                     return nested;
                 }
@@ -118,11 +118,11 @@ public final class VaultRegistry implements AutoCloseable {
      * The connection with the given name; for {@code null} or blank the default connection: {@code
      * default-connection}, else the one named {@code default}, else the only one.
      *
-     * @throws VaultException for an unknown name, or when no default can be determined
+     * @throws VaultConnectorException for an unknown name, or when no default can be determined
      */
     public VaultClient connection(String name) {
         if (closed) {
-            throw new VaultException("The Vault connection registry is closed");
+            throw new VaultConnectorException("The Vault connection registry is closed");
         }
         String resolved = name == null || name.isBlank() ? null : name.trim();
         if (resolved == null) {
@@ -134,13 +134,14 @@ public final class VaultRegistry implements AutoCloseable {
                 resolved = clients.keySet().iterator().next();
             }
             if (resolved == null) {
-                throw new VaultException("No 'connection' given and no default Vault connection configured;"
+                throw new VaultConnectorException("No 'connection' given and no default Vault connection configured;"
                         + " configured connections: " + clients.keySet());
             }
         }
         VaultClient client = clients.get(resolved);
         if (client == null) {
-            throw new VaultException("Unknown Vault connection (input 'connection'); configured: " + clients.keySet());
+            throw new VaultConnectorException(
+                    "Unknown Vault connection (input 'connection'); configured: " + clients.keySet());
         }
         return client;
     }
@@ -159,7 +160,7 @@ public final class VaultRegistry implements AutoCloseable {
     Map<String, Object> execute(VaultOperation operation, Map<String, Object> inputs, VaultClient.SecretSink sink) {
         Object connection = inputs.get("connection");
         if (connection != null && !(connection instanceof String)) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     operation.connectorId() + ": input 'connection' must be text, was " + Params.typeName(connection));
         }
         return connection((String) connection).execute(operation, inputs, sink);

@@ -41,7 +41,7 @@ class VaultKvEngineIT {
             .randomEngineName()
             .closeEngineAfterAllTests()
             .configurator(configuration -> {
-                VaultPlugin plugin = new VaultPlugin();
+                VaultConnectorPlugin plugin = new VaultConnectorPlugin();
                 plugin.setConnections(Map.of("default", vault.rootConnection()));
                 configuration.setBeans(Map.of("recorder", RECORDER));
                 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
@@ -271,13 +271,35 @@ class VaultKvEngineIT {
         assertThatThrownBy(() -> support.call(
                         VaultOperation.KV_READ, inputs("path", "fields", "field", "b", "resultVariable", "x")))
                 .hasMessage("Vault KV read of 'secret/fields' (connection 'default'): the secret has no field 'b'");
+        String longField = "f".repeat(100);
+        assertThatThrownBy(() -> support.call(
+                        VaultOperation.KV_READ, inputs("path", "fields", "field", longField, "resultVariable", "x")))
+                .hasMessage("Vault KV read of 'secret/fields' (connection 'default'): the secret has no field '"
+                        + "f".repeat(32) + "...'");
     }
 
     @Test
     void inputsAreCheckedBeforeVaultIsCalled() {
         assertThatThrownBy(() -> support.call(VaultOperation.KV_WRITE, inputs("path", "../sys/policy", "data", "{}")))
-                .hasMessage("vault-kv-write: input 'path' must be segments of letters, digits, '_', '.' and '-'"
-                        + " separated by '/' (at most 512 characters, no '..', no leading or trailing '/')");
+                .hasMessage(
+                        "vault-kv-write: input 'path' must be segments of letters, digits, '_', '.' and '-'"
+                                + " separated by '/' (at most 512 characters, no '.' or '..' segment, no leading or trailing '/')");
+        for (String path : new String[] {"a/./b", "a/../b", "..", ".", "a/..", "./a"}) {
+            assertThatThrownBy(() -> support.call(VaultOperation.KV_READ, inputs("path", path, "resultVariable", "x")))
+                    .as(path)
+                    .hasMessageContaining("no '.' or '..' segment");
+        }
+        assertThatThrownBy(() ->
+                        support.call(VaultOperation.KV_READ, inputs("path", "a", "field", "..", "resultVariable", "x")))
+                .hasMessage("vault-kv-read: input 'field' must consist of letters, digits, '_', '.' and '-' (at most"
+                        + " 128, not '.' or '..')");
+        assertThatThrownBy(() -> support.call(
+                        VaultOperation.KV_READ, inputs("path", "a", "field", "a b", "resultVariable", "x")))
+                .hasMessageStartingWith("vault-kv-read: input 'field' must consist of");
+        assertThatThrownBy(() -> support.call(
+                        VaultOperation.KV_READ, inputs("path", "a", "field", "f".repeat(129), "resultVariable", "x")))
+                .hasMessageStartingWith("vault-kv-read: input 'field' must consist of")
+                .hasMessageNotContaining("fffff");
         assertThatThrownBy(() -> support.call(VaultOperation.KV_WRITE, inputs("path", "a/", "data", "{}")))
                 .hasMessageStartingWith("vault-kv-write: input 'path' must be segments");
         assertThatThrownBy(() -> support.call(VaultOperation.KV_WRITE, inputs("path", "a", "data", "{}")))

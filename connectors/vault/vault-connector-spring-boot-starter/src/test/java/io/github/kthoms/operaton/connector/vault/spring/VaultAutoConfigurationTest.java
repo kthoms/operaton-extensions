@@ -7,8 +7,8 @@ package io.github.kthoms.operaton.connector.vault.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import io.github.kthoms.operaton.connector.vault.VaultConnectionConfig;
-import io.github.kthoms.operaton.connector.vault.VaultPlugin;
+import io.github.kthoms.operaton.connector.vault.VaultConnectionProperties;
+import io.github.kthoms.operaton.connector.vault.VaultConnectorPlugin;
 import io.github.kthoms.operaton.connector.vault.VaultRegistry;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,9 +42,10 @@ class VaultAutoConfigurationTest {
     void registersTheRegistryAndThePluginByDefault() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(VaultPlugin.class).hasBean("vaultPlugin");
+            assertThat(context).hasSingleBean(VaultConnectorPlugin.class).hasBean("vaultConnectorPlugin");
             assertThat(context).hasSingleBean(VaultRegistry.class).hasBean("vaultRegistry");
-            assertThat(context.getBean(VaultPlugin.class).getRegistry()).isSameAs(context.getBean(VaultRegistry.class));
+            assertThat(context.getBean(VaultConnectorPlugin.class).getRegistry())
+                    .isSameAs(context.getBean(VaultRegistry.class));
             assertThat(context.getBean(VaultRegistry.class).names()).containsExactly("default");
             assertThat(context.getBean(VaultProperties.class).isEnabled()).isTrue();
         });
@@ -67,12 +68,14 @@ class VaultAutoConfigurationTest {
                         kyc + "allow-insecure-http=true",
                         kyc + "connect-timeout=2s",
                         kyc + "request-timeout=15s",
-                        kyc + "max-call-duration=1m")
+                        kyc + "max-call-duration=1m",
+                        kyc + "string-variable-limit=3000")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     VaultProperties properties = context.getBean(VaultProperties.class);
                     assertThat(properties.getDefaultConnection()).isEqualTo("kyc");
-                    VaultConnectionConfig config = properties.getConnections().get("kyc");
+                    VaultConnectionProperties config =
+                            properties.getConnections().get("kyc");
                     assertThat(config.getAddress()).isEqualTo("https://vault.example.org:8200");
                     assertThat(config.getNamespace()).isEqualTo("team-a");
                     assertThat(config.getAuthMethod()).isEqualTo("approle");
@@ -87,9 +90,12 @@ class VaultAutoConfigurationTest {
                     assertThat(config.getConnectTimeout()).isEqualTo(Duration.ofSeconds(2));
                     assertThat(config.getRequestTimeout()).isEqualTo(Duration.ofSeconds(15));
                     assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(1));
-                    VaultConnectionConfig token = properties.getConnections().get("default");
+                    assertThat(config.getStringVariableLimit()).isEqualTo(3000);
+                    VaultConnectionProperties token =
+                            properties.getConnections().get("default");
                     assertThat(token.getToken()).isEqualTo("hvs.test-token");
                     assertThat(token.getAuthMethod()).isEqualTo("token");
+                    assertThat(token.getStringVariableLimit()).isEqualTo(2000);
                     assertThat(context.getBean(VaultRegistry.class)
                                     .connection(null)
                                     .name())
@@ -101,14 +107,14 @@ class VaultAutoConfigurationTest {
     void canBeSwitchedOff() {
         runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(VaultPlugin.class).doesNotHaveBean(VaultRegistry.class);
+            assertThat(context).doesNotHaveBean(VaultConnectorPlugin.class).doesNotHaveBean(VaultRegistry.class);
         });
     }
 
     @Test
     void enabledTrueBindsExplicitly() {
         runner.withPropertyValues(PREFIX + "enabled=true").run(context -> {
-            assertThat(context).hasSingleBean(VaultPlugin.class);
+            assertThat(context).hasSingleBean(VaultConnectorPlugin.class);
             assertThat(context.getBean(VaultProperties.class).isEnabled()).isTrue();
         });
     }
@@ -133,6 +139,19 @@ class VaultAutoConfigurationTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining(DEFAULT + "request-timeout"));
+    }
+
+    @Test
+    void aStringVariableLimitOutsideTheRangeFailsTheStartup() {
+        for (String limit : new String[] {"0", "4001"}) {
+            runner.withPropertyValues(DEFAULT + "string-variable-limit=" + limit)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(
+                                    "Vault connection 'default': string-variable-limit must be between 1 and 4000, was "
+                                            + limit));
+        }
     }
 
     @Test
@@ -161,7 +180,7 @@ class VaultAutoConfigurationTest {
         runner.withUserConfiguration(UserConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(VaultRegistry.class)).isSameAs(UserConfiguration.REGISTRY);
-            assertThat(context.getBean(VaultPlugin.class)).isSameAs(UserConfiguration.PLUGIN);
+            assertThat(context.getBean(VaultConnectorPlugin.class)).isSameAs(UserConfiguration.PLUGIN);
         });
     }
 
@@ -177,7 +196,7 @@ class VaultAutoConfigurationTest {
     @Test
     void theAutoConfiguredPluginRunsInAnEngine() {
         runner.run(context -> {
-            VaultPlugin plugin = context.getBean(VaultPlugin.class);
+            VaultConnectorPlugin plugin = context.getBean(VaultConnectorPlugin.class);
             ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
             configuration.setProcessEngineName("vault-" + UUID.randomUUID());
             configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
@@ -198,10 +217,10 @@ class VaultAutoConfigurationTest {
     static class UserConfiguration {
 
         static final VaultRegistry REGISTRY = new VaultRegistry(Map.of("own", ownConnection()), null);
-        static final VaultPlugin PLUGIN = new VaultPlugin(REGISTRY);
+        static final VaultConnectorPlugin PLUGIN = new VaultConnectorPlugin(REGISTRY);
 
-        private static VaultConnectionConfig ownConnection() {
-            VaultConnectionConfig config = new VaultConnectionConfig();
+        private static VaultConnectionProperties ownConnection() {
+            VaultConnectionProperties config = new VaultConnectionProperties();
             config.setAddress("http://localhost:8200");
             config.setToken("own");
             return config;
@@ -213,7 +232,7 @@ class VaultAutoConfigurationTest {
         }
 
         @Bean
-        VaultPlugin vaultPlugin() {
+        VaultConnectorPlugin vaultConnectorPlugin() {
             return PLUGIN;
         }
     }

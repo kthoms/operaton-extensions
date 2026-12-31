@@ -7,8 +7,12 @@ package io.github.kthoms.operaton.connector.vault;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +29,7 @@ class VaultAuthTest {
     }
 
     private VaultAuth auth() {
-        VaultConnectionConfig config = new VaultConnectionConfig();
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress(fake.address());
         config.setAuthMethod("AppRole");
         config.getApprole().setRoleId("role-1");
@@ -64,8 +68,10 @@ class VaultAuthTest {
     }
 
     @Test
-    void aLeaseOfZeroNeverExpiresButARefusedTokenIsReplaced() {
+    void aLeaseOfZeroNeverExpiresButAnInvalidRefusedTokenIsReplaced() {
         fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.forever\",\"lease_duration\":0}}");
+        fake.on("/v1/auth/token/lookup-self", 403, "{\"errors\":[\"permission denied\"]}");
+        fake.on("/v1/auth/token/revoke-self", 403, "{\"errors\":[\"permission denied\"]}");
         VaultAuth auth = auth();
 
         String token = auth.token(deadline());
@@ -73,20 +79,117 @@ class VaultAuthTest {
         auth.token(deadline());
         assertThat(logins()).isEqualTo(1);
 
-        auth.invalidate("hvs.other");
-        auth.token(deadline());
+        // a token another thread has already replaced: its successor is used, no login
+        assertThat(auth.renewAfterRefusal("hvs.other", deadline())).isEqualTo(token);
         assertThat(logins()).isEqualTo(1);
-        auth.invalidate(token);
-        auth.token(deadline());
+        assertThat(auth.renewAfterRefusal(token, deadline())).isEqualTo(token);
         assertThat(logins()).isEqualTo(2);
         assertThat(auth.canRenew()).isTrue();
+    }
+
+    @Test
+    void aValidTokenThatIsRefusedIsAPolicyDenialAndIsNotReplaced() {
+        fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}");
+        fake.on("/v1/auth/token/lookup-self", 200, "{\"data\":{\"id\":\"hvs.one\"}}");
+        VaultAuth auth = auth();
+        String token = auth.token(deadline());
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(auth.renewAfterRefusal(token, deadline())).isNull();
+        }
+
+        assertThat(logins()).isEqualTo(1);
+        assertThat(count("/v1/auth/token/lookup-self")).isEqualTo(5);
+        assertThat(count("/v1/auth/token/revoke-self")).isZero();
+        assertThat(auth.token(deadline())).isEqualTo("hvs.one");
+    }
+
+    @Test
+    void anUnreadableLookupIsNotProofThatTheTokenIsInvalid() {
+        fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"client_token\":\"hvs.one\",\"lease_duration\":100}}");
+        fake.on("/v1/auth/token/lookup-self", 503, "{\"errors\":[\"Vault is sealed\"]}");
+        VaultAuth auth = auth();
+
+        assertThat(auth.renewAfterRefusal(auth.token(deadline()), deadline())).isNull();
+        assertThat(logins()).isEqualTo(1);
+    }
+
+    @Test
+    void anInvalidTokenIsReplacedOnceAndTheOldOneRevoked() {
+        sequentialLogins();
+        fake.on("/v1/auth/token/lookup-self", 403, "{\"errors\":[\"permission denied\"]}");
+        fake.on("/v1/auth/token/revoke-self", 204, "");
+        VaultAuth auth = auth();
+        String first = auth.token(deadline());
+
+        String second = auth.renewAfterRefusal(first, deadline());
+
+        assertThat(first).isEqualTo("hvs.t1");
+        assertThat(second).isEqualTo("hvs.t2");
+        assertThat(logins()).isEqualTo(2);
+        assertThat(revoked()).containsExactly("hvs.t1");
+        // the same stale token reported by a second thread: the successor, no third login
+        assertThat(auth.renewAfterRefusal(first, deadline())).isEqualTo("hvs.t2");
+        assertThat(logins()).isEqualTo(2);
+    }
+
+    @Test
+    void theScheduledLoginRevokesTheTokenItReplaces() {
+        sequentialLogins();
+        fake.on("/v1/auth/token/revoke-self", 204, "");
+        VaultAuth auth = auth();
+
+        assertThat(auth.token(deadline())).isEqualTo("hvs.t1");
+        assertThat(revoked()).isEmpty();
+        nanos.set(80_000_000_000L);
+        assertThat(auth.token(deadline())).isEqualTo("hvs.t2");
+
+        assertThat(revoked()).containsExactly("hvs.t1");
+    }
+
+    @Test
+    void aFailedRevocationDoesNotFailTheLogin() {
+        sequentialLogins();
+        fake.on("/v1/auth/token/revoke-self", 500, "{\"errors\":[\"boom\"]}");
+        VaultAuth auth = auth();
+        auth.token(deadline());
+        nanos.set(80_000_000_000L);
+
+        assertThat(auth.token(deadline())).isEqualTo("hvs.t2");
+        assertThat(revoked()).containsExactly("hvs.t1");
+    }
+
+    /** Every login answers with a new token, {@code hvs.t1}, {@code hvs.t2}, and so on, valid for 100 s. */
+    private void sequentialLogins() {
+        AtomicInteger issued = new AtomicInteger();
+        fake.on("/v1/auth/approle/login", exchange -> {
+            String body =
+                    "{\"auth\":{\"client_token\":\"hvs.t" + issued.incrementAndGet() + "\",\"lease_duration\":100}}";
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(bytes);
+            }
+        });
+    }
+
+    private long count(String path) {
+        return fake.requests.stream().filter(r -> r.path().equals(path)).count();
+    }
+
+    /** The tokens that were used to revoke themselves. */
+    private List<String> revoked() {
+        return fake.requests.stream()
+                .filter(r -> r.path().equals("/v1/auth/token/revoke-self"))
+                .map(r -> r.headers().get("X-Vault-Token"))
+                .toList();
     }
 
     @Test
     void aLoginAnswerWithoutTokenOrLeaseFails() {
         fake.on("/v1/auth/approle/login", 200, "{\"auth\":{\"lease_duration\":10}}");
         assertThatThrownBy(() -> auth().token(deadline()))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("Vault AppRole login at auth/approle (connection 'default'): the answer has no"
                         + " auth.client_token");
 

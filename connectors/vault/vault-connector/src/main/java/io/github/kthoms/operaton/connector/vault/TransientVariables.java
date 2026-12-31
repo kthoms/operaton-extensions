@@ -26,7 +26,7 @@ final class TransientVariables {
      * Sets {@code name} to the transient {@code value} with {@link DelegateExecution#setVariable}
      * semantics (the scope that already has the name, else the process instance).
      *
-     * @throws VaultException outside a BPMN activity of a process engine command, or when a persisted
+     * @throws VaultConnectorException outside a BPMN activity of a process engine command, or when a persisted
      *     variable of that name exists (the engine refuses to turn it transient)
      */
     static void set(String operation, String name, TypedValue value) {
@@ -34,20 +34,20 @@ final class TransientVariables {
         try {
             context = Context.getExecutionContext();
         } catch (RuntimeException e) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     operation + ": the connector writes the transient variable '" + name
                             + "' and must run inside a BPMN activity of a process engine",
                     e);
         }
         if (!(context instanceof BpmnExecutionContext bpmn) || bpmn.getExecution() == null) {
-            throw new VaultException(operation + ": the connector writes the transient variable '" + name
+            throw new VaultConnectorException(operation + ": the connector writes the transient variable '" + name
                     + "' and must run inside a BPMN activity of a process engine");
         }
         try {
             bpmn.getExecution().setVariable(name, value);
         } catch (RuntimeException e) {
             // the engine's message names the variable only; a value is never part of it
-            throw new VaultException(
+            throw new VaultConnectorException(
                     operation + ": cannot set the transient variable '" + name
                             + "' (a persisted variable of that name in the scope cannot become transient): "
                             + e.getMessage(),

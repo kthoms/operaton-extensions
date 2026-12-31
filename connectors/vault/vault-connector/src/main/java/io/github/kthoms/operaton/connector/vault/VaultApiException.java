@@ -13,7 +13,7 @@ import java.util.List;
  * check-and-set parameter did not match the current version}) and do not quote request data; the
  * message carries them shortened to {@value #MAX_ERROR_TEXT} characters, control characters removed.
  */
-public class VaultApiException extends VaultException {
+public class VaultApiException extends VaultConnectorException {
 
     private static final long serialVersionUID = 1L;
 

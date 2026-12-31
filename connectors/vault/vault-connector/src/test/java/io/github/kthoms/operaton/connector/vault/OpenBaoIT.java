@@ -36,14 +36,15 @@ class OpenBaoIT {
         bao.request("POST", "/v1/transit/keys/documents", Map.of(), false, "kyc");
     }
 
-    private Map<String, Object> run(VaultConnectionConfig config, VaultOperation operation, Map<String, Object> in) {
+    private Map<String, Object> run(
+            VaultConnectionProperties config, VaultOperation operation, Map<String, Object> in) {
         return new VaultRegistry(Map.of("bao", config), null)
                 .execute(operation, in, (op, name, value) -> secrets.add(value.getValue()));
     }
 
     @Test
     void everyOperationWorksAgainstOpenBao() {
-        VaultConnectionConfig config = bao.rootConnection();
+        VaultConnectionProperties config = bao.rootConnection();
         String ciphertext = (String) run(config, VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "bao"))
                 .get("ciphertext");
         run(config, VaultOperation.DECRYPT, inputs("key", "kyc", "ciphertext", ciphertext, "resultVariable", "p"));
@@ -75,7 +76,7 @@ class OpenBaoIT {
 
     @Test
     void theNamespaceSelectsTheMountsOfThatNamespace() {
-        VaultConnectionConfig inNamespace = bao.rootConnection();
+        VaultConnectionProperties inNamespace = bao.rootConnection();
         inNamespace.setNamespace("kyc");
         String ciphertext =
                 (String) run(inNamespace, VaultOperation.ENCRYPT, inputs("key", "documents", "plaintext", "ns"))
@@ -96,7 +97,7 @@ class OpenBaoIT {
     @Test
     void anAppRoleLogsInAtOpenBao() {
         String[] role = bao.appRole("bao-role", 0);
-        VaultConnectionConfig config = new VaultConnectionConfig();
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress(bao.address());
         config.setAuthMethod("approle");
         config.getApprole().setRoleId(role[0]);

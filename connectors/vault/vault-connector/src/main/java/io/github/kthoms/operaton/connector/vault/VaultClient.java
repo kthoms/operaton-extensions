@@ -49,12 +49,12 @@ public final class VaultClient {
     }
 
     private final String name;
-    private final VaultConnectionConfig config;
+    private final VaultConnectionProperties config;
     private final VaultHttp http;
     private final VaultAuth auth;
     private final Clock clock;
 
-    VaultClient(String name, VaultConnectionConfig config, Clock clock) {
+    VaultClient(String name, VaultConnectionProperties config, Clock clock) {
         this.name = name;
         this.config = config;
         this.clock = clock;
@@ -103,7 +103,9 @@ public final class VaultClient {
         putInt(body, "key_version", params.integer("keyVersion", 1, MAX_KEY_VERSION));
         JsonNode data = transit("encrypt", key, body, deadline);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("ciphertext", requiredText(data, "ciphertext", "encrypt"));
+        result.put(
+                "ciphertext",
+                storable(VaultOperation.ENCRYPT, "ciphertext", requiredText(data, "ciphertext", "encrypt")));
         result.put("keyVersion", optionalInt(data, "key_version"));
         return result;
     }
@@ -130,7 +132,9 @@ public final class VaultClient {
         putInt(body, "key_version", params.integer("keyVersion", 1, MAX_KEY_VERSION));
         JsonNode data = transit("rewrap", key, body, deadline);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("ciphertext", requiredText(data, "ciphertext", "rewrap"));
+        result.put(
+                "ciphertext",
+                storable(VaultOperation.REWRAP, "ciphertext", requiredText(data, "ciphertext", "rewrap")));
         result.put("keyVersion", optionalInt(data, "key_version"));
         return result;
     }
@@ -145,7 +149,7 @@ public final class VaultClient {
         putInt(body, "key_version", params.integer("keyVersion", 1, MAX_KEY_VERSION));
         JsonNode data = transit("sign", key, body, deadline);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("signature", requiredText(data, "signature", "sign"));
+        result.put("signature", storable(VaultOperation.SIGN, "signature", requiredText(data, "signature", "sign")));
         result.put("keyVersion", optionalInt(data, "key_version"));
         return result;
     }
@@ -155,10 +159,10 @@ public final class VaultClient {
         String signature = params.text("signature");
         String hmac = params.text("hmac");
         if ((signature == null) == (hmac == null)) {
-            throw new VaultException("vault-verify: give exactly one of the inputs 'signature' and 'hmac'");
+            throw new VaultConnectorException("vault-verify: give exactly one of the inputs 'signature' and 'hmac'");
         }
         if (hmac != null && params.text("signatureAlgorithm") != null) {
-            throw new VaultException("vault-verify: input 'signatureAlgorithm' applies to 'signature' only");
+            throw new VaultConnectorException("vault-verify: input 'signatureAlgorithm' applies to 'signature' only");
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("input", base64Input(params, "input"));
@@ -173,7 +177,7 @@ public final class VaultClient {
         JsonNode data = transit("verify", key, body, deadline);
         JsonNode valid = data.path("valid");
         if (!valid.isBoolean()) {
-            throw new VaultException(where("verify") + ": the answer has no boolean data.valid");
+            throw new VaultConnectorException(where("verify") + ": the answer has no boolean data.valid");
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("valid", valid.booleanValue());
@@ -188,7 +192,7 @@ public final class VaultClient {
         putInt(body, "key_version", params.integer("keyVersion", 1, MAX_KEY_VERSION));
         JsonNode data = transit("hmac", key, body, deadline);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("hmac", requiredText(data, "hmac", "hmac"));
+        result.put("hmac", storable(VaultOperation.HMAC, "hmac", requiredText(data, "hmac", "hmac")));
         return result;
     }
 
@@ -202,7 +206,7 @@ public final class VaultClient {
         }
         JsonNode data = answer.body() == null ? null : answer.body().path("data");
         if (data == null || !data.isObject()) {
-            throw new VaultException(where(action) + ": the answer has no data object");
+            throw new VaultConnectorException(where(action) + ": the answer has no data object");
         }
         return data;
     }
@@ -214,7 +218,7 @@ public final class VaultClient {
             try {
                 Base64.getDecoder().decode(trimmed);
             } catch (IllegalArgumentException e) {
-                throw new VaultException(
+                throw new VaultConnectorException(
                         params.operation() + ": input '" + input + "' is not valid base64 (encoding base64)");
             }
             return trimmed;
@@ -235,7 +239,7 @@ public final class VaultClient {
     private static String vaultValue(Params params, String text, String input) {
         String trimmed = text.trim();
         if (!CIPHERTEXT.matcher(trimmed).matches()) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     params.operation() + ": input '" + input + "' is not in Vault's form 'vault:v<version>:<base64>'");
         }
         return trimmed;
@@ -253,7 +257,7 @@ public final class VaultClient {
         try {
             bytes = Base64.getDecoder().decode(base64);
         } catch (IllegalArgumentException e) {
-            throw new VaultException(where(action) + ": the answer's plaintext is not base64");
+            throw new VaultConnectorException(where(action) + ": the answer's plaintext is not base64");
         }
         CharsetDecoder decoder = StandardCharsets.UTF_8
                 .newDecoder()
@@ -262,7 +266,7 @@ public final class VaultClient {
         try {
             return decoder.decode(ByteBuffer.wrap(bytes)).toString();
         } catch (CharacterCodingException e) {
-            throw new VaultException(where(action)
+            throw new VaultConnectorException(where(action)
                     + ": the plaintext is not UTF-8 text; decrypt it with encoding base64 to get the bytes as base64");
         }
     }
@@ -273,7 +277,7 @@ public final class VaultClient {
         String path = params.requiredPath("path");
         String variable = params.requiredVariable("resultVariable");
         Integer version = params.integer("version", 1, MAX_KV_VERSION);
-        String field = params.text("field");
+        String field = params.name("field");
         String what = "KV read of '" + config.getKvMount() + "/" + path + "'";
         String url = "v1/" + config.getKvMount() + "/data/" + path + (version == null ? "" : "?version=" + version);
         VaultHttp.Answer answer = call("GET", url, null, what, deadline, false);
@@ -292,16 +296,16 @@ public final class VaultClient {
         JsonNode data = answer.body() == null ? null : answer.body().path("data");
         JsonNode values = data == null ? null : data.path("data");
         if (values == null || !values.isObject()) {
-            throw new VaultException("Vault " + what + " (connection '" + name + "'): the answer has no data.data"
-                    + " object (is the mount a KV version 2 engine?)");
+            throw new VaultConnectorException("Vault " + what + " (connection '" + name
+                    + "'): the answer has no data.data" + " object (is the mount a KV version 2 engine?)");
         }
         TypedValue value;
         if (field == null) {
             value = Variables.untypedValue(Json.toJava(values), true);
         } else {
             if (!values.has(field)) {
-                throw new VaultException(
-                        "Vault " + what + " (connection '" + name + "'): the secret has no field '" + field + "'");
+                throw new VaultConnectorException("Vault " + what + " (connection '" + name
+                        + "'): the secret has no field '" + shortened(field) + "'");
             }
             JsonNode node = values.get(field);
             value = node.isTextual()
@@ -318,7 +322,7 @@ public final class VaultClient {
         String path = params.requiredPath("path");
         Map<String, Object> data = params.map("data");
         if (data == null || data.isEmpty()) {
-            throw new VaultException("vault-kv-write: input 'data' is required and must not be empty");
+            throw new VaultConnectorException("vault-kv-write: input 'data' is required and must not be empty");
         }
         Integer cas = params.integer("cas", 0, MAX_KV_VERSION);
         String errorCode = errorCode(params);
@@ -360,7 +364,7 @@ public final class VaultClient {
         List<Integer> versions = params.integers("versions", 1, MAX_KV_VERSION);
         String errorCode = errorCode(params);
         if (cas != null && versions != null) {
-            throw new VaultException("vault-kv-delete: give at most one of the inputs 'cas' and 'versions'");
+            throw new VaultConnectorException("vault-kv-delete: give at most one of the inputs 'cas' and 'versions'");
         }
         String what = "KV delete of '" + config.getKvMount() + "/" + path + "'";
         if (cas != null) {
@@ -374,7 +378,7 @@ public final class VaultClient {
                     ? null
                     : metadata.body().path("data").path("current_version");
             if (current == null || !current.canConvertToInt()) {
-                throw new VaultException("Vault " + metadataWhat + " (connection '" + name
+                throw new VaultConnectorException("Vault " + metadataWhat + " (connection '" + name
                         + "'): the answer has no data.current_version");
             }
             if (current.intValue() != cas) {
@@ -428,11 +432,11 @@ public final class VaultClient {
             return null;
         }
         if (params.text("cas") == null) {
-            throw new VaultException(params.operation() + ": input 'casMismatchErrorCode' needs 'cas'");
+            throw new VaultConnectorException(params.operation() + ": input 'casMismatchErrorCode' needs 'cas'");
         }
         String trimmed = code.trim();
         if (!ERROR_CODE.matcher(trimmed).matches()) {
-            throw new VaultException(params.operation()
+            throw new VaultConnectorException(params.operation()
                     + ": input 'casMismatchErrorCode' must be 1 to 100 letters, digits, '_', '.' or '-'");
         }
         return trimmed;
@@ -447,8 +451,8 @@ public final class VaultClient {
             return request.get();
         } catch (VaultApiException e) {
             throw e;
-        } catch (VaultException e) {
-            throw new VaultException(
+        } catch (VaultConnectorException e) {
+            throw new VaultConnectorException(
                     e.getMessage() + "; the " + what + " may or may not have been applied (a job retry repeats it)", e);
         }
     }
@@ -456,19 +460,35 @@ public final class VaultClient {
     // --- requests ----------------------------------------------------------------------------------
 
     /**
-     * One authenticated request. With AppRole, a 403 makes the client log in again and send the
-     * request once more: Vault refused it, so nothing was applied.
+     * One authenticated request. With AppRole, a 403 for a token that Vault reports as invalid makes the
+     * client log in again and send the request once more (Vault refused it, so nothing was applied); a 403
+     * for a valid token is a policy denial and is returned as it is.
      */
     private VaultHttp.Answer call(
             String method, String path, Object body, String what, Instant deadline, boolean lenient) {
         String token = auth.token(deadline);
         VaultHttp.Answer answer = http.send(method, path, body, token, what, deadline, lenient);
         if (answer.status() == 403 && auth.canRenew()) {
-            LOG.debug("Vault {} (connection '{}') answered 403; logging in again", what, name);
-            auth.invalidate(token);
-            answer = http.send(method, path, body, auth.token(deadline), what, deadline, lenient);
+            String fresh = auth.renewAfterRefusal(token, deadline);
+            if (fresh != null) {
+                LOG.debug(
+                        "Vault {} (connection '{}') answered 403 to an invalid token; repeating with a new login",
+                        what,
+                        name);
+                answer = http.send(method, path, body, fresh, what, deadline, lenient);
+            }
         }
         return answer;
+    }
+
+    /** A text result within the connection's string-variable-limit, see {@link LongText}. */
+    private String storable(VaultOperation operation, String result, String text) {
+        return LongText.requireWithin(operation.connectorId(), result, text, config.getStringVariableLimit());
+    }
+
+    /** A name from the inputs, cut to 32 characters for a message. */
+    private static String shortened(String text) {
+        return text.length() <= 32 ? text : text.substring(0, 32) + "...";
     }
 
     private String where(String action) {
@@ -478,7 +498,7 @@ public final class VaultClient {
     private String requiredText(JsonNode data, String field, String action) {
         JsonNode node = data.path(field);
         if (!node.isTextual() || node.asText().isEmpty()) {
-            throw new VaultException(where(action) + ": the answer has no data." + field);
+            throw new VaultConnectorException(where(action) + ": the answer has no data." + field);
         }
         return node.asText();
     }

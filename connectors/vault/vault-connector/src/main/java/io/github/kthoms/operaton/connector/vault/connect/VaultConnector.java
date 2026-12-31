@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.vault.connect;
 
-import io.github.kthoms.operaton.connector.vault.VaultException;
+import io.github.kthoms.operaton.connector.vault.VaultConnectorException;
 import io.github.kthoms.operaton.connector.vault.VaultOperation;
 import io.github.kthoms.operaton.connector.vault.VaultRegistry;
 import java.util.Map;
@@ -45,7 +45,7 @@ public final class VaultConnector extends AbstractConnector<VaultRequest, VaultR
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     "Connector '" + operation.connectorId() + "' failed: "
                             + e.getClass().getSimpleName(),
                     e);

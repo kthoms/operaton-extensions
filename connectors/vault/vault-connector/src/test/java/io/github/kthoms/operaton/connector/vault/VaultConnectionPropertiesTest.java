@@ -17,32 +17,32 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Every setting is validated at startup with a message that names the connection and the property (ERR-5, CFG-7). */
-class VaultConnectionConfigTest {
+class VaultConnectionPropertiesTest {
 
-    private static VaultConnectionConfig valid() {
-        VaultConnectionConfig config = new VaultConnectionConfig();
+    private static VaultConnectionProperties valid() {
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress("https://vault.example.org:8200/");
         config.setToken("hvs.valid-token");
         return config;
     }
 
-    private static void assertRefused(Consumer<VaultConnectionConfig> change, String message) {
-        VaultConnectionConfig config = valid();
+    private static void assertRefused(Consumer<VaultConnectionProperties> change, String message) {
+        VaultConnectionProperties config = valid();
         change.accept(config);
         assertThatThrownBy(() -> config.validate("crm"))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("Vault connection 'crm': " + message);
     }
 
-    private static void assertAccepted(Consumer<VaultConnectionConfig> change) {
-        VaultConnectionConfig config = valid();
+    private static void assertAccepted(Consumer<VaultConnectionProperties> change) {
+        VaultConnectionProperties config = valid();
         change.accept(config);
         assertThatCode(() -> config.validate("crm")).doesNotThrowAnyException();
     }
 
     @Test
     void defaults() {
-        VaultConnectionConfig config = valid();
+        VaultConnectionProperties config = valid();
 
         assertThat(config.getAddress()).isEqualTo("https://vault.example.org:8200");
         assertThat(config.getAuthMethod()).isEqualTo("token");
@@ -127,8 +127,11 @@ class VaultConnectionConfigTest {
 
     @Test
     void pathsAreSegmentsWithoutTraversal() {
-        String rule = " must be a path of letters, digits, '_', '.' and '-' segments separated by '/', without '..'";
+        String rule = " must be a path of letters, digits, '_', '.' and '-' segments separated by '/', without a '.' or"
+                + " '..' segment";
         assertRefused(c -> c.setTransitMount("transit/../sys"), "transit-mount" + rule);
+        assertRefused(c -> c.setKvMount("kv/./v2"), "kv-mount" + rule);
+        assertRefused(c -> c.setKvMount("kv/.."), "kv-mount" + rule);
         assertRefused(c -> c.setKvMount("kv v2"), "kv-mount" + rule);
         assertRefused(c -> c.setKvMount(" "), "kv-mount" + rule);
         assertRefused(c -> c.setNamespace("a//b"), "namespace" + rule);
@@ -137,6 +140,17 @@ class VaultConnectionConfigTest {
             c.setKvMount("kv-v2");
             c.setNamespace("team-a/kyc");
         });
+    }
+
+    @Test
+    void theStringVariableLimitIsBetweenOneAndFourThousand() {
+        assertThat(new VaultConnectionProperties().getStringVariableLimit()).isEqualTo(2000);
+        assertRefused(c -> c.setStringVariableLimit(0), "string-variable-limit must be between 1 and 4000, was 0");
+        assertRefused(c -> c.setStringVariableLimit(-5), "string-variable-limit must be between 1 and 4000, was -5");
+        assertRefused(
+                c -> c.setStringVariableLimit(4001), "string-variable-limit must be between 1 and 4000, was 4001");
+        assertAccepted(c -> c.setStringVariableLimit(1));
+        assertAccepted(c -> c.setStringVariableLimit(4000));
     }
 
     @Test
@@ -185,7 +199,7 @@ class VaultConnectionConfigTest {
 
     @Test
     void secretsAreHiddenInToString() {
-        VaultConnectionConfig config = valid();
+        VaultConnectionProperties config = valid();
         config.getApprole().setSecretId("the-secret-id");
         config.getApprole().setRoleId("the-role-id");
 
@@ -196,7 +210,7 @@ class VaultConnectionConfigTest {
 
     @Test
     void theRegistryKeepsAValidatedCopy() {
-        VaultConnectionConfig config = valid();
+        VaultConnectionProperties config = valid();
         VaultRegistry registry = new VaultRegistry(Map.of("crm", config), null);
         config.setAddress("http://vault.example.org");
 

@@ -19,10 +19,10 @@ import org.operaton.bpm.engine.impl.interceptor.Command;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 
 /** The plugin's lifecycle, the registry's defaults and the refusal of an invalid configuration at startup. */
-class VaultPluginTest {
+class VaultConnectorPluginTest {
 
-    private static VaultConnectionConfig connection() {
-        VaultConnectionConfig config = new VaultConnectionConfig();
+    private static VaultConnectionProperties connection() {
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress("http://127.0.0.1:1");
         config.setToken("t");
         return config;
@@ -37,23 +37,24 @@ class VaultPluginTest {
 
     @Test
     void anInvalidConfigurationStopsTheEngine() {
-        VaultConnectionConfig broken = connection();
+        VaultConnectionProperties broken = connection();
         broken.setKvMount("../sys");
-        VaultPlugin plugin = new VaultPlugin();
+        VaultConnectorPlugin plugin = new VaultConnectorPlugin();
         plugin.setConnections(Map.of("crm", broken));
         ProcessEngineConfigurationImpl configuration = engineConfiguration();
         configuration.getProcessEnginePlugins().add(plugin);
 
         assertThatThrownBy(configuration::buildProcessEngine)
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("Vault connection 'crm': kv-mount must be a path of letters, digits, '_', '.' and '-'"
-                        + " segments separated by '/', without '..'");
+                        + " segments separated by '/', without a"
+                        + " '.' or '..' segment");
     }
 
     @Test
     void noConnectionStopsTheEngine() {
         ProcessEngineConfigurationImpl configuration = engineConfiguration();
-        configuration.getProcessEnginePlugins().add(new VaultPlugin());
+        configuration.getProcessEnginePlugins().add(new VaultConnectorPlugin());
 
         assertThatThrownBy(configuration::buildProcessEngine)
                 .hasMessage("No Vault connection configured: define at least one under"
@@ -62,7 +63,7 @@ class VaultPluginTest {
 
     @Test
     void theRegistryIsFoundThroughTheEngineThatRunsTheCommand() {
-        VaultPlugin plugin = new VaultPlugin();
+        VaultConnectorPlugin plugin = new VaultConnectorPlugin();
         plugin.setConnections(Map.of("default", connection()));
         ProcessEngineConfigurationImpl configuration = engineConfiguration();
         configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
@@ -89,7 +90,7 @@ class VaultPluginTest {
             assertThatThrownBy(
                             () -> configuration.getCommandExecutorTxRequired().execute((Command<VaultRegistry>)
                                     c -> VaultRegistry.current()))
-                    .hasMessage("VaultPlugin is not registered with process engine '"
+                    .hasMessage("VaultConnectorPlugin is not registered with process engine '"
                             + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
         } finally {
             engine.close();
@@ -101,20 +102,20 @@ class VaultPluginTest {
     @Test
     void aRegistryPassedInIsNotClosedByThePlugin() {
         VaultRegistry registry = new VaultRegistry(Map.of("default", connection()), null);
-        VaultPlugin plugin = new VaultPlugin(registry);
+        VaultConnectorPlugin plugin = new VaultConnectorPlugin(registry);
         plugin.preInit(engineConfiguration());
         plugin.close();
 
         assertThat(plugin.getRegistry()).isSameAs(registry);
         assertThat(registry.connection(null).name()).isEqualTo("default");
-        assertThatThrownBy(() -> new VaultPlugin().getRegistry())
+        assertThatThrownBy(() -> new VaultConnectorPlugin().getRegistry())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("The plugin was not initialised by a process engine yet");
     }
 
     @Test
     void theDefaultConnectionIsTheConfiguredOneThenDefaultThenTheOnlyOne() {
-        Map<String, VaultConnectionConfig> two = new LinkedHashMap<>();
+        Map<String, VaultConnectionProperties> two = new LinkedHashMap<>();
         two.put("a", connection());
         two.put("b", connection());
         assertThat(new VaultRegistry(two, "b").connection(" ").name()).isEqualTo("b");
@@ -136,11 +137,11 @@ class VaultPluginTest {
                                 inputs("connection", 7, "key", "k", "input", "x"),
                                 (o, n, v) -> {}))
                 .hasMessage("vault-hmac: input 'connection' must be text, was Integer");
-        Map<String, VaultConnectionConfig> blank = new LinkedHashMap<>();
+        Map<String, VaultConnectionProperties> blank = new LinkedHashMap<>();
         blank.put(" ", connection());
         assertThatThrownBy(() -> new VaultRegistry(blank, null))
                 .hasMessage("A Vault connection needs a non-blank name");
-        Map<String, VaultConnectionConfig> none = new LinkedHashMap<>();
+        Map<String, VaultConnectionProperties> none = new LinkedHashMap<>();
         none.put("x", null);
         assertThatThrownBy(() -> new VaultRegistry(none, null)).hasMessage("Vault connection 'x' has no configuration");
     }

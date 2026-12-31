@@ -61,18 +61,18 @@ final class Params {
     /**
      * Fails for names that look like credentials or endpoints and for names outside {@code known}.
      *
-     * @throws VaultException naming the offending input
+     * @throws VaultConnectorException naming the offending input
      */
     void requireKnown(Set<String> known) {
         for (String name : values.keySet()) {
             if (FORBIDDEN.contains(name.toLowerCase(Locale.ROOT))) {
-                throw new VaultException(operation + ": input '" + name
+                throw new VaultConnectorException(operation + ": input '" + name
                         + "' is not accepted: credentials, addresses and namespaces are configuration"
                         + " (operaton.extensions.connector.vault.connections.<name>.*), never call input;"
                         + " select the configuration with 'connection'");
             }
             if (!known.contains(name)) {
-                throw new VaultException(
+                throw new VaultConnectorException(
                         operation + ": unknown input '" + name + "'; known inputs: " + new TreeSet<>(known));
             }
         }
@@ -85,7 +85,8 @@ final class Params {
             return null;
         }
         if (!(value instanceof String || value instanceof Number || value instanceof Boolean)) {
-            throw new VaultException(operation + ": input '" + name + "' must be text, was " + typeName(value));
+            throw new VaultConnectorException(
+                    operation + ": input '" + name + "' must be text, was " + typeName(value));
         }
         String text = value.toString();
         return text.isEmpty() ? null : text;
@@ -95,7 +96,7 @@ final class Params {
     String requiredText(String name) {
         String text = text(name);
         if (text == null) {
-            throw new VaultException(operation + ": input '" + name + "' is required");
+            throw new VaultConnectorException(operation + ": input '" + name + "' is required");
         }
         return text;
     }
@@ -107,9 +108,9 @@ final class Params {
             return null;
         }
         String trimmed = text.trim();
-        if (!NAME.matcher(trimmed).matches() || trimmed.length() > 128 || trimmed.contains("..")) {
-            throw new VaultException(operation + ": input '" + name
-                    + "' must consist of letters, digits, '_', '.' and '-' (at most 128, no '..')");
+        if (!NAME.matcher(trimmed).matches() || trimmed.length() > 128 || isDotSegment(trimmed)) {
+            throw new VaultConnectorException(operation + ": input '" + name
+                    + "' must consist of letters, digits, '_', '.' and '-' (at most 128, not '.' or '..')");
         }
         return trimmed;
     }
@@ -117,7 +118,7 @@ final class Params {
     String requiredName(String name) {
         String value = name(name);
         if (value == null) {
-            throw new VaultException(operation + ": input '" + name + "' is required");
+            throw new VaultConnectorException(operation + ": input '" + name + "' is required");
         }
         return value;
     }
@@ -127,14 +128,28 @@ final class Params {
         String text = text(name);
         String trimmed = text == null ? null : text.trim();
         if (trimmed == null || trimmed.isEmpty()) {
-            throw new VaultException(operation + ": input '" + name + "' is required");
+            throw new VaultConnectorException(operation + ": input '" + name + "' is required");
         }
-        if (!PATH.matcher(trimmed).matches() || trimmed.contains("..") || trimmed.length() > 512) {
-            throw new VaultException(operation + ": input '" + name
+        if (!PATH.matcher(trimmed).matches() || trimmed.length() > 512 || hasDotSegment(trimmed)) {
+            throw new VaultConnectorException(operation + ": input '" + name
                     + "' must be segments of letters, digits, '_', '.' and '-' separated by '/' (at most 512"
-                    + " characters, no '..', no leading or trailing '/')");
+                    + " characters, no '.' or '..' segment, no leading or trailing '/')");
         }
         return trimmed;
+    }
+
+    /** {@code .} and {@code ..} would be resolved by an HTTP stack or proxy and leave the mount. */
+    private static boolean isDotSegment(String segment) {
+        return segment.equals(".") || segment.equals("..");
+    }
+
+    private static boolean hasDotSegment(String path) {
+        for (String segment : path.split("/", -1)) {
+            if (isDotSegment(segment)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The name of a process variable to write. */
@@ -142,11 +157,11 @@ final class Params {
         String text = text(name);
         String trimmed = text == null ? null : text.trim();
         if (trimmed == null || trimmed.isEmpty()) {
-            throw new VaultException(operation + ": input '" + name + "' is required (the name of the transient"
-                    + " variable that receives the value)");
+            throw new VaultConnectorException(operation + ": input '" + name
+                    + "' is required (the name of the transient" + " variable that receives the value)");
         }
         if (!VARIABLE.matcher(trimmed).matches()) {
-            throw new VaultException(operation + ": input '" + name
+            throw new VaultConnectorException(operation + ": input '" + name
                     + "' must be a variable name of letters, digits and '_' that does not start with a digit");
         }
         return trimmed;
@@ -182,19 +197,19 @@ final class Params {
             }
             entries = List.of(trimmed.split(",", -1));
         } else {
-            throw new VaultException(operation + ": input '" + name
+            throw new VaultConnectorException(operation + ": input '" + name
                     + "' must be a list of whole numbers, a JSON array text or comma-separated text, was "
                     + typeName(value));
         }
         List<Integer> result = new ArrayList<>();
         for (Object entry : entries) {
             if (entry == null) {
-                throw new VaultException(operation + ": input '" + name + "' contains an empty entry");
+                throw new VaultConnectorException(operation + ": input '" + name + "' contains an empty entry");
             }
             result.add(toInt(name, entry, min, max));
         }
         if (result.isEmpty()) {
-            throw new VaultException(operation + ": input '" + name + "' is empty");
+            throw new VaultConnectorException(operation + ": input '" + name + "' is empty");
         }
         return result;
     }
@@ -205,14 +220,15 @@ final class Params {
         try {
             number = new BigDecimal(text);
         } catch (NumberFormatException e) {
-            throw new VaultException(operation + ": input '" + name + "' must be a whole number");
+            throw new VaultConnectorException(operation + ": input '" + name + "' must be a whole number");
         }
         if ((!(value instanceof Number) && !WHOLE.matcher(text).matches())
                 || number.stripTrailingZeros().scale() > 0) {
-            throw new VaultException(operation + ": input '" + name + "' must be a whole number");
+            throw new VaultConnectorException(operation + ": input '" + name + "' must be a whole number");
         }
         if (number.compareTo(BigDecimal.valueOf(min)) < 0 || number.compareTo(BigDecimal.valueOf(max)) > 0) {
-            throw new VaultException(operation + ": input '" + name + "' must be between " + min + " and " + max);
+            throw new VaultConnectorException(
+                    operation + ": input '" + name + "' must be between " + min + " and " + max);
         }
         return number.intValueExact();
     }
@@ -225,7 +241,8 @@ final class Params {
         }
         String value = text.trim().toLowerCase(Locale.ROOT);
         if (!allowed.contains(value)) {
-            throw new VaultException(operation + ": input '" + name + "' must be one of " + new TreeSet<>(allowed));
+            throw new VaultConnectorException(
+                    operation + ": input '" + name + "' must be one of " + new TreeSet<>(allowed));
         }
         return value;
     }
@@ -240,7 +257,8 @@ final class Params {
             Map<String, Object> copy = new LinkedHashMap<>();
             map.forEach((key, entry) -> {
                 if (!(key instanceof String text)) {
-                    throw new VaultException(operation + ": input '" + name + "' must be a map with text keys");
+                    throw new VaultConnectorException(
+                            operation + ": input '" + name + "' must be a map with text keys");
                 }
                 checkJsonValue(name, entry, 0);
                 copy.put(text, entry);
@@ -253,19 +271,21 @@ final class Params {
             }
             try {
                 return Json.readObject(text, operation + ": input '" + name + "'");
-            } catch (VaultException e) {
+            } catch (VaultConnectorException e) {
                 // no cause: the parser's message can quote the text
-                throw new VaultException(operation + ": input '" + name + "' must be a map or a JSON object text");
+                throw new VaultConnectorException(
+                        operation + ": input '" + name + "' must be a map or a JSON object text");
             }
         }
-        throw new VaultException(
+        throw new VaultConnectorException(
                 operation + ": input '" + name + "' must be a map or a JSON object text, was " + typeName(value));
     }
 
     /** KV values are JSON values: text, numbers, booleans, null, and lists and maps of them. */
     private void checkJsonValue(String name, Object value, int depth) {
         if (depth > Json.MAX_DEPTH) {
-            throw new VaultException(operation + ": input '" + name + "' is nested deeper than " + Json.MAX_DEPTH);
+            throw new VaultConnectorException(
+                    operation + ": input '" + name + "' is nested deeper than " + Json.MAX_DEPTH);
         }
         if (value == null || value instanceof String || value instanceof Number || value instanceof Boolean) {
             return;
@@ -273,7 +293,7 @@ final class Params {
         if (value instanceof Map<?, ?> map) {
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 if (!(entry.getKey() instanceof String)) {
-                    throw new VaultException(
+                    throw new VaultConnectorException(
                             operation + ": input '" + name + "' contains a map with a key that is" + " not text");
                 }
                 checkJsonValue(name, entry.getValue(), depth + 1);
@@ -286,8 +306,8 @@ final class Params {
             }
             return;
         }
-        throw new VaultException(operation + ": input '" + name + "' contains a value of type " + typeName(value)
-                + "; only text, numbers, booleans, null, lists and maps are accepted");
+        throw new VaultConnectorException(operation + ": input '" + name + "' contains a value of type "
+                + typeName(value) + "; only text, numbers, booleans, null, lists and maps are accepted");
     }
 
     static String typeName(Object value) {

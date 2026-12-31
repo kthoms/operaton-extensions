@@ -20,7 +20,7 @@
   <packaging>pom</packaging>
 
   <name>Operaton HashiCorp Vault</name>
-  <description>Encrypts, decrypts, rewraps, signs, verifies and HMACs data with the HashiCorp Vault Transit engine and reads, writes and deletes KV v2 secrets from BPMN service tasks, keeping decrypted values out of process variables and history.</description>
+  <description>Encrypts, decrypts and signs data with HashiCorp Vault Transit and reads and writes KV v2 secrets from BPMN, with no plaintext in history.</description>
 
   <modules>
     <module>vault-connector</module>

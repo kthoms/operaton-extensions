@@ -55,7 +55,7 @@ class VaultTransitEngineIT {
             .closeEngineAfterAllTests()
             .configurator(configuration -> {
                 vault.withTransitKeys();
-                VaultPlugin plugin = new VaultPlugin();
+                VaultConnectorPlugin plugin = new VaultConnectorPlugin();
                 plugin.setConnections(Map.of("default", vault.rootConnection()));
                 configuration.setBeans(Map.of("recorder", RECORDER));
                 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
@@ -418,10 +418,27 @@ class VaultTransitEngineIT {
     }
 
     @Test
+    void aCiphertextThatNoStringVariableCanHoldFailsWithAnExplanation() {
+        // 1470 characters: Vault's ciphertext is 9 + 4 * ceil((12 + 1470 + 16) / 3) = 2009 characters, over the limit
+        // of 2000
+        String longText = "x".repeat(1470);
+        assertThatThrownBy(() ->
+                        support.call(VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", longText), "ciphertext"))
+                .isInstanceOf(VaultConnectorException.class)
+                .hasMessageStartingWith("vault-encrypt: the result 'ciphertext' has 2009 characters, more than the"
+                        + " string-variable-limit of 2000")
+                .hasMessageNotContaining("xxxx");
+        // 1458 characters give 1993 characters, within the limit (exact limit and limit + 1: VaultResultLimitTest)
+        Map<String, Object> result =
+                support.call(VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x".repeat(1458)), "ciphertext");
+        assertThat((String) result.get("ciphertext")).hasSize(1993);
+    }
+
+    @Test
     void inputsAreCheckedBeforeVaultIsCalled() {
         assertThatThrownBy(() ->
                         support.call(VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x", "token", "t0p")))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("vault-encrypt: input 'token' is not accepted: credentials, addresses and namespaces are"
                         + " configuration (operaton.extensions.connector.vault.connections.<name>.*), never call"
                         + " input; select the configuration with 'connection'")
@@ -433,7 +450,9 @@ class VaultTransitEngineIT {
                 .hasMessage("vault-encrypt: input 'plaintext' is required");
         assertThatThrownBy(() -> support.call(VaultOperation.ENCRYPT, inputs("key", "../sys", "plaintext", "x")))
                 .hasMessage("vault-encrypt: input 'key' must consist of letters, digits, '_', '.' and '-' (at most"
-                        + " 128, no '..')");
+                        + " 128, not '.' or '..')");
+        assertThatThrownBy(() -> support.call(VaultOperation.ENCRYPT, inputs("key", ".", "plaintext", "x")))
+                .hasMessageContaining("not '.' or '..'");
         assertThatThrownBy(() ->
                         support.call(VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "x", "keyVersion", "0")))
                 .hasMessage("vault-encrypt: input 'keyVersion' must be between 1 and 1000000");
@@ -483,7 +502,7 @@ class VaultTransitEngineIT {
 
         assertThatThrownBy(() -> engine.getRuntimeService()
                         .startProcessInstanceByKey("clash", Map.of("existing", "persisted value")))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessageStartingWith("vault-decrypt: cannot set the transient variable 'existing' (a persisted"
                         + " variable of that name in the scope cannot become transient): ");
         assertNowhere("value\"");
@@ -497,7 +516,7 @@ class VaultTransitEngineIT {
         assertThatThrownBy(() -> registry.execute(
                         VaultOperation.DECRYPT,
                         inputs("key", "kyc", "ciphertext", ciphertext, "resultVariable", "plain")))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("vault-decrypt: the connector writes the transient variable 'plain' and must run inside a"
                         + " BPMN activity of a process engine");
     }

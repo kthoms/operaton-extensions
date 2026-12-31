@@ -34,8 +34,8 @@ class VaultAuthIT {
         vault.put("app/config", Map.of("apiToken", "approle-read-token"));
     }
 
-    private VaultConnectionConfig appRole(String roleId, String secretId) {
-        VaultConnectionConfig config = new VaultConnectionConfig();
+    private VaultConnectionProperties appRole(String roleId, String secretId) {
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress(vault.address());
         config.setAuthMethod("approle");
         config.getApprole().setRoleId(roleId);
@@ -99,7 +99,7 @@ class VaultAuthIT {
                 .path("auth")
                 .path("client_token")
                 .asText();
-        VaultConnectionConfig config = new VaultConnectionConfig();
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress(vault.address());
         config.setToken(token);
         VaultRegistry registry = new VaultRegistry(Map.of("limited", config), null);

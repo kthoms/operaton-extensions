@@ -57,15 +57,15 @@ class VaultTlsIT {
         vault.withTransitKeys();
     }
 
-    private static VaultConnectionConfig connection() {
-        VaultConnectionConfig config = vault.rootConnection();
+    private static VaultConnectionProperties connection() {
+        VaultConnectionProperties config = vault.rootConnection();
         assertThat(config.getAddress()).startsWith("https://");
         return config;
     }
 
     @Test
     void theConfiguredCaIsTrusted() {
-        VaultConnectionConfig config = connection();
+        VaultConnectionProperties config = connection();
         config.setTlsCaFile(ca.toString());
         VaultRegistry registry = new VaultRegistry(Map.of("tls", config), null);
 
@@ -81,7 +81,7 @@ class VaultTlsIT {
 
         assertThatThrownBy(() -> registry.execute(
                         VaultOperation.ENCRYPT, inputs("key", "kyc", "plaintext", "over tls"), (o, n, v) -> {}))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessage("Vault transit encrypt with key 'kyc' (connection 'tls') cannot reach Vault:"
                         + " SSLHandshakeException (check the address, the network and TLS)");
     }
@@ -89,11 +89,11 @@ class VaultTlsIT {
     @Test
     void aFileWithoutCertificatesIsRefused() throws Exception {
         Path empty = Files.writeString(dir.resolve("empty.pem"), "no certificate here\n");
-        VaultConnectionConfig config = connection();
+        VaultConnectionProperties config = connection();
         config.setTlsCaFile(empty.toString());
 
         assertThatThrownBy(() -> new VaultRegistry(Map.of("tls", config), null))
-                .isInstanceOf(VaultException.class)
+                .isInstanceOf(VaultConnectorException.class)
                 .hasMessageStartingWith("Vault connection 'tls': tls-ca-file " + empty);
     }
 }

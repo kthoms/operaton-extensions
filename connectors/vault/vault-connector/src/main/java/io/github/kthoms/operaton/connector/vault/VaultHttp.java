@@ -61,11 +61,11 @@ final class VaultHttp {
     }
 
     private final String connection;
-    private final VaultConnectionConfig config;
+    private final VaultConnectionProperties config;
     private final Clock clock;
     private final HttpClient client;
 
-    VaultHttp(String connection, VaultConnectionConfig config, Clock clock) {
+    VaultHttp(String connection, VaultConnectionProperties config, Clock clock) {
         this.connection = connection;
         this.config = config;
         this.clock = clock;
@@ -129,8 +129,8 @@ final class VaultHttp {
                         MAX_BODY_BYTES);
                 return new Answer(status, null, List.of());
             }
-            throw new VaultException("Vault " + what + " (connection '" + connection + "'): the answer is larger than "
-                    + MAX_BODY_BYTES + " bytes");
+            throw new VaultConnectorException("Vault " + what + " (connection '" + connection
+                    + "'): the answer is larger than " + MAX_BODY_BYTES + " bytes");
         }
         JsonNode parsed = null;
         if (bytes.length > 0 && !(bytes.length == 1 && bytes[0] == '\n')) {
@@ -140,7 +140,7 @@ final class VaultHttp {
             } else {
                 try {
                     parsed = Json.read(bytes, answer);
-                } catch (VaultException notJson) {
+                } catch (VaultConnectorException notJson) {
                     // an error answer of a proxy in front of Vault: the caller fails with the status; or the
                     // unreadable confirmation of a change, which the caller logs (ERR-9)
                     LOG.debug("{} is not a JSON document: {}", answer, notJson.getMessage());
@@ -191,7 +191,7 @@ final class VaultHttp {
     private Duration attemptTimeout(String what, Instant deadline) {
         Duration left = Duration.between(clock.instant(), deadline);
         if (left.compareTo(Duration.ofMillis(1)) < 0) {
-            throw new VaultException("Vault " + what + " (connection '" + connection
+            throw new VaultConnectorException("Vault " + what + " (connection '" + connection
                     + "'): the call would take longer than max-call-duration " + config.getMaxCallDuration());
         }
         return left.compareTo(config.getRequestTimeout()) < 0 ? left : config.getRequestTimeout();
@@ -212,14 +212,14 @@ final class VaultHttp {
             return response;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new VaultException("Interrupted during " + where, e);
+            throw new VaultConnectorException("Interrupted during " + where, e);
         } catch (HttpTimeoutException e) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     where + ": no complete answer within " + timeout.toMillis() + " ms (request-timeout "
                             + config.getRequestTimeout() + ", max-call-duration " + config.getMaxCallDuration() + ")",
                     e);
         } catch (IOException e) {
-            throw new VaultException(
+            throw new VaultConnectorException(
                     where + " cannot reach Vault: " + e.getClass().getSimpleName()
                             + " (check the address, the network and TLS)",
                     e);
@@ -270,7 +270,7 @@ final class VaultHttp {
             Collection<? extends Certificate> certificates =
                     CertificateFactory.getInstance("X.509").generateCertificates(in);
             if (certificates.isEmpty()) {
-                throw new VaultException(where + " contains no certificate");
+                throw new VaultConnectorException(where + " contains no certificate");
             }
             KeyStore trust = KeyStore.getInstance(KeyStore.getDefaultType());
             trust.load(null, null);
@@ -284,7 +284,7 @@ final class VaultHttp {
             context.init(null, factory.getTrustManagers(), null);
             return context;
         } catch (IOException | GeneralSecurityException e) {
-            throw new VaultException(where + " cannot be loaded as PEM certificates", e);
+            throw new VaultConnectorException(where + " cannot be loaded as PEM certificates", e);
         }
     }
 

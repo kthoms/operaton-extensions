@@ -86,8 +86,8 @@ final class VaultContainer extends GenericContainer<VaultContainer> {
     }
 
     /** A token connection to this container with the root token. */
-    VaultConnectionConfig rootConnection() {
-        VaultConnectionConfig config = new VaultConnectionConfig();
+    VaultConnectionProperties rootConnection() {
+        VaultConnectionProperties config = new VaultConnectionProperties();
         config.setAddress(address());
         config.setToken(ROOT_TOKEN);
         return config;

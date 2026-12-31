@@ -9,13 +9,19 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.LongSupplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Supplies the Vault token of one connection. With {@code token} it is the configured token. With
  * {@code approle} it logs in at {@code POST /v1/auth/<auth-mount>/login} with the role id and the
  * secret id (<a href="https://developer.hashicorp.com/vault/api-docs/auth/approle#login-with-approle">API</a>),
- * keeps the client token and logs in again once four fifths of its lease have passed, or at once
- * after {@link #invalidate(String)} (the client calls it when Vault answers 403 to the token).
+ * keeps the client token and logs in again once four fifths of its lease have passed, or after
+ * {@link #renewAfterRefusal(String, Instant)}, but only when the refused token itself is invalid. A
+ * 403 is also what a policy that lacks the capability answers, and a new token has the same policy, so
+ * the token is first checked with {@code GET auth/token/lookup-self} (a valid token is answered, an
+ * expired, revoked or used-up one gets 403), and only an invalid token is replaced. The token that a login replaces is revoked ({@code POST auth/token/revoke-self}), so
+ * a misconfigured process cannot pile up live tokens.
  *
  * <p>Thread-safe: the login is synchronized.
  */
@@ -24,15 +30,17 @@ final class VaultAuth {
     /** Ten years: caps an absurd lease so the clock arithmetic cannot overflow. */
     private static final long MAX_LEASE_SECONDS = 315_360_000L;
 
+    private static final Logger LOG = LoggerFactory.getLogger(VaultAuth.class);
+
     private final String connection;
-    private final VaultConnectionConfig config;
+    private final VaultConnectionProperties config;
     private final VaultHttp http;
     private final LongSupplier nanoClock;
 
     private String loginToken;
     private long refreshAtNanos;
 
-    VaultAuth(String connection, VaultConnectionConfig config, VaultHttp http, LongSupplier nanoClock) {
+    VaultAuth(String connection, VaultConnectionProperties config, VaultHttp http, LongSupplier nanoClock) {
         this.connection = connection;
         this.config = config;
         this.http = http;
@@ -50,20 +58,90 @@ final class VaultAuth {
             return config.getToken();
         }
         if (loginToken == null || nanoClock.getAsLong() - refreshAtNanos >= 0) {
+            String old = loginToken;
             login(deadline);
+            if (old != null) {
+                revoke(old, deadline, true);
+            }
         }
         return loginToken;
     }
 
-    /** Drops the token Vault refused; a token another thread obtained in the meantime is kept. */
-    synchronized void invalidate(String refused) {
-        if (refused != null && refused.equals(loginToken)) {
-            loginToken = null;
+    /**
+     * Called when Vault answered 403 to {@code refused}. Logs in again only when that token is invalid.
+     *
+     * @return the new token to repeat the request with, or {@code null} when the 403 is a denial by policy and must be reported as it is
+     */
+    synchronized String renewAfterRefusal(String refused, Instant deadline) {
+        if (!config.isAppRole() || refused == null || loginToken == null) {
+            return null;
+        }
+        if (!refused.equals(loginToken)) {
+            // another thread has logged in since the request was sent
+            return loginToken;
+        }
+        if (!tokenIsInvalid(refused, deadline)) {
+            LOG.debug(
+                    "Vault connection '{}': 403, but the token is valid (a policy denial); not logging in again",
+                    connection);
+            return null;
+        }
+        login(deadline);
+        revoke(refused, deadline, false);
+        return loginToken;
+    }
+
+    /** {@code GET auth/token/lookup-self}: 403 means the token itself is invalid; any other failure is not proof. */
+    private boolean tokenIsInvalid(String token, Instant deadline) {
+        String what = "token lookup at auth/token/lookup-self";
+        VaultHttp.Answer answer = http.send("GET", "v1/auth/token/lookup-self", null, token, what, deadline, false);
+        if (answer.status() == 403) {
+            return true;
+        }
+        if (!answer.ok()) {
+            LOG.warn(
+                    "Vault connection '{}': {} answered HTTP {}; the 403 is treated as a policy denial",
+                    connection,
+                    what,
+                    answer.status());
+        }
+        return false;
+    }
+
+    /**
+     * {@code POST auth/token/revoke-self} for the token a login replaced. A failure never fails the call: a
+     * token that expired cannot be revoked (403) and one that was left is cleaned up by its TTL.
+     */
+    private void revoke(String token, Instant deadline, boolean expectedValid) {
+        String what = "token revocation at auth/token/revoke-self";
+        try {
+            VaultHttp.Answer answer = http.send("POST", "v1/auth/token/revoke-self", null, token, what, deadline, true);
+            if (!answer.ok()) {
+                if (expectedValid) {
+                    LOG.warn(
+                            "Vault connection '{}': {} answered HTTP {}; the replaced token stays until it expires",
+                            connection,
+                            what,
+                            answer.status());
+                } else {
+                    LOG.debug(
+                            "Vault connection '{}': {} answered HTTP {} (the token was invalid)",
+                            connection,
+                            what,
+                            answer.status());
+                }
+            }
+        } catch (VaultConnectorException e) {
+            LOG.warn(
+                    "Vault connection '{}': {} failed, the replaced token stays until it expires: {}",
+                    connection,
+                    what,
+                    e.getMessage());
         }
     }
 
     private void login(Instant deadline) {
-        VaultConnectionConfig.AppRole approle = config.getApprole();
+        VaultConnectionProperties.AppRole approle = config.getApprole();
         Map<String, String> body = new LinkedHashMap<>();
         body.put("role_id", approle.getRoleId());
         body.put("secret_id", approle.getSecretId());
@@ -80,10 +158,10 @@ final class VaultAuth {
         if (clientToken == null
                 || !clientToken.isTextual()
                 || clientToken.asText().isEmpty()) {
-            throw new VaultException(where + " has no auth.client_token");
+            throw new VaultConnectorException(where + " has no auth.client_token");
         }
         if (lease == null || !lease.canConvertToLong() || lease.asLong() < 0) {
-            throw new VaultException(where + " has no valid auth.lease_duration");
+            throw new VaultConnectorException(where + " has no valid auth.lease_duration");
         }
         long leaseSeconds = Math.min(lease.asLong(), MAX_LEASE_SECONDS);
         long now = nanoClock.getAsLong();

@@ -15,32 +15,32 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * supplies the configuration, per engine.
  *
  * <pre>{@code
- * VaultConnectionConfig vault = new VaultConnectionConfig();
+ * VaultConnectionProperties vault = new VaultConnectionProperties();
  * vault.setAddress("https://vault.example.org:8200");
  * vault.setToken(System.getenv("VAULT_TOKEN"));
- * VaultPlugin plugin = new VaultPlugin();
+ * VaultConnectorPlugin plugin = new VaultConnectorPlugin();
  * plugin.setConnections(Map.of("default", vault));
  * configuration.getProcessEnginePlugins().add(plugin);
  * }</pre>
  *
  * <p>Thread-safe once the engine is built.
  */
-public class VaultPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
+public class VaultConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
-    private Map<String, VaultConnectionConfig> connections = new LinkedHashMap<>();
+    private Map<String, VaultConnectionProperties> connections = new LinkedHashMap<>();
     private String defaultConnection;
     private VaultRegistry registry;
     private boolean ownsRegistry;
 
-    public VaultPlugin() {}
+    public VaultConnectorPlugin() {}
 
     /** Uses an existing registry (for example a Spring bean); the plugin does not own it. */
-    public VaultPlugin(VaultRegistry registry) {
+    public VaultConnectorPlugin(VaultRegistry registry) {
         this.registry = registry;
     }
 
     /** The connection configurations by name. */
-    public void setConnections(Map<String, VaultConnectionConfig> connections) {
+    public void setConnections(Map<String, VaultConnectionProperties> connections) {
         this.connections = new LinkedHashMap<>(connections);
     }
 

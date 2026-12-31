@@ -4,14 +4,14 @@
  */
 package io.github.kthoms.operaton.connector.vault.spring;
 
-import io.github.kthoms.operaton.connector.vault.VaultConnectionConfig;
+import io.github.kthoms.operaton.connector.vault.VaultConnectionProperties;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Properties {@code operaton.extensions.connector.vault.*}: named Vault connections and the default
- * one. They only map onto {@link VaultConnectionConfig}; the connector validates every value at
+ * one. They only map onto {@link VaultConnectionProperties}; the connector validates every value at
  * startup (CFG-2), and an invalid or missing connection stops the application.
  *
  * <pre>
@@ -23,7 +23,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       approle:
  *         role-id: ${VAULT_ROLE_ID}
  *         secret-id: ${VAULT_SECRET_ID}
+ *       string-variable-limit: 2000
  * </pre>
+ *
+ * <p>Every connection binds onto {@link VaultConnectionProperties}, so each of its properties
+ * (including {@code string-variable-limit}, 1 to 4000, default 2000) is available per connection.
  */
 @ConfigurationProperties(prefix = VaultProperties.PREFIX)
 public class VaultProperties {
@@ -41,7 +45,7 @@ public class VaultProperties {
     private String defaultConnection;
 
     /** The Vault connections by name. */
-    private Map<String, VaultConnectionConfig> connections = new LinkedHashMap<>();
+    private Map<String, VaultConnectionProperties> connections = new LinkedHashMap<>();
 
     public boolean isEnabled() {
         return enabled;
@@ -59,11 +63,11 @@ public class VaultProperties {
         this.defaultConnection = defaultConnection;
     }
 
-    public Map<String, VaultConnectionConfig> getConnections() {
+    public Map<String, VaultConnectionProperties> getConnections() {
         return connections;
     }
 
-    public void setConnections(Map<String, VaultConnectionConfig> connections) {
+    public void setConnections(Map<String, VaultConnectionProperties> connections) {
         this.connections = connections;
     }
 }

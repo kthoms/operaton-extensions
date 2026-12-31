@@ -34,7 +34,7 @@ class VaultWriteConfirmationTest {
             .randomEngineName()
             .closeEngineAfterAllTests()
             .configurator(configuration -> {
-                VaultPlugin plugin = new VaultPlugin();
+                VaultConnectorPlugin plugin = new VaultConnectorPlugin();
                 plugin.setConnections(Map.of("default", FAKE.connection()));
                 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
                 configuration.getProcessEnginePlugins().add(plugin);
