@@ -159,6 +159,41 @@ class StringVariableLimitEngineTest {
     }
 
     @Test
+    void aGs1TextOverTheLimitIsRefusedUnlessTheElementsVariableReceivesTheData() {
+        // text = "10" + 1998 characters = 2000 (fits), gs1Text = "(10)" + 1998 = 2002 (does not)
+        byte[] qr;
+        try (BarcodeService service = new BarcodeService(BarcodeService.Settings.defaults())) {
+            qr = service.encode(new BarcodeService.EncodeRequest(
+                            BarcodeType.QR_CODE, "(10)" + "X".repeat(1998), ImageFormat.PNG, 900, 900, null, "L", true))
+                    .bytes();
+        }
+
+        // textVariable only: it receives the encoded text, not gs1Text, so a mapped ${gs1Text} could fail late
+        assertThatThrownBy(() -> DEFAULT_LIMIT
+                        .getRuntimeService()
+                        .startProcessInstanceByKey("decode-connector-text-variable", Variables.putValue("scan", qr)))
+                .hasMessageContaining("The GS1 text has 2002 characters, more than the string-variable-limit of 2000");
+        // the elements variable receives the GS1 data
+        ProcessInstance instance = DEFAULT_LIMIT
+                .getRuntimeService()
+                .startProcessInstanceByKey("decode-connector-gs1-variables", Variables.putValue("scan", qr));
+        assertThat((TypedValue) DEFAULT_LIMIT.getRuntimeService().getVariableTyped(instance.getId(), "decodedElements"))
+                .isInstanceOf(ObjectValue.class);
+        // gs1Text exactly at the limit passes
+        byte[] fits;
+        try (BarcodeService service = new BarcodeService(BarcodeService.Settings.defaults())) {
+            fits = service.encode(new BarcodeService.EncodeRequest(
+                            BarcodeType.QR_CODE, "(10)" + "X".repeat(1996), ImageFormat.PNG, 900, 900, null, "L", true))
+                    .bytes();
+        }
+        ProcessInstance atLimit = DEFAULT_LIMIT
+                .getRuntimeService()
+                .startProcessInstanceByKey("decode-connector-text-variable", Variables.putValue("scan", fits));
+        assertThat(DEFAULT_LIMIT.getRuntimeService().getVariable(atLimit.getId(), "found"))
+                .isEqualTo(true);
+    }
+
+    @Test
     void theConnectorRefusesALongTextWithoutATextVariable() {
         BarcodeConnector connector = (BarcodeConnector) Connectors.getConnector(BarcodeConnector.DECODE_ID);
 

@@ -558,7 +558,8 @@ public final class BarcodeService implements AutoCloseable {
                 return CODE128_FNC1 + Gs1.encode(elements, CODE128_FNC1);
             }
             hints.put(EncodeHintType.GS1_FORMAT, Boolean.TRUE);
-            return Gs1.encode(elements, Gs1.GS);
+            String encoded = Gs1.encode(elements, Gs1.GS);
+            return type == BarcodeType.QR_CODE ? escapeQrAlphanumericPercent(encoded) : encoded;
         }
         switch (type) {
             case CODE_128 -> requireAscii(type, content);
@@ -582,6 +583,27 @@ public final class BarcodeService implements AutoCloseable {
             }
         }
         return content;
+    }
+
+    /** The characters of the QR Code alphanumeric mode. */
+    private static final String QR_ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+
+    /**
+     * A QR Code reader reads a single '%' of alphanumeric-mode data as the GS separator once FNC1 is in effect, and
+     * ZXing writes the content unchanged. When ZXing will choose alphanumeric mode (only characters of that alphabet,
+     * at least one not a digit) the '%' of the data is doubled, so a reader returns it unchanged. Byte mode (a GS
+     * between elements, lower case) and numeric mode never read '%' specially.
+     */
+    private static String escapeQrAlphanumericPercent(String content) {
+        boolean hasNonDigit = false;
+        for (int i = 0; i < content.length(); i++) {
+            char c = content.charAt(i);
+            if (QR_ALPHANUMERIC.indexOf(c) < 0) {
+                return content;
+            }
+            hasNonDigit |= c < '0' || c > '9';
+        }
+        return hasNonDigit ? content.replace("%", "%%") : content;
     }
 
     /** The characters of the plain Code 39 alphabet. */

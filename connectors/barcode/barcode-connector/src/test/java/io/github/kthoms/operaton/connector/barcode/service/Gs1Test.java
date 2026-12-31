@@ -130,6 +130,38 @@ class Gs1Test {
                         entry("37", "24"));
     }
 
+    /**
+     * A QR Code reader turns a single '%' of alphanumeric-mode data into the GS separator once FNC1 is in effect, so the
+     * writer has to double it there (ISO 18004). Byte mode (lower case, a GS between elements) and numeric mode never
+     * touch it.
+     */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "QR_CODE|(10)AB%2112|10|AB%2112",
+                "QR_CODE|(10)LOT%1|10|LOT%1",
+                "QR_CODE|(10)A%%B|10|A%%B",
+                "QR_CODE|(10)%|10|%",
+                "QR_CODE|(10)ab%1|10|ab%1",
+                "QR_CODE|(10)A%B(21)X|10|A%B",
+                "DATA_MATRIX|(10)AB%2112|10|AB%2112",
+                "DATA_MATRIX|(10)LOT%1|10|LOT%1",
+                "CODE_128|(10)LOT%1|10|LOT%1"
+            })
+    void aPercentSignInGs1DataSurvivesTheRoundTrip(String format, String content, String ai, String data) {
+        BarcodeType type = BarcodeType.valueOf(format);
+        BarcodeService.EncodedImage image = SERVICE.encode(
+                new BarcodeService.EncodeRequest(type, content, ImageFormat.PNG, 600, 600, null, null, true));
+
+        BarcodeService.Decoded decoded = SERVICE.decode(image.bytes(), List.of(type), false);
+
+        assertThat(decoded.gs1Error()).isNull();
+        assertThat(decoded.gs1()).isTrue();
+        assertThat(decoded.gs1Elements()).containsEntry(ai, data);
+        assertThat(decoded.gs1Text()).isEqualTo(content);
+    }
+
     @Test
     void theEncodedFormWithSeparatorsIsAcceptedAsContentToo() {
         BarcodeService.EncodedImage image = SERVICE.encode(new BarcodeService.EncodeRequest(
