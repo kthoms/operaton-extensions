@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_order-fulfilment" targetNamespace="http://operaton.org/extensions/shopify/example">
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderCreated" name="Order created webhook">
+      <bpmn:outgoing>toVerify</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="verifyWebhook" name="Verify webhook signature" operaton:delegateExpression="${shopifyWebhookDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="body">${webhookBody}</operaton:inputParameter>
+          <operaton:inputParameter name="hmac">${webhookHmac}</operaton:inputParameter>
+          <operaton:inputParameter name="shopDomain">${webhookShopDomain}</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorCodes">INVALID_WEBHOOK</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toVerify</bpmn:incoming>
+      <bpmn:outgoing>toReadOrder</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="forged" name="Not authentic" attachedToRef="verifyWebhook">
+      <bpmn:outgoing>toRejected</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="forgedDefinition" errorRef="Error_invalidWebhook" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="webhookRejected" name="Webhook rejected">
+      <bpmn:incoming>toRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="readOrder" operaton:asyncBefore="true" name="Read order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+            <operaton:inputParameter name="orderId">${shopifyWebhookResourceId}</operaton:inputParameter>
+            <operaton:outputParameter name="orderGid">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="orderName">${name}</operaton:outputParameter>
+            <operaton:outputParameter name="order">${S(orderJson)}</operaton:outputParameter>
+            <operaton:outputParameter name="fulfillmentOrderId">${order.fulfillmentOrders.nodes[0].id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toReadOrder</bpmn:incoming>
+      <bpmn:outgoing>toAdjust</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="adjustInventory" operaton:asyncBefore="true" name="Book out picked stock">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">adjustInventory</operaton:inputParameter>
+            <operaton:inputParameter name="inventoryItemId">${line.jsonPath('$.lineItem.variant.inventoryItem.id').stringValue()}</operaton:inputParameter>
+            <operaton:inputParameter name="locationId">${order.jsonPath('$.fulfillmentOrders.nodes[0].assignedLocation.location.id').stringValue()}</operaton:inputParameter>
+            <operaton:inputParameter name="delta">${-line.prop('remainingQuantity').numberValue()}</operaton:inputParameter>
+            <operaton:inputParameter name="skipCompare">true</operaton:inputParameter>
+            <operaton:inputParameter name="reason">correction</operaton:inputParameter>
+            <operaton:inputParameter name="referenceDocumentUri">${orderGid}</operaton:inputParameter>
+            <operaton:inputParameter name="idempotencyKey">${execution.processInstanceId}-${line.prop('id').stringValue()}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toAdjust</bpmn:incoming>
+      <bpmn:outgoing>toTag</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" operaton:collection="${order.jsonPath('$.fulfillmentOrders.nodes[0].lineItems.nodes').elementList()}" operaton:elementVariable="line" />
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="tagOrder" operaton:asyncBefore="true" name="Tag order as picked">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">addTags</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderGid}</operaton:inputParameter>
+            <operaton:inputParameter name="tags">picked</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toTag</bpmn:incoming>
+      <bpmn:outgoing>toPack</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="packParcel" name="Pack and ship parcel">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="trackingCompany" label="Carrier" type="string" defaultValue="DHL Express" />
+          <operaton:formField id="trackingNumber" label="Tracking number" type="string">
+            <operaton:validation>
+              <operaton:constraint name="required" />
+            </operaton:validation>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toPack</bpmn:incoming>
+      <bpmn:outgoing>toFulfil</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="createFulfillment" operaton:asyncBefore="true" name="Create fulfillment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">createFulfillment</operaton:inputParameter>
+            <operaton:inputParameter name="fulfillmentOrderId">${fulfillmentOrderId}</operaton:inputParameter>
+            <operaton:inputParameter name="trackingCompany">${trackingCompany}</operaton:inputParameter>
+            <operaton:inputParameter name="trackingNumber">${trackingNumber}</operaton:inputParameter>
+            <operaton:inputParameter name="notifyCustomer">true</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">USER_ERROR</operaton:inputParameter>
+            <operaton:outputParameter name="fulfillmentId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toFulfil</bpmn:incoming>
+      <bpmn:outgoing>toFulfilled</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="fulfillmentRejected" name="Rejected by Shopify" attachedToRef="createFulfillment">
+      <bpmn:outgoing>toCheck</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="fulfillmentRejectedDefinition" errorRef="Error_userError" />
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="checkFulfillment" name="Check fulfillment in Shopify admin">
+      <bpmn:incoming>toCheck</bpmn:incoming>
+      <bpmn:outgoing>toChecked</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="fulfillmentChecked" name="Fulfillment checked by hand">
+      <bpmn:incoming>toChecked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderFulfilled" name="Order fulfilled">
+      <bpmn:incoming>toFulfilled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toVerify" sourceRef="orderCreated" targetRef="verifyWebhook" />
+    <bpmn:sequenceFlow id="toRejected" sourceRef="forged" targetRef="webhookRejected" />
+    <bpmn:sequenceFlow id="toReadOrder" sourceRef="verifyWebhook" targetRef="readOrder" />
+    <bpmn:sequenceFlow id="toAdjust" sourceRef="readOrder" targetRef="adjustInventory" />
+    <bpmn:sequenceFlow id="toTag" sourceRef="adjustInventory" targetRef="tagOrder" />
+    <bpmn:sequenceFlow id="toPack" sourceRef="tagOrder" targetRef="packParcel" />
+    <bpmn:sequenceFlow id="toFulfil" sourceRef="packParcel" targetRef="createFulfillment" />
+    <bpmn:sequenceFlow id="toFulfilled" sourceRef="createFulfillment" targetRef="orderFulfilled" />
+    <bpmn:sequenceFlow id="toCheck" sourceRef="fulfillmentRejected" targetRef="checkFulfillment" />
+    <bpmn:sequenceFlow id="toChecked" sourceRef="checkFulfillment" targetRef="fulfillmentChecked" />
+  </bpmn:process>
+  <bpmn:error id="Error_invalidWebhook" name="Invalid webhook" errorCode="INVALID_WEBHOOK" />
+  <bpmn:error id="Error_userError" name="Rejected by Shopify" errorCode="USER_ERROR" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="orderCreated_di" bpmnElement="orderCreated"><dc:Bounds x="160" y="200" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="verifyWebhook_di" bpmnElement="verifyWebhook"><dc:Bounds x="250" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="readOrder_di" bpmnElement="readOrder"><dc:Bounds x="410" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="adjustInventory_di" bpmnElement="adjustInventory"><dc:Bounds x="570" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tagOrder_di" bpmnElement="tagOrder"><dc:Bounds x="730" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="packParcel_di" bpmnElement="packParcel"><dc:Bounds x="890" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createFulfillment_di" bpmnElement="createFulfillment"><dc:Bounds x="1050" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderFulfilled_di" bpmnElement="orderFulfilled"><dc:Bounds x="1212" y="200" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="webhookRejected_di" bpmnElement="webhookRejected"><dc:Bounds x="282" y="322" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="checkFulfillment_di" bpmnElement="checkFulfillment"><dc:Bounds x="1050" y="320" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fulfillmentChecked_di" bpmnElement="fulfillmentChecked"><dc:Bounds x="1212" y="342" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="forged_di" bpmnElement="forged"><dc:Bounds x="282" y="240" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fulfillmentRejected_di" bpmnElement="fulfillmentRejected"><dc:Bounds x="1082" y="240" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toVerify_di" bpmnElement="toVerify"><di:waypoint x="196" y="218" /><di:waypoint x="250" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toReadOrder_di" bpmnElement="toReadOrder"><di:waypoint x="350" y="218" /><di:waypoint x="410" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toAdjust_di" bpmnElement="toAdjust"><di:waypoint x="510" y="218" /><di:waypoint x="570" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toTag_di" bpmnElement="toTag"><di:waypoint x="670" y="218" /><di:waypoint x="730" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toPack_di" bpmnElement="toPack"><di:waypoint x="830" y="218" /><di:waypoint x="890" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFulfil_di" bpmnElement="toFulfil"><di:waypoint x="990" y="218" /><di:waypoint x="1050" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFulfilled_di" bpmnElement="toFulfilled"><di:waypoint x="1150" y="218" /><di:waypoint x="1212" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRejected_di" bpmnElement="toRejected"><di:waypoint x="300" y="276" /><di:waypoint x="300" y="322" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCheck_di" bpmnElement="toCheck"><di:waypoint x="1100" y="276" /><di:waypoint x="1100" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toChecked_di" bpmnElement="toChecked"><di:waypoint x="1150" y="360" /><di:waypoint x="1212" y="360" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
