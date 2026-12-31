@@ -97,6 +97,7 @@
     <module>payments</module>
     <module>cassandra</module>
     <module>aws-kinesis</module>
+    <module>keycloak-admin</module>
     <!-- extensions:end -->
   </modules>
 </project>
