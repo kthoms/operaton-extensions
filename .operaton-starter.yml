@@ -61,6 +61,7 @@ extensions:
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
   - include: connectors/jms/extension.yml
+  - include: connectors/jwt/extension.yml
   - include: connectors/kafka/extension.yml
   - include: connectors/kubernetes-job/extension.yml
   - include: connectors/ldap/extension.yml

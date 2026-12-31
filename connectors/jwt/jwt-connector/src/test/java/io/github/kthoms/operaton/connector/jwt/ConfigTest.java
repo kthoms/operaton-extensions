@@ -1,0 +1,308 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.jwt;
+
+import static io.github.kthoms.operaton.connector.jwt.TestKeys.EC_P256;
+import static io.github.kthoms.operaton.connector.jwt.TestKeys.EC_P384;
+import static io.github.kthoms.operaton.connector.jwt.TestKeys.RSA;
+import static io.github.kthoms.operaton.connector.jwt.TestKeys.RSA_OTHER;
+import static io.github.kthoms.operaton.connector.jwt.TestKeys.config;
+import static io.github.kthoms.operaton.connector.jwt.TestKeys.pem;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.security.KeyPairGenerator;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** Startup validation: every invalid key configuration stops the engine with a message naming the property. */
+class ConfigTest {
+
+    private static JwtKeyRegistry registry(JwtKeyConfig config) {
+        return new JwtKeyRegistry(Map.of("k", config), null, 2000);
+    }
+
+    private static JwtKeyConfig rsaPublic(String algorithms) {
+        JwtKeyConfig config = config(algorithms);
+        config.setPem(pem(RSA.getPublic()));
+        return config;
+    }
+
+    @Test
+    void aKeyNeedsExactlyOneSource() {
+        JwtKeyConfig none = config("RS256");
+        assertThatThrownBy(() -> registry(none))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("needs exactly one of operaton.extensions.connector.jwt.keys.k.jwk")
+                .hasMessageContaining("0 are set");
+        JwtKeyConfig two = rsaPublic("RS256");
+        two.setSecret(TestKeys.SECRET);
+        assertThatThrownBy(() -> registry(two)).hasMessageContaining("2 are set");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"none", "NONE", "RSA1_5", "PBES2-HS256+A128KW", "ES256K", "Ed448"})
+    void insecureOrUnsupportedAlgorithmsAreRefused(String algorithm) {
+        assertThatThrownBy(() -> registry(rsaPublic(algorithm)))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining(
+                        "operaton.extensions.connector.jwt.keys.k.algorithms: " + algorithm + " is refused");
+    }
+
+    @Test
+    void anUnknownAlgorithmIsRefused() {
+        assertThatThrownBy(() -> registry(rsaPublic("RS999")))
+                .hasMessageContaining("unknown algorithm 'RS999'; supported: [HS256");
+    }
+
+    @Test
+    void algorithmsAreRequired() {
+        JwtKeyConfig config = new JwtKeyConfig();
+        config.setSecret(TestKeys.SECRET);
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.algorithms is required");
+    }
+
+    @Test
+    void hmacWithAnRsaKeyIsRefusedAtStartup() {
+        // the classic algorithm confusion: an HMAC "verified" with the RSA public key as secret
+        assertThatThrownBy(() -> registry(rsaPublic("RS256,HS256")))
+                .hasMessageContaining(
+                        "HS256 needs a shared secret, not an RSA key; the key is an RSA key of 2048 bits");
+    }
+
+    @Test
+    void rsaAlgorithmsWithASecretAreRefused() {
+        JwtKeyConfig config = config("RS256");
+        config.setSecret(TestKeys.SECRET);
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("RS256 needs an RSA key, not a shared secret");
+    }
+
+    @Test
+    void ecAlgorithmsMustMatchTheCurve() {
+        JwtKeyConfig config = config("ES256");
+        config.setPem(pem(EC_P384.getPublic()));
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("ES256 needs an EC key on P-256, not an EC key on P-384");
+        JwtKeyConfig fitting = config("ES384");
+        fitting.setPem(pem(EC_P384.getPublic()));
+        assertThatCode(() -> registry(fitting)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void anHmacSecretMustBeAsLongAsTheHash() {
+        JwtKeyConfig config = config("HS256");
+        config.setSecret("0123456789abcdef0123456789abcde"); // 31 bytes
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("HS256 needs a secret of at least 32 bytes, the secret has 31");
+        config.setSecret("0123456789abcdef0123456789abcdef"); // 32 bytes: the boundary is legal
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+        JwtKeyConfig hs512 = config("HS512");
+        hs512.setSecret(TestKeys.SECRET);
+        assertThatThrownBy(() -> registry(hs512)).hasMessageContaining("HS512 needs a secret of at least 64 bytes");
+    }
+
+    @Test
+    void rsaKeysBelow2048BitsAreRefused() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(1024);
+        JwtKeyConfig config = config("RS256");
+        config.setPem(pem(generator.generateKeyPair().getPublic()));
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("RS256 needs an RSA key of at least 2048 bits, not 1024");
+    }
+
+    @Test
+    void directEncryptionNeedsASecretOfTheContentKeyLength() {
+        JwtKeyConfig config = config("dir");
+        config.setEncryptionMethods(List.of("A128GCM"));
+        config.setSecret(TestKeys.AES_256);
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("dir with A128GCM needs a secret of exactly 16 bytes, the secret has 32");
+        config.setEncryptionMethods(List.of("A256GCM"));
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void keyWrappingNeedsASecretOfTheWrapLength() {
+        JwtKeyConfig config = config("A128KW");
+        config.setEncryptionMethods(List.of("A256GCM"));
+        config.setSecret(TestKeys.AES_256);
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("A128KW needs a secret of exactly 16 bytes, the secret has 32");
+    }
+
+    @Test
+    void jweAlgorithmsNeedEncryptionMethodsAndTheOtherWayRound() {
+        JwtKeyConfig config = config("RSA-OAEP-256");
+        config.setPem(pem(RSA.getPublic()));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.encryption-methods is required");
+        JwtKeyConfig signing = rsaPublic("RS256");
+        signing.setEncryptionMethods(List.of("A256GCM"));
+        assertThatThrownBy(() -> registry(signing)).hasMessageContaining("lists no JWE algorithm");
+        config.setEncryptionMethods(List.of("XC20P"));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("XC20P is refused");
+        config.setEncryptionMethods(List.of("A999GCM"));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("unknown method 'A999GCM'");
+    }
+
+    @Test
+    void aJwkSetCannotBeUsedWithSymmetricAlgorithms() {
+        JwtKeyConfig config = config("HS256");
+        config.setJwksUrl("https://partner.example/jwks.json");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("HS256 is symmetric and cannot be used with a JWK set");
+    }
+
+    @Test
+    void aJwksUrlMustBeHttpsUnlessInsecureHttpIsAllowed() {
+        JwtKeyConfig config = config("RS256");
+        config.setJwksUrl("http://partner.example/jwks.json");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("k.jwks-url must be https; http is accepted only with"
+                        + " operaton.extensions.connector.jwt.keys.k.allow-insecure-http=true");
+        config.setAllowInsecureHttp(true);
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+        config.setJwksUrl("ftp://partner.example/jwks.json");
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("jwks-url must be an https URL");
+        config.setJwksUrl("https://user:pw@partner.example/jwks.json");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("must not contain user info")
+                .hasMessageNotContaining("pw");
+        config.setJwksUrl("/jwks.json");
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("absolute https URL");
+    }
+
+    @Test
+    void durationsAreBounded() {
+        JwtKeyConfig config = rsaPublic("RS256");
+        config.setClockSkew(Duration.ofMinutes(11));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.clock-skew must be between PT0S and PT10M");
+        config.setClockSkew(Duration.ofMinutes(10));
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+        config.setClockSkew(Duration.ofSeconds(-1));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.clock-skew must be between");
+        config.setClockSkew(Duration.ZERO);
+        config.setTokenLifetime(Duration.ofHours(25));
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("k.token-lifetime must be between PT1S and PT24H");
+        config.setTokenLifetime(Duration.ofMinutes(5));
+        config.setMaxTokenLifetime(Duration.ofDays(367));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.max-token-lifetime must be between");
+        config.setMaxTokenLifetime(Duration.ofHours(1));
+        config.setRequestTimeout(Duration.ofMinutes(3));
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("k.request-timeout must be between PT1S and PT2M");
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setJwksCacheTtl(Duration.ZERO);
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("k.jwks-cache-ttl must be between PT1S and PT24H");
+        config.setJwksCacheTtl(Duration.ofMinutes(1));
+        config.setJwksRefreshMinInterval(Duration.ofMinutes(2));
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("k.jwks-refresh-min-interval must be between PT0S and PT1M");
+        config.setRequestTimeout(null);
+        config.setJwksRefreshMinInterval(Duration.ZERO);
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.request-timeout is required");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void theStringVariableLimitIsBounded(int limit) {
+        assertThatThrownBy(() -> new JwtKeyRegistry(Map.of(), null, limit))
+                .hasMessageContaining("string-variable-limit must be between 1 and 4000");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2000, 4000})
+    void theStringVariableLimitBoundariesAreLegal(int limit) {
+        assertThat(new JwtKeyRegistry(Map.of(), null, limit).stringVariableLimit())
+                .isEqualTo(limit);
+    }
+
+    @Test
+    void theDefaultKeyMustBeConfigured() {
+        assertThatThrownBy(() -> new JwtKeyRegistry(Map.of("k", rsaPublic("RS256")), "other", 2000))
+                .hasMessageContaining("The default JWT key (operaton.extensions.connector.jwt.default-key) is not"
+                        + " configured; configured: [k]");
+    }
+
+    @Test
+    void keyNamesAreRestricted() {
+        assertThatThrownBy(() -> new JwtKeyRegistry(Map.of("bad name", rsaPublic("RS256")), null, 2000))
+                .hasMessageContaining("A JWT key name must match");
+    }
+
+    @Test
+    void pemProblemsAreNamedWithoutQuotingTheKey() {
+        JwtKeyConfig config = config("RS256");
+        config.setPem("-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("pem block RSA PRIVATE KEY is not supported; convert it to PKCS#8");
+        config.setPem("garbage " + pem(RSA.getPublic()));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("pem has text outside of the PEM blocks");
+        config.setPem("no pem at all");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("pem has no PEM block")
+                .hasMessageNotContaining("no pem at all");
+        config.setPem("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("encrypted private key, which is not supported");
+        config.setPem(pem(RSA.getPublic()) + pem(RSA_OTHER.getPublic()));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("more than one public key");
+    }
+
+    @Test
+    void aPemOnOneLineIsAccepted() {
+        // the form an environment file holds: openssl genpkey ... | tr '\n' ' '
+        JwtKeyConfig config = config("ES256");
+        config.setPem(pem(EC_P256.getPrivate()).replace('\n', ' '));
+        assertThat(registry(config).names()).containsExactly("k");
+    }
+
+    @Test
+    void aMismatchedKeyPairIsRefused() {
+        JwtKeyConfig config = config("RS256");
+        config.setPem(pem(RSA.getPrivate()) + pem(RSA_OTHER.getPublic()));
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("the private key and the public key do not belong together");
+        JwtKeyConfig mixed = config("ES256");
+        mixed.setPem(pem(EC_P256.getPrivate()) + pem(RSA.getPublic()));
+        assertThatThrownBy(() -> registry(mixed)).hasMessageContaining("are of different types");
+    }
+
+    @Test
+    void anInvalidJwkIsNamedWithoutQuotingIt() {
+        JwtKeyConfig config = config("RS256");
+        config.setJwk("{\"kty\":\"RSA\",\"n\":\"s3cr3t-looking\"}");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("jwk is not a valid JSON Web Key")
+                .hasMessageNotContaining("s3cr3t");
+    }
+
+    @Test
+    void toStringNeverShowsKeyMaterial() {
+        JwtKeyConfig config = config("HS256");
+        config.setSecret(TestKeys.SECRET);
+        assertThat(config.toString()).contains("secret=***").doesNotContain(TestKeys.SECRET);
+        JwtKeyConfig pemConfig = rsaPublic("RS256");
+        assertThat(pemConfig.toString()).contains("pem=***").doesNotContain("BEGIN");
+        JwtKeyConfig jwks = config("RS256");
+        jwks.setJwksUrl("https://partner.example/jwks?sig=s3cr3t");
+        assertThat(jwks.toString()).contains("jwks-url=***").doesNotContain("s3cr3t");
+    }
+
+    @Test
+    void theRegistryValidatesASnapshot() {
+        JwtKeyConfig config = rsaPublic("RS256");
+        JwtKeyRegistry registry = registry(config);
+        config.setAlgorithms(List.of("none"));
+        assertThat(registry.names()).containsExactly("k");
+    }
+}

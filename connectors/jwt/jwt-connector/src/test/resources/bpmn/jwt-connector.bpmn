@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_jwt-connector" targetNamespace="http://operaton.org/extensions/jwt/test">
+  <bpmn:process id="jwt-sign" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-sign"/>
+    <bpmn:serviceTask id="task-jwt-sign" name="Issue token">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">outbound</operaton:inputParameter>
+            <operaton:inputParameter name="algorithm">RS256</operaton:inputParameter>
+            <operaton:inputParameter name="claims"><operaton:map><operaton:entry key="sub">${orderId}</operaton:entry><operaton:entry key="amount">${amount}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="expiresIn">PT10M</operaton:inputParameter>
+            <operaton:outputParameter name="outboundToken">${token}</operaton:outputParameter>
+            <operaton:outputParameter name="outboundJti">${jwtId}</operaton:outputParameter>
+            <operaton:outputParameter name="outboundExpiresAt">${expiresAt}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jwt-sign</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-sign"/>
+    <bpmn:sequenceFlow id="f1-jwt-sign" sourceRef="start-jwt-sign" targetRef="task-jwt-sign"/>
+    <bpmn:sequenceFlow id="f2-jwt-sign" sourceRef="task-jwt-sign" targetRef="end-jwt-sign"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-verify" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-verify"/>
+    <bpmn:serviceTask id="task-jwt-verify" name="Verify partner token">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">partner</operaton:inputParameter>
+            <operaton:inputParameter name="jwt">${callbackToken}</operaton:inputParameter>
+            <operaton:inputParameter name="requiredClaims">sub</operaton:inputParameter>
+            <operaton:outputParameter name="partnerSubject">${subject}</operaton:outputParameter>
+            <operaton:outputParameter name="partnerAmount">${claims.amount}</operaton:outputParameter>
+            <operaton:outputParameter name="partnerClaims">${S(claimsJson)}</operaton:outputParameter>
+            <operaton:outputParameter name="verified">${verified}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jwt-verify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-verify"/>
+    <bpmn:sequenceFlow id="f1-jwt-verify" sourceRef="start-jwt-verify" targetRef="task-jwt-verify"/>
+    <bpmn:sequenceFlow id="f2-jwt-verify" sourceRef="task-jwt-verify" targetRef="end-jwt-verify"/>
+    <bpmn:boundaryEvent id="invalid-jwt-verify" attachedToRef="task-jwt-verify">
+      <bpmn:errorEventDefinition errorRef="error-jwt-invalid" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="rejected-jwt-verify"/>
+    <bpmn:sequenceFlow id="f3-jwt-verify" sourceRef="invalid-jwt-verify" targetRef="rejected-jwt-verify"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-encrypt" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-encrypt"/>
+    <bpmn:serviceTask id="task-jwt-encrypt" name="Seal token">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">sealed</operaton:inputParameter>
+            <operaton:inputParameter name="jwt">${innerToken}</operaton:inputParameter>
+            <operaton:outputParameter name="sealedToken">${token}</operaton:outputParameter>
+            <operaton:outputParameter name="sealedKeyId">${keyId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jwt-encrypt</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-encrypt"/>
+    <bpmn:sequenceFlow id="f1-jwt-encrypt" sourceRef="start-jwt-encrypt" targetRef="task-jwt-encrypt"/>
+    <bpmn:sequenceFlow id="f2-jwt-encrypt" sourceRef="task-jwt-encrypt" targetRef="end-jwt-encrypt"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-decrypt" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-decrypt"/>
+    <bpmn:serviceTask id="task-jwt-decrypt" name="Open token">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">sealed</operaton:inputParameter>
+            <operaton:inputParameter name="jwt">${sealedToken}</operaton:inputParameter>
+            <operaton:outputParameter name="innerToken">${nestedToken}</operaton:outputParameter>
+            <operaton:outputParameter name="wasNested">${nested}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jwt-decrypt</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-decrypt"/>
+    <bpmn:sequenceFlow id="f1-jwt-decrypt" sourceRef="start-jwt-decrypt" targetRef="task-jwt-decrypt"/>
+    <bpmn:sequenceFlow id="f2-jwt-decrypt" sourceRef="task-jwt-decrypt" targetRef="end-jwt-decrypt"/>
+    <bpmn:boundaryEvent id="invalid-jwt-decrypt" attachedToRef="task-jwt-decrypt">
+      <bpmn:errorEventDefinition errorRef="error-jwt-invalid" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="rejected-jwt-decrypt"/>
+    <bpmn:sequenceFlow id="f3-jwt-decrypt" sourceRef="invalid-jwt-decrypt" targetRef="rejected-jwt-decrypt"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-decode" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-decode"/>
+    <bpmn:serviceTask id="task-jwt-decode" name="Peek into token">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="jwt">${anyToken}</operaton:inputParameter>
+            <operaton:outputParameter name="peekSubject">${subject}</operaton:outputParameter>
+            <operaton:outputParameter name="peekVerified">${verified}</operaton:outputParameter>
+            <operaton:outputParameter name="peekAlgorithm">${algorithm}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jwt-decode</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-decode"/>
+    <bpmn:sequenceFlow id="f1-jwt-decode" sourceRef="start-jwt-decode" targetRef="task-jwt-decode"/>
+    <bpmn:sequenceFlow id="f2-jwt-decode" sourceRef="task-jwt-decode" targetRef="end-jwt-decode"/>
+  </bpmn:process>
+  <bpmn:error id="error-jwt-invalid" name="Invalid token" errorCode="JWT_INVALID"/>
+</bpmn:definitions>
