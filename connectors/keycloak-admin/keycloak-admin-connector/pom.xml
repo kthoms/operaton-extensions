@@ -15,7 +15,7 @@
   <artifactId>keycloak-admin-connector</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton Keycloak Admin</name>
+  <name>Operaton Keycloak Admin connector</name>
   <description>Creates, updates, disables, deletes and finds Keycloak users, manages their group memberships and realm and client roles, sends required-action emails and logs out their sessions through the Keycloak Admin REST API from BPMN service tasks.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/keycloak-admin</url>
 

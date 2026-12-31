@@ -15,7 +15,7 @@
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
   <artifactId>keycloak-admin-connector-example</artifactId>
   <packaging>jar</packaging>
-  <name>Operaton Keycloak Admin - Example</name>
+  <name>Operaton Keycloak Admin connector - Example</name>
 
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>

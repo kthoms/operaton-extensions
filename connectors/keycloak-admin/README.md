@@ -386,6 +386,6 @@ These were made without asking and are open to change:
 - **Known limitations:**
   - no TLS trust store setting: use the JVM's `javax.net.ssl.trustStore` for a private CA
   - no proxy setting beyond the JVM's
-  - no paging: find matches at most one user, and group and role lists are not read
-  - no setup of fine-grained admin permissions (FGAP v2)
+  - no paging: find matches at most one user (an exact lookup by username or email), and group and role lists are not read; for listings call `GET /admin/realms/<realm>/users?first=&max=` through the Operaton HTTP connector with a token of the same service account
+  - no setup of fine-grained admin permissions (FGAP v2): configure them in the admin console and grant the service account the matching `realm-management` roles; the connector's calls then follow them
   - no password or credential operations

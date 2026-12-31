@@ -16,8 +16,8 @@
   <artifactId>keycloak-admin-connector-spring-boot-starter</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton Keycloak Admin - Spring Boot Starter</name>
-  <description>Spring Boot auto-configuration for the Operaton Keycloak Admin.</description>
+  <name>Operaton Keycloak Admin connector - Spring Boot Starter</name>
+  <description>Spring Boot auto-configuration for the Operaton Keycloak Admin connector.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/keycloak-admin</url>
 
   <dependencyManagement>
