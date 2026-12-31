@@ -211,7 +211,7 @@ A connector rejects a parameter it does not know. A delegate reads only the para
 
 ### Results
 
-The connector hands these names to its output mappings (`${token}`, `${claims.status}`); the delegate stores each as `<resultPrefix><Name>`, except the `claims` map (an untyped map would be stored Java-serialized; use `<prefix>ClaimsJson`). A delegate stores a text longer than `string-variable-limit` (default 2000) as a JSON object value that reads back as the same `String` (needs Spin JSON).
+The connector hands these names to its output mappings (`${token}`, `${claims.status}`); the delegate stores each as `<resultPrefix><Name>`, except the `claims` map (an untyped map would be stored Java-serialized; use `<prefix>ClaimsJson`). A delegate stores a text longer than `string-variable-limit` (default 2000) as a JSON object value that reads back as the same `String` (needs Spin JSON). A connector output mapping stores a plain string: a JWE or a token with many claims that can exceed the string column (2000 characters on Oracle, 4000 elsewhere) must be produced or read by the delegate, otherwise the task fails when the value does not fit.
 
 | Result | Type | Operations | Meaning |
 |---|---|---|---|
@@ -303,13 +303,11 @@ Everything is validated at startup, including that the key material fits every l
 
 Verified in CI against these Operaton versions (from `extension.yml`):
 
-| Operaton | Verified |
+| Operaton | Verified with |
 |---|---|
-| 2.0 | yes |
-| 2.1 | yes |
-| 2.2 | yes |
-
-External systems and how they are tested: the only external system of the connector is the JWK set endpoint (`jwks-url`). The unit tests run against the JDK `HttpServer`, a protocol-level stub that serves a JWK set over real HTTP on a loopback port; no emulator exists for a plain HTTP JWK set, so a stub of the protocol is the real boundary here. The example's integration test runs WireMock 3.13.2 (serving the shipped mappings) and PostgreSQL 17 as Testcontainers. The JWK and JWK set fixtures are generated when the test JVM starts and have the shapes of RFC 7517 section 5 (JWK set) and the key and header layouts of the RFC 7515 appendix A examples; the Ed25519 signature is checked against the RFC 8037 appendix A test vector.
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
 
 Standards: JWT (RFC 7519), JWS (RFC 7515), JWE (RFC 7516), JWK (RFC 7517), JWA (RFC 7518), EdDSA for JOSE (RFC 8037, Ed25519). Nimbus JOSE+JWT 10.11.
 
@@ -324,6 +322,8 @@ cd connectors/jwt   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
 ./mvnw -B -pl jwt-connector -am verify -Doperaton.version=2.0.0   # another pinned minor, see compatibility/
 ```
+
+External systems and how they are tested: the only external system of the connector is the JWK set endpoint (`jwks-url`). The unit tests run against the JDK `HttpServer`, a protocol-level stub that serves a JWK set over real HTTP on a loopback port; no emulator exists for a plain HTTP JWK set, so a stub of the protocol is the real boundary here. The example's integration test runs WireMock 3.13.2 (serving the shipped mappings) and PostgreSQL 17 as Testcontainers. The JWK and JWK set fixtures are generated when the test JVM starts and have the shapes of RFC 7517 section 5 (JWK set) and the key and header layouts of the RFC 7515 appendix A examples; the Ed25519 signature is checked against the RFC 8037 appendix A test vector.
 
 Tests: startup validation of every key property (refused algorithms, algorithm/key fit, secret lengths, RSA size, durations and their boundaries, `https` JWKS URLs, PEM and JWK parsing without quoting the material); the five operations against a fixed clock (every algorithm family, the RFC 8037 Ed25519 test vector, `alg: none`, HMAC-with-RSA-public-key confusion, tampered tokens, `kid` mismatch, `crit`, `typ`, `exp`/`nbf` at the clock-skew boundary, `iss`/`aud`, required claims, every JWE family including nested JWTs and refused `zip`, decode flags, parameter limits, credential-like names); the JWK set source against a JDK `HttpServer` (selection by `kid`, the cache TTL boundary, rotation and its rate limit, keys skipped with a reason, 404, redirect not followed, not JSON, no keys, more than 100 keys, the 256 KiB cap, a stalled answer ended by `request-timeout`); engine tests with an embedded engine (H2, Spin JSON) running the connectors and delegates from BPMN, including the `JWT_INVALID` boundary event, a `token` local variable refused and a result over the string-variable-limit; engine configuration tests (subclass for a shared engine, missing plugin, composite plugin, bad configuration); the plugin lifecycle; `LongText` at 2000/2001 and 4000; the starter's auto-configuration test with an engine; and the example's end-to-end IT with PostgreSQL and a WireMock container serving the shipped mappings.
 
