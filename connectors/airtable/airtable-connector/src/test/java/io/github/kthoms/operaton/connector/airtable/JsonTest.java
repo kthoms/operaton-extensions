@@ -139,6 +139,24 @@ class JsonTest {
     // --- structure -------------------------------------------------------------------------------
 
     @Test
+    void writingNestsUpTo64LevelsAndRefusesDeeperValuesAndCycles() {
+        Object nested = "leaf";
+        for (int i = 0; i < 64; i++) {
+            nested = List.of(nested);
+        }
+        assertThat(Json.write(nested)).isEqualTo("[".repeat(64) + "\"leaf\"" + "]".repeat(64));
+        Object deeper = List.of(nested);
+        assertThatThrownBy(() -> Json.write(deeper))
+                .isInstanceOf(AirtableException.class)
+                .hasMessage("Cannot write JSON nested deeper than 64 levels (does a map or list contain itself?)");
+        java.util.Map<String, Object> cycle = new java.util.HashMap<>();
+        cycle.put("self", cycle);
+        assertThatThrownBy(() -> Json.write(cycle))
+                .isInstanceOf(AirtableException.class)
+                .hasMessageStartingWith("Cannot write JSON nested deeper than 64 levels");
+    }
+
+    @Test
     void nestingUpToTheLimitIsReadAndDeeperFails() {
         assertThat(Json.read("[".repeat(65) + "]".repeat(65))).isInstanceOf(List.class);
         assertThatThrownBy(() -> Json.read("[".repeat(66) + "]".repeat(66)))

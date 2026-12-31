@@ -1,22 +1,39 @@
 {
+  "priority": 5,
   "request": {
     "method": "PATCH",
     "url": "/v0/appA1b2C3d4E5f6G7/Attendees",
-    "bodyPatterns": [ { "matchesJsonPath": "$.performUpsert" } ]
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.performUpsert"
+      }
+    ]
   },
   "response": {
     "status": 200,
-    "headers": { "Content-Type": "application/json; charset=utf-8" },
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
     "jsonBody": {
-      "createdRecords": [ "recATTENDEE000001" ],
+      "createdRecords": [
+        "recATTENDEE000002"
+      ],
       "updatedRecords": [],
       "records": [
         {
-          "id": "recATTENDEE000001",
+          "id": "recATTENDEE000002",
           "createdTime": "2026-01-15T10:00:00.000Z",
-          "fields": { "Email": "ada@analytical-engines.example", "Name": "Ada Lovelace", "Session": [ "recSESSION0000001" ] }
+          "fields": {
+            "Email": "someone@example.org",
+            "Session": [
+              "recSESSION0000001"
+            ]
+          }
         }
       ]
     }
+  },
+  "metadata": {
+    "description": "Any other upsert creates an attendee"
   }
 }

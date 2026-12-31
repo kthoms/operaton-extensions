@@ -31,6 +31,12 @@ public class AirtableAccountConfig {
     public static final int DEFAULT_MAX_LIST_RECORDS = 1000;
     /** Largest accepted {@link #getMaxListRecords()}: 1000 pages of 100 records, far beyond what fits a call budget. */
     public static final int MAX_LIST_RECORDS = 100_000;
+    /** Default for {@link #getMaxResultBytes()}: 8 MiB. */
+    public static final long DEFAULT_MAX_RESULT_BYTES = 8L * 1024 * 1024;
+    /** Smallest accepted {@link #getMaxResultBytes()}: 64 KiB, room for any error answer and a page of short records. */
+    public static final long MIN_RESULT_BYTES = 64L * 1024;
+    /** Largest accepted {@link #getMaxResultBytes()}: 256 MiB. */
+    public static final long MAX_RESULT_BYTES = 256L * 1024 * 1024;
     /** Airtable's documented wait after an HTTP 429: "wait 30 seconds before subsequent requests will succeed". */
     public static final Duration DEFAULT_RATE_LIMIT_PENALTY = Duration.ofSeconds(30);
 
@@ -55,6 +61,7 @@ public class AirtableAccountConfig {
     private boolean retryUnsafeOperations;
     private int maxListRecords = DEFAULT_MAX_LIST_RECORDS;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
+    private long maxResultBytes = DEFAULT_MAX_RESULT_BYTES;
 
     /** The API host; default {@value #DEFAULT_BASE_URL}. Must be {@code https} ({@code http} only for loopback). */
     public String getBaseUrl() {
@@ -195,6 +202,19 @@ public class AirtableAccountConfig {
     }
 
     /**
+     * The most bytes of Airtable answers one operation reads: each answer (a page of a {@code list})
+     * and the sum of all pages of a {@code list}; more fails the call. Default 8 MiB, 64 KiB to 256
+     * MiB. A single answer is never read beyond 32 MiB, whatever this value.
+     */
+    public long getMaxResultBytes() {
+        return maxResultBytes;
+    }
+
+    public void setMaxResultBytes(long maxResultBytes) {
+        this.maxResultBytes = maxResultBytes;
+    }
+
+    /**
      * The longest text the delegate stores as a string variable; a longer result text is stored as a
      * JSON object value (needs Spin JSON). Default 2000, the column width of Operaton's Oracle schema
      * (NVARCHAR2(2000)); 1 to 4000, where 4000 is the width on the other databases.
@@ -237,6 +257,7 @@ public class AirtableAccountConfig {
         copy.retryUnsafeOperations = retryUnsafeOperations;
         copy.maxListRecords = maxListRecords;
         copy.stringVariableLimit = stringVariableLimit;
+        copy.maxResultBytes = maxResultBytes;
         return copy;
     }
 
@@ -289,6 +310,10 @@ public class AirtableAccountConfig {
         if (maxListRecords < 1 || maxListRecords > MAX_LIST_RECORDS) {
             throw new AirtableException(
                     where + "max-list-records must be between 1 and " + MAX_LIST_RECORDS + ", was " + maxListRecords);
+        }
+        if (maxResultBytes < MIN_RESULT_BYTES || maxResultBytes > MAX_RESULT_BYTES) {
+            throw new AirtableException(where + "max-result-bytes must be between " + MIN_RESULT_BYTES + " and "
+                    + MAX_RESULT_BYTES + ", was " + maxResultBytes);
         }
     }
 

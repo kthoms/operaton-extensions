@@ -50,6 +50,7 @@ class ConfigTest {
         assertThat(config.isRetryUnsafeOperations()).isFalse();
         assertThat(config.getMaxListRecords()).isEqualTo(1000);
         assertThat(config.getStringVariableLimit()).isEqualTo(2000);
+        assertThat(config.getMaxResultBytes()).isEqualTo(8L * 1024 * 1024);
         assertThat(config.worstCaseRequestDuration()).isEqualTo(Duration.ofSeconds(120));
     }
 
@@ -120,12 +121,20 @@ class ConfigTest {
         refuses(
                 c -> c.setRateLimitPenalty(Duration.ofSeconds(-1)),
                 "Airtable account 'crm': rate-limit-penalty must be a positive duration, was PT-1S");
+        refuses(
+                c -> c.setMaxResultBytes(65_535),
+                "Airtable account 'crm': max-result-bytes must be between 65536 and 268435456, was 65535");
+        refuses(
+                c -> c.setMaxResultBytes(268_435_457),
+                "Airtable account 'crm': max-result-bytes must be between 65536 and 268435456, was 268435457");
         AirtableAccountConfig edge = valid();
         edge.setStringVariableLimit(4000);
         edge.setMaxListRecords(100_000);
+        edge.setMaxResultBytes(268_435_456);
         edge.validate("crm");
         edge.setStringVariableLimit(1);
         edge.setMaxListRecords(1);
+        edge.setMaxResultBytes(65_536);
         edge.validate("crm");
     }
 
@@ -243,7 +252,7 @@ class ConfigTest {
 
         AirtableAccountConfig copy = original.copy();
 
-        assertThat(fields).isEqualTo(14);
+        assertThat(fields).isEqualTo(15);
         for (Field field : AirtableAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);
@@ -264,6 +273,9 @@ class ConfigTest {
         }
         if (type == boolean.class) {
             return true;
+        }
+        if (type == long.class) {
+            return 123_456L;
         }
         throw new IllegalStateException("not implemented: a non-default value for a field of type " + type);
     }

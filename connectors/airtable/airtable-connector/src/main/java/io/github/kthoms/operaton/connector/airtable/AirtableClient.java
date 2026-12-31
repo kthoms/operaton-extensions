@@ -433,6 +433,7 @@ public final class AirtableClient {
         int status;
         String offset = null;
         int page = 0;
+        long resultBytes = 0;
         while (true) {
             page++;
             List<String> pageQuery = new ArrayList<>(query);
@@ -449,6 +450,14 @@ public final class AirtableClient {
             String label = "list " + label(table) + " (page " + page + ")";
             AirtableHttp.Response response = http.call("GET", path, label, null, true, deadline);
             status = response.status();
+            resultBytes += response.body().length;
+            if (resultBytes > config.getMaxResultBytes()) {
+                // every page is kept until the end and stored as one variable: bound the whole result
+                throw new AirtableException(params.operation() + ": the list answers add up to more than "
+                        + config.getMaxResultBytes() + " bytes (max-result-bytes) at page " + page
+                        + "; narrow the list ('fields', 'filterByFormula', 'match', 'maxRecords') or raise"
+                        + " max-result-bytes");
+            }
             Map<String, Object> answer = answerObject(params, response);
             if (!(answer.get("records") instanceof List<?> pageRecords)) {
                 throw new AirtableException(params.operation() + ": the list answer has no 'records' array");
@@ -694,7 +703,7 @@ public final class AirtableClient {
                     throw new AirtableException(params.operation()
                             + ": a 'match' field name must not contain '}'; use 'filterByFormula' for it");
                 }
-                terms.add("{" + field + "}=" + literal(params, entry.getValue()));
+                terms.add("{" + field + "}=" + literal(params, field, entry.getValue()));
             }
         }
         if (terms.isEmpty()) {
@@ -703,25 +712,35 @@ public final class AirtableClient {
         return terms.size() == 1 ? terms.get(0) : "AND(" + String.join(",", terms) + ")";
     }
 
-    /** A value as an Airtable formula literal. */
-    static String literal(Params params, Object value) {
+    /**
+     * A value as an Airtable formula literal. Text is written in double quotes, a {@code "} in it as
+     * {@code \"}: the escape the formula field reference documents ("To concatenate double quotation
+     * marks, you need to use a backslash (\) as an escape character",
+     * https://support.airtable.com/docs/formula-field-reference). The reference documents no escape for
+     * a backslash itself or for line breaks, so text with a backslash or a control character is refused
+     * rather than guessed at; so is empty or blank text, which would match every record whose field is
+     * empty. Messages name the field (from the model), never the value (process data).
+     */
+    static String literal(Params params, String field, Object value) {
         if (value instanceof CharSequence text) {
+            if (text.toString().isBlank()) {
+                throw new AirtableException(params.operation() + ": the 'match' value for the field '" + field
+                        + "' is empty or blank, which would match every record whose field is empty; use"
+                        + " 'filterByFormula' (for example {Field}=BLANK()) if that is meant");
+            }
             StringBuilder out = new StringBuilder("\"");
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
-                switch (c) {
-                    case '"' -> out.append("\\\"");
-                    case '\\' -> out.append("\\\\");
-                    case '\n' -> out.append("\\n");
-                    case '\r' -> out.append("\\r");
-                    case '\t' -> out.append("\\t");
-                    default -> {
-                        if (c < 0x20) {
-                            throw new AirtableException(
-                                    params.operation() + ": a 'match' value contains a control character");
-                        }
-                        out.append(c);
-                    }
+                if (c == '"') {
+                    out.append("\\\"");
+                } else if (c == '\\') {
+                    throw new AirtableException(params.operation() + ": the 'match' value for the field '" + field
+                            + "' contains a backslash, for which Airtable's formula reference documents no escape");
+                } else if (c < 0x20 || c == 0x7F) {
+                    throw new AirtableException(params.operation() + ": the 'match' value for the field '" + field
+                            + "' contains a control character (a line break, a tab or similar)");
+                } else {
+                    out.append(c);
                 }
             }
             return out.append('"').toString();
@@ -737,7 +756,15 @@ public final class AirtableClient {
             return Json.plain(decimal);
         }
         if (value instanceof Number) {
-            return value.toString();
+            // plain decimals: Double.toString writes 1.0E10, which is not how a formula writes a number
+            try {
+                return Json.plain(new BigDecimal(value.toString()));
+            } catch (NumberFormatException e) {
+                throw new AirtableException(
+                        params.operation() + ": the 'match' value for the field '" + field + "' is a "
+                                + Params.typeName(value) + " that cannot be written as a decimal number",
+                        e);
+            }
         }
         throw new AirtableException(params.operation() + ": a 'match' value must be a text, number or boolean, was "
                 + Params.typeName(value));

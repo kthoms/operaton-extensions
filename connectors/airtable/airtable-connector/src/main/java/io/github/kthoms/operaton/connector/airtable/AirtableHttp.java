@@ -196,21 +196,24 @@ final class AirtableHttp {
 
     private Response exchange(HttpRequest request, String what) {
         try {
+            // one answer: max-result-bytes, and never more than 32 MiB
+            long limit = Math.min(MAX_JSON_BYTES, config.getMaxResultBytes());
             HttpResponse<byte[]> response = sendWithin(client, request, info -> {
                 long announced =
                         info.headers().firstValueAsLong("Content-Length").orElse(-1);
                 // an announced size above the limit is refused below without reading the body
-                return new CappedBody(announced > MAX_JSON_BYTES ? 1 : (int) (MAX_JSON_BYTES + 1));
+                return new CappedBody(announced > limit ? 1 : (int) (limit + 1));
             });
             long declared =
                     response.headers().firstValueAsLong("Content-Length").orElse(-1);
-            if (declared > MAX_JSON_BYTES) {
-                throw new AirtableException(
-                        what + " answers with " + declared + " bytes, more than the allowed " + MAX_JSON_BYTES);
+            if (declared > limit) {
+                throw new AirtableException(what + " answers with " + declared + " bytes, more than the allowed "
+                        + limit + " bytes (max-result-bytes)");
             }
             byte[] body = response.body();
-            if (body.length > MAX_JSON_BYTES) {
-                throw new AirtableException(what + " answers with more than the allowed " + MAX_JSON_BYTES + " bytes");
+            if (body.length > limit) {
+                throw new AirtableException(
+                        what + " answers with more than the allowed " + limit + " bytes (max-result-bytes)");
             }
             return new Response(response.statusCode(), response.headers(), body);
         } catch (InterruptedException e) {

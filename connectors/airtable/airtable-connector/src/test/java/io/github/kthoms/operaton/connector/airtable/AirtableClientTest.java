@@ -600,16 +600,19 @@ class AirtableClientTest {
     void matchValuesAreWrittenAsEscapedFormulaLiteralsAndCombinedWithTheFormula() {
         wiremock.stubFor(get(urlPathEqualTo(ATTENDEES)).willReturn(json(200, "{\"records\":[]}")));
         Map<String, Object> match = new LinkedHashMap<>();
-        match.put("Email", "x\"),TRUE(),(\"\\");
+        match.put("Email", "x\"),TRUE(),(\"");
         match.put("Seats", 2);
         match.put("Confirmed", false);
+        match.put("Score", 1.0e10);
+        match.put("Rate", 2.5f);
 
         run("operation", "list", "table", "Attendees", "filterByFormula", "{Seats} > 0", "match", match);
 
         wiremock.verify(getRequestedFor(urlPathEqualTo(ATTENDEES))
                 .withQueryParam(
                         "filterByFormula",
-                        equalTo("AND({Seats} > 0,{Email}=\"x\\\"),TRUE(),(\\\"\\\\\",{Seats}=2,{Confirmed}=FALSE())")));
+                        equalTo("AND({Seats} > 0,{Email}=\"x\\\"),TRUE(),(\\\"\",{Seats}=2,{Confirmed}=FALSE(),"
+                                + "{Score}=10000000000,{Rate}=2.5)")));
     }
 
     @Test
@@ -624,7 +627,79 @@ class AirtableClientTest {
         assertThatThrownBy(() -> run("operation", "list", "table", "T", "match", Map.of("A}", "x")))
                 .hasMessage("airtable list: a 'match' field name must not contain '}'; use 'filterByFormula' for it");
         assertThatThrownBy(() -> run("operation", "list", "table", "T", "match", Map.of("A", "x\u0001")))
-                .hasMessage("airtable list: a 'match' value contains a control character");
+                .hasMessage("airtable list: the 'match' value for the field 'A' contains a control character (a line"
+                        + " break, a tab or similar)");
+    }
+
+    @Test
+    void emptyOrBlankMatchTextIsRefusedBecauseItWouldMatchEveryEmptyField() {
+        for (String blank : List.of("", " ", "\u2003")) {
+            assertThatThrownBy(() -> run("operation", "list", "table", "T", "match", Map.of("Email", blank)))
+                    .isInstanceOf(AirtableException.class)
+                    .hasMessage("airtable list: the 'match' value for the field 'Email' is empty or blank, which would"
+                            + " match every record whose field is empty; use 'filterByFormula' (for example"
+                            + " {Field}=BLANK()) if that is meant");
+        }
+        wiremock.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    @Test
+    void matchTextWithAnEscapeAirtableDoesNotDocumentIsRefusedWithoutQuotingIt() {
+        for (String value : List.of("C:\\secret-path", "secret\nline", "secret\ttab", "secret\u007F")) {
+            assertThatThrownBy(() -> run("operation", "list", "table", "T", "match", Map.of("Note", value)))
+                    .isInstanceOf(AirtableException.class)
+                    .hasMessageStartingWith("airtable list: the 'match' value for the field 'Note' contains a ")
+                    .hasMessageNotContaining("secret");
+        }
+        wiremock.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    @Test
+    void aListWhoseAnswersAddUpToMoreThanMaxResultBytesFailsAtThatPage() {
+        config.setMaxResultBytes(65_536);
+        client = Fixture.client(config, sleeper, Clock.systemUTC());
+        String first = padded("{\"records\":[" + record(REC1, "{}") + "],\"offset\":\"itrNext\"}", 32_768);
+        wiremock.stubFor(get(urlPathEqualTo(ATTENDEES))
+                .withQueryParam("offset", absent())
+                .willReturn(json(200, first)));
+        wiremock.stubFor(get(urlPathEqualTo(ATTENDEES))
+                .withQueryParam("offset", equalTo("itrNext"))
+                .willReturn(json(200, padded(records(record(REC2, "{}")), 32_768))));
+
+        // exactly max-result-bytes in all is accepted
+        assertThat(run("operation", "list", "table", "Attendees")).containsEntry("recordCount", 2);
+
+        wiremock.stubFor(get(urlPathEqualTo(ATTENDEES))
+                .withQueryParam("offset", equalTo("itrNext"))
+                .willReturn(json(200, padded(records(record(REC2, "{}")), 32_769))));
+        assertThatThrownBy(() -> run("operation", "list", "table", "Attendees"))
+                .isInstanceOf(AirtableException.class)
+                .hasMessage("airtable list: the list answers add up to more than 65536 bytes (max-result-bytes) at"
+                        + " page 2; narrow the list ('fields', 'filterByFormula', 'match', 'maxRecords') or raise"
+                        + " max-result-bytes");
+    }
+
+    @Test
+    void oneAnswerIsCappedAtMaxResultBytes() {
+        config.setMaxResultBytes(65_536);
+        client = Fixture.client(config, sleeper, Clock.systemUTC());
+        wiremock.stubFor(get(urlEqualTo(ATTENDEES + "/" + REC1))
+                .willReturn(json(200, padded(record(REC1, "{}"), 65_537))));
+
+        assertThatThrownBy(() -> run("operation", "get", "table", "Attendees", "recordId", REC1))
+                .isInstanceOf(AirtableException.class)
+                .hasMessageEndingWith("more than the allowed 65536 bytes (max-result-bytes)")
+                .satisfies(e -> assertThat(e.getMessage()).contains("Airtable get from the given table"));
+
+        wiremock.stubFor(get(urlEqualTo(ATTENDEES + "/" + REC1))
+                .willReturn(json(200, padded(record(REC1, "{}"), 65_536))));
+        assertThat(run("operation", "get", "table", "Attendees", "recordId", REC1))
+                .containsEntry("recordId", REC1);
+    }
+
+    /** {@code json} followed by spaces up to exactly {@code bytes} bytes (ASCII only). */
+    private static String padded(String json, int bytes) {
+        return json + " ".repeat(bytes - json.length());
     }
 
     @Test
@@ -915,6 +990,9 @@ class AirtableClientTest {
 
     @Test
     void anAnswerOneByteOverTheCapIsRefused() {
+        // whatever max-result-bytes allows, one answer is never read beyond 32 MiB
+        config.setMaxResultBytes(AirtableAccountConfig.MAX_RESULT_BYTES);
+        client = Fixture.client(config, sleeper, Clock.systemUTC());
         byte[] body = new byte[32 * 1024 * 1024 + 1];
         java.util.Arrays.fill(body, (byte) ' ');
         wiremock.stubFor(get(urlEqualTo(ATTENDEES + "/" + REC1))
@@ -922,8 +1000,8 @@ class AirtableClientTest {
 
         assertThatThrownBy(() -> run("operation", "get", "table", "Attendees", "recordId", REC1))
                 .isInstanceOf(AirtableException.class)
-                .hasMessage("Airtable get from the given table (account 'events') answers with more than the allowed"
-                        + " 33554432 bytes");
+                .hasMessageStartingWith("Airtable get from the given table (account 'events') answers with ")
+                .hasMessageEndingWith("33554432 bytes (max-result-bytes)");
     }
 
     @Test

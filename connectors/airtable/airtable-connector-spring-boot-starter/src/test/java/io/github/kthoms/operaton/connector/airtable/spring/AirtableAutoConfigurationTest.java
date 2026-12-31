@@ -40,6 +40,7 @@ class AirtableAutoConfigurationTest {
                         PREFIX + "accounts.events.job-lock-time=PT6M",
                         PREFIX + "accounts.events.retry-unsafe-operations=true",
                         PREFIX + "accounts.events.max-list-records=500",
+                        PREFIX + "accounts.events.max-result-bytes=1048576",
                         PREFIX + "accounts.events.string-variable-limit=4000",
                         PREFIX + "accounts.crm.access-token=patFAKE.other",
                         PREFIX + "accounts.crm.base-id=appZ9y8X7w6V5u4T3")
@@ -65,6 +66,7 @@ class AirtableAutoConfigurationTest {
                     assertThat(events.getJobLockTime()).isEqualTo(Duration.ofMinutes(6));
                     assertThat(events.isRetryUnsafeOperations()).isTrue();
                     assertThat(events.getMaxListRecords()).isEqualTo(500);
+                    assertThat(events.getMaxResultBytes()).isEqualTo(1_048_576L);
                     assertThat(events.getStringVariableLimit()).isEqualTo(4000);
                     AirtableAccountConfig crm = properties.getAccounts().get("crm");
                     assertThat(crm.getStringVariableLimit()).isEqualTo(2000);

@@ -4,24 +4,20 @@
  */
 package io.github.kthoms.operaton.connector.airtable.example;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.havingExactly;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
-import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import io.github.kthoms.operaton.connector.airtable.example.RegistrationService.Registration;
 import java.time.Duration;
 import java.util.List;
@@ -42,12 +38,14 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * Runs the event registration end to end against PostgreSQL, with a WireMock container standing in
- * for Airtable. There is no Airtable emulator image, so the stubs follow the Web API reference
- * (list records with filterByFormula, update with performUpsert, update records and the error body)
- * and the test registers them through the container's admin API.
+ * for Airtable. There is no Airtable emulator image, so the container serves the stubs the example
+ * ships in {@code wiremock/mappings/} (the same ones {@code compose.yaml} mounts), which follow the
+ * Web API reference (list records with filterByFormula, update with performUpsert, update records and
+ * the error body) and tell the walkthrough's paths apart by the session name and the attendee's email.
  */
 @SpringBootTest
 @Testcontainers
@@ -68,6 +66,7 @@ class EventRegistrationIT {
 
     @Container
     static GenericContainer<?> airtable = new GenericContainer<>("wiremock/wiremock:3.13.2")
+            .withCopyFileToContainer(MountableFile.forHostPath("wiremock/mappings"), "/home/wiremock/mappings")
             .withExposedPorts(8080)
             .waitingFor(Wait.forHttp("/__admin/health").forStatusCode(200));
 
@@ -91,23 +90,20 @@ class EventRegistrationIT {
 
     WireMock stub;
 
-    static final Registration ADA =
-            new Registration("ada@analytical-engines.example", "Ada Lovelace", "Keynote: The Analytical Engine");
+    static final String KEYNOTE_NAME = "Keynote: The Analytical Engine";
+    static final Registration ADA = new Registration("ada@analytical-engines.example", "Ada Lovelace", KEYNOTE_NAME);
 
     @BeforeEach
-    void stubAirtable() {
+    void resetAirtable() {
         stub = new WireMock(airtable.getHost(), airtable.getMappedPort(8080));
-        stub.resetMappings();
+        // the shipped mappings stay; only the scenario states and the request journal start over
+        stub.resetScenarios();
         stub.resetRequests();
-        stub.register(get(urlPathEqualTo(SESSIONS))
-                .willReturn(
-                        json(200, records(record(KEYNOTE, "{\"Name\":\"" + ADA.session() + "\",\"Capacity\":120}")))));
-        stub.register(patch(urlEqualTo(ATTENDEES))
-                .withRequestBody(matchingJsonPath("$.performUpsert"))
-                .willReturn(json(200, upsertAnswer(true))));
-        stub.register(patch(urlEqualTo(ATTENDEES))
-                .withRequestBody(notContaining("performUpsert"))
-                .willReturn(json(200, records(record(ADA_ID, "{\"Status\":\"Confirmed\"}")))));
+    }
+
+    @Test
+    void theShippedMappingsAreLoaded() {
+        assertThat(stub.allStubMappings().getMappings()).hasSize(9);
     }
 
     @Test
@@ -124,7 +120,7 @@ class EventRegistrationIT {
                 1,
                 getRequestedFor(urlPathEqualTo(SESSIONS))
                         .withHeader("Authorization", equalTo("Bearer " + TOKEN))
-                        .withQueryParam("filterByFormula", equalTo("{Name}=\"Keynote: The Analytical Engine\""))
+                        .withQueryParam("filterByFormula", equalTo("{Name}=\"" + KEYNOTE_NAME + "\""))
                         .withQueryParam("fields[]", havingExactly("Name", "Capacity"))
                         .withQueryParam("pageSize", equalTo("1")));
         stub.verifyThat(
@@ -143,8 +139,6 @@ class EventRegistrationIT {
 
     @Test
     void anUnknownSessionEndsWithoutWritingAnAttendee() {
-        stub.register(get(urlPathEqualTo(SESSIONS)).atPriority(1).willReturn(json(200, "{\"records\":[]}")));
-
         String id = submitAndAwaitEnd(new Registration("ada@analytical-engines.example", "Ada Lovelace", "Nope"));
 
         assertThat(endedActivities(id)).contains("unknownSession").doesNotContain("upsertAttendee");
@@ -153,20 +147,6 @@ class EventRegistrationIT {
 
     @Test
     void aRegistrationSubmittedTwiceUpdatesTheSameAttendee() {
-        stub.register(patch(urlEqualTo(ATTENDEES))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.performUpsert"))
-                .inScenario("register")
-                .whenScenarioStateIs(Scenario.STARTED)
-                .willReturn(json(200, upsertAnswer(true)))
-                .willSetStateTo("known"));
-        stub.register(patch(urlEqualTo(ATTENDEES))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.performUpsert"))
-                .inScenario("register")
-                .whenScenarioStateIs("known")
-                .willReturn(json(200, upsertAnswer(false))));
-
         String first = submitAndAwaitEnd(ADA);
         String second = submitAndAwaitEnd(ADA);
 
@@ -174,42 +154,20 @@ class EventRegistrationIT {
         assertThat(variable(second, "attendeeCreated")).isEqualTo(false);
         assertThat(variable(second, "attendeeId")).isEqualTo(variable(first, "attendeeId"));
         // the attendee is only ever written by the upsert, never by a plain create
-        stub.verifyThat(
-                2, patchRequestedFor(urlEqualTo(ATTENDEES)).withRequestBody(matchingJsonPath("$.performUpsert")));
+        stub.verifyThat(2, upsertOf("ada@analytical-engines.example"));
     }
 
     @Test
     void aRateLimitedUpsertWaitsAndGoesOn() {
-        stub.register(patch(urlEqualTo(ATTENDEES))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.performUpsert"))
-                .inScenario("limit")
-                .whenScenarioStateIs(Scenario.STARTED)
-                .willReturn(json(
-                                429,
-                                "{\"error\":{\"type\":\"RATE_LIMIT_REACHED\",\"message\":\"Rate limit exceeded."
-                                        + " Please try again later\"}}")
-                        .withHeader("Retry-After", "1"))
-                .willSetStateTo("open"));
-
-        String id = submitAndAwaitEnd(ADA);
+        String id = submitAndAwaitEnd(new Registration("grace@hopper.example", "Grace Hopper", KEYNOTE_NAME));
 
         assertThat(endedActivities(id)).contains("registrationConfirmed");
-        stub.verifyThat(
-                2, patchRequestedFor(urlEqualTo(ATTENDEES)).withRequestBody(matchingJsonPath("$.performUpsert")));
+        stub.verifyThat(2, upsertOf("grace@hopper.example"));
     }
 
     @Test
     void anInvalidValueEndsTheProcessThroughTheBpmnError() {
-        stub.register(patch(urlEqualTo(ATTENDEES))
-                .atPriority(1)
-                .withRequestBody(matchingJsonPath("$.performUpsert"))
-                .willReturn(json(
-                        422,
-                        "{\"error\":{\"type\":\"INVALID_VALUE_FOR_COLUMN\",\"message\":\"Field \\\"Email\\\" cannot"
-                                + " accept the provided value\"}}")));
-
-        String id = submitAndAwaitEnd(ADA);
+        String id = submitAndAwaitEnd(new Registration("not-an-email", "Nobody", KEYNOTE_NAME));
 
         assertThat(endedActivities(id))
                 .contains("invalidRegistration", "registrationRejected")
@@ -219,17 +177,9 @@ class EventRegistrationIT {
 
     @Test
     void aTokenWithoutAccessFailsLoudlyWithAnIncidentOnTheFailingTaskOnly() {
-        stub.register(
-                get(urlPathEqualTo(SESSIONS))
-                        .atPriority(1)
-                        .willReturn(
-                                json(
-                                        403,
-                                        "{\"error\":{\"type\":\"INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND\",\"message\":\"Invalid"
-                                                + " permissions, or the requested model was not found. ada@analytical-engines.example\"}}")));
-
         // every Airtable task is its own job: the start returns before any Airtable call
-        String id = registrations.submit(ADA);
+        String id = registrations.submit(
+                new Registration("ada@analytical-engines.example", "Ada Lovelace", "Restricted workshop"));
 
         // the job of findSession is retried by the engine (3 attempts), then it ends with an incident
         Incident incident = await().atMost(Duration.ofSeconds(60))
@@ -242,7 +192,7 @@ class EventRegistrationIT {
         assertThat(incident.getActivityId()).isEqualTo("findSession");
         assertThat(incident.getIncidentMessage())
                 .contains("HTTP 403 (INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND)")
-                .doesNotContain("ada@analytical")
+                .doesNotContain("Invalid permissions")
                 .doesNotContain(TOKEN);
         assertThat(runtimeService
                         .createProcessInstanceQuery()
@@ -250,8 +200,17 @@ class EventRegistrationIT {
                         .count())
                 .as("the process waits at the incident, it is not rolled back")
                 .isEqualTo(1);
-        stub.verifyThat(3, getRequestedFor(urlPathEqualTo(SESSIONS)));
+        stub.verifyThat(
+                3,
+                getRequestedFor(urlPathEqualTo(SESSIONS))
+                        .withQueryParam("filterByFormula", equalTo("{Name}=\"Restricted workshop\"")));
         stub.verifyThat(0, patchRequestedFor(urlEqualTo(ATTENDEES)));
+    }
+
+    private static RequestPatternBuilder upsertOf(String email) {
+        return patchRequestedFor(urlEqualTo(ATTENDEES))
+                .withRequestBody(matchingJsonPath("$.performUpsert"))
+                .withRequestBody(matchingJsonPath("$.records[0].fields.Email", equalTo(email)));
     }
 
     /** Starts the registration and waits until its jobs have run through to the end of the process. */
@@ -266,27 +225,6 @@ class EventRegistrationIT {
                         .as("process instance %s has ended", id)
                         .isEqualTo(1));
         return id;
-    }
-
-    private static ResponseDefinitionBuilder json(int status, String body) {
-        return aResponse()
-                .withStatus(status)
-                .withHeader("Content-Type", "application/json; charset=utf-8")
-                .withBody(body);
-    }
-
-    private static String record(String id, String fields) {
-        return "{\"id\":\"" + id + "\",\"createdTime\":\"2026-01-15T10:00:00.000Z\",\"fields\":" + fields + "}";
-    }
-
-    private static String records(String... recordJson) {
-        return "{\"records\":[" + String.join(",", recordJson) + "]}";
-    }
-
-    private static String upsertAnswer(boolean created) {
-        String ids = "[\"" + ADA_ID + "\"]";
-        return "{\"createdRecords\":" + (created ? ids : "[]") + ",\"updatedRecords\":" + (created ? "[]" : ids)
-                + ",\"records\":[" + record(ADA_ID, "{\"Email\":\"ada@analytical-engines.example\"}") + "]}";
     }
 
     private Object variable(String processInstanceId, String name) {

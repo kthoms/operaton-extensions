@@ -49,7 +49,7 @@ final class Json {
      */
     static String write(Object value) {
         StringBuilder out = new StringBuilder();
-        append(out, value);
+        append(out, value, 0);
         return out.toString();
     }
 
@@ -110,7 +110,12 @@ final class Json {
         return value instanceof List ? "an array" : value.getClass().getSimpleName();
     }
 
-    private static void append(StringBuilder out, Object value) {
+    private static void append(StringBuilder out, Object value, int depth) {
+        if (depth > MAX_DEPTH) {
+            // a map or list that contains itself would otherwise end in a StackOverflowError
+            throw new AirtableException("Cannot write JSON nested deeper than " + MAX_DEPTH
+                    + " levels (does a map or list contain itself?)");
+        }
         if (value == null) {
             out.append("null");
         } else if (value instanceof CharSequence text) {
@@ -142,7 +147,7 @@ final class Json {
                 first = false;
                 quote(out, String.valueOf(entry.getKey()));
                 out.append(':');
-                append(out, entry.getValue());
+                append(out, entry.getValue(), depth + 1);
             }
             out.append('}');
         } else if (value instanceof Collection<?> collection) {
@@ -153,7 +158,7 @@ final class Json {
                     out.append(',');
                 }
                 first = false;
-                append(out, element);
+                append(out, element, depth + 1);
             }
             out.append(']');
         } else {

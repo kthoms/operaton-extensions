@@ -41,14 +41,14 @@ Airtable is played by WireMock on http://localhost:8089 with a throwaway token (
 
 Start a registration from code, for example a web form controller or a test: `RegistrationService.submit(new Registration("ada@analytical-engines.example", "Ada Lovelace", "Keynote: The Analytical Engine"))`. It returns the process instance id before any Airtable call ran: every Airtable task is its own job, run by the job executor a moment later. Watch the instance in Cockpit, or wait for it to end before reading its variables (`EventRegistrationIT` polls the history).
 
-The compose stubs (`wiremock/mappings/`) play the happy path (step 1). Steps 2 to 6 are what `EventRegistrationIT` reproduces with its own stubs.
+The stubs in `wiremock/mappings/` play every step below; `compose.yaml` mounts them and `EventRegistrationIT` copies the same files into its WireMock container. They tell the paths apart by request content: the session name decides between found (`Keynote: The Analytical Engine`), no access (`Restricted workshop`, HTTP 403) and not found (any other name); the attendee's email decides between a new and a known attendee (`ada@analytical-engines.example`, a WireMock scenario), the rate limit (`grace@hopper.example`, once), the rejected value (`not-an-email`) and a new attendee (any other address).
 
 1. Known session: once the jobs have run, the session is found (`sessionId`), the attendee is upserted by the email (`attendeeCreated=true`, `attendeeId`) with a link to the session, and the attendee's `Status` is set to `Confirmed`.
-2. Unknown session: the list returns no record, the process ends in "Unknown session" without writing an attendee.
+2. Unknown session (any other session name, for example `Nope`): the list returns no record, the process ends in "Unknown session" without writing an attendee.
 3. The same registration again: the upsert answers with the same record in `updatedRecords` (`attendeeCreated=false`, same `attendeeId`); no plain `create` ever runs.
-4. Rate limit: Airtable answers 429 with `Retry-After: 1`; the task waits a second, repeats the call and goes on.
-5. Validation error: Airtable rejects the attendee (`INVALID_VALUE_FOR_COLUMN`, HTTP 422), the BPMN error ends the process in "Registration rejected" before the registration is confirmed.
-6. Any other error (for example `INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND`, HTTP 403: the token has no access to the base) fails the task's job; the engine retries it (3 attempts, the engine default; no `failedJobRetryTimeCycle` is set) and then raises an incident on that task. The incident message names the status and the error type, never the attendee's data or the token. After fixing the cause (for example granting the token access to the base), retry the job in Cockpit: the process continues from that task.
+4. Rate limit (registering `grace@hopper.example`): Airtable answers 429 with `Retry-After: 1`; the task waits a second, repeats the call and goes on.
+5. Validation error (registering `not-an-email`): Airtable rejects the attendee (`INVALID_VALUE_FOR_COLUMN`, HTTP 422), the BPMN error ends the process in "Registration rejected" before the registration is confirmed.
+6. Any other error (for example `INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND`, HTTP 403: the token has no access to the base; the session `Restricted workshop`) fails the task's job; the engine retries it (3 attempts, the engine default; no `failedJobRetryTimeCycle` is set) and then raises an incident on that task. The incident message names the status and the error type, never the attendee's data or the token. After fixing the cause (for example granting the token access to the base), retry the job in Cockpit: the process continues from that task.
 
 ## How it works
 
@@ -56,7 +56,7 @@ The compose stubs (`wiremock/mappings/`) play the happy path (step 1). Steps 2 t
 - `pom.xml`: the starter; Connect (`operaton-engine-plugin-connect`) runs the connector.
 - `application.yaml`: the `events` account; base URL, token and base id come from the environment.
 - `RegistrationService`: starts the process with the registration as variables and the email as business key.
-- `wiremock/mappings/`: the fake Airtable of `compose.yaml` (session list, attendee upsert, attendee update).
+- `wiremock/mappings/`: the fake Airtable of `compose.yaml` and `EventRegistrationIT`, one file per walkthrough path (session found, unknown and restricted; attendee upsert new, known, rate-limited, invalid and any other; the confirming update).
 
 ## Run the tests
 

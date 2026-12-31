@@ -1,0 +1,33 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/v0/appA1b2C3d4E5f6G7/Sessions",
+    "queryParameters": {
+      "filterByFormula": {
+        "equalTo": "{Name}=\"Keynote: The Analytical Engine\""
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "records": [
+        {
+          "id": "recSESSION0000001",
+          "createdTime": "2026-01-15T10:00:00.000Z",
+          "fields": {
+            "Name": "Keynote: The Analytical Engine",
+            "Capacity": 120
+          }
+        }
+      ]
+    }
+  },
+  "metadata": {
+    "description": "Walkthrough 1: the session exists"
+  }
+}

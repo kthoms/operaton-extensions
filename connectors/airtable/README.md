@@ -19,6 +19,8 @@ Operations (the `operation` parameter):
 
 `table` is a table name (`Attendees`) or a table id (`tblXXXXXXXXXXXXXX`); the base is part of the account configuration, so one account is one base with its token.
 
+**Not transactional, at least once.** An Airtable write is an HTTP call, not part of the engine transaction: when the transaction of the task rolls back afterwards (a later failure in the same transaction, an optimistic-locking conflict, a crash before commit), the records stay created, changed or deleted in Airtable. The engine then retries the job, so every write runs at least once, not exactly once. A repeated `upsert` or `update` converges on the same records; a repeated `create` makes a second record, and a repeated `delete` of records that are already gone fails (Airtable answers a record id it does not know with an error, `NOT_FOUND` in the documented examples). Use `upsert` by merge fields for anything a retry must not duplicate, keep a write task in its own job (`operaton:asyncBefore`), and list the error type in `bpmnErrorCodes` where a delete may run twice. See [Rate limits, retries and idempotency](#rate-limits-retries-and-idempotency).
+
 Not for: bulk loads (more than ten records per request is Airtable's limit; split them, for example with a multi-instance task, or load them outside the process), schema changes (tables, fields, views: the metadata API), attachment uploads, comments, webhooks (Airtable cannot start or correlate a process through this connector), OAuth integrations (only the personal access token) and the legacy API key (retired by Airtable).
 
 ## Installation
@@ -87,6 +89,8 @@ Shared engine / distribution: put the jar into the engine's `lib/`. The plugin's
 
 ## Usage
 
+A process author reaches only the bases configured as named accounts, with that account's token and its scopes: the model chooses an account by name and a table of its base, never the host, the base or the credentials.
+
 Connector (one connector id, the operation is a parameter):
 
 ```xml
@@ -113,7 +117,7 @@ Connector (one connector id, the operation is a parameter):
 </bpmn:serviceTask>
 ```
 
-A `list` filters with an [Airtable formula](https://support.airtable.com/docs/formula-field-reference) (`filterByFormula`) and/or with `match`, a map of field names to values that the connector turns into equality conditions with correctly quoted literals. Use `match` for values that come from process data: an expression inside a formula (`{Email}="${email}"`) is pasted in unescaped, so a value containing `"` breaks the formula or changes the filter.
+A `list` filters with an [Airtable formula](https://support.airtable.com/docs/formula-field-reference) (`filterByFormula`) and/or with `match`, a map of field names to values that the connector turns into equality conditions with quoted literals. Text is written in double quotes with a `"` escaped as `\"`, the escape the [formula field reference](https://support.airtable.com/docs/formula-field-reference) documents; it documents none for a backslash or a line break, so `match` text containing a backslash or a control character fails the call, and so does empty or blank text (it would match every record whose field is empty: write `{Field}=BLANK()` in `filterByFormula` if that is meant). Numbers are written as plain decimals (`10000000000`, never `1.0E10`). Use `match` for values that come from process data: an expression inside a formula (`{Email}="${email}"`) is pasted in unescaped, so a value containing `"` breaks the formula or changes the filter.
 
 ```xml
 <operaton:inputParameter name="operation">list</operaton:inputParameter>
@@ -147,7 +151,7 @@ The plain class name works too (`operaton:class="io.github.kthoms.operaton.conne
 
 ### Parameters
 
-Common: `operation` (required), `account` (name of the configured account; default account when absent), `bpmnErrorCodes` (Airtable error types that become BPMN errors, see [Errors](#errors)).
+Common: `operation` (required), `account` (name of the configured account; default account when absent), `bpmnErrorCodes` (Airtable error types that become BPMN errors, see [Errors](#errors)). Delegate only: `resultPrefix` (text, default `airtable`; the prefix of the result variables). The connector rejects `resultPrefix` as an unknown parameter.
 
 Table, view and field names are 1 to 255 characters without control characters; record ids are `rec` followed by 14 letters or digits. Field values: texts, numbers, booleans, `null` (clears the field), lists (linked records as a list of record ids, multiple selects) and maps (for example a collaborator); a `Date`, `Instant`, `OffsetDateTime` or `ZonedDateTime` is written as an ISO-8601 UTC date-time, a `LocalDate` as an ISO-8601 date; any other value type fails the call.
 
@@ -158,7 +162,8 @@ Table, view and field names are 1 to 255 characters without control characters; 
 | `upsert` | `table`; `fieldsToMergeOn` (1 to 3 field names: list, JSON array text or comma-separated); `fields` or `records` (list of field maps, at most 10; each needs a value for every merge field); `typecast` |
 | `delete` | `table`; `recordId` or `recordIds` (list, JSON array text or comma-separated; at most 10, no duplicates) |
 | `get` | `table`, `recordId` |
-| `list` | `table`; `view` (name or id: only its records, in its order); `filterByFormula`; `match` (map of field name to text, number or boolean; ANDed with each other and with `filterByFormula`); `fields` (the fields to return; default all); `sortField` with `sortDirection` (`asc` default, `desc`); `maxRecords` (1 to `max-list-records`, default 100) |
+| `list` | `table`; `view` (name or id: only its records, in its order); `filterByFormula`; `match` (map of field name to text, number or boolean; ANDed with each other and with `filterByFormula`; text must not be empty or blank or contain a backslash or a control character); `fields` (the fields to return; default all); `sortField` with `sortDirection` (`asc` default, `desc`); `maxRecords` (1 to `max-list-records`, default 100) |
+| `resultPrefix` (delegate only) | text, default `airtable`: results become variables `<resultPrefix><Name>` (`airtableRecordId`, `airtableRecordsJson`); not accepted by the connector, which fails the call on it as an unknown parameter |
 
 ### Results
 
@@ -215,6 +220,7 @@ Spring Boot properties under `operaton.extensions.connector.airtable.` (the sett
 | `accounts.<name>.job-lock-time` | `5m` | The `lockTimeInMillis` of the engine's job executor (Operaton default 300000 ms); the upper bound of `max-call-duration`, at most 7 days |
 | `accounts.<name>.retry-unsafe-operations` | `false` | Also retry `create` and `delete` after a server error |
 | `accounts.<name>.max-list-records` | `1000` | Upper bound of a list's `maxRecords`; 1 to 100000 |
+| `accounts.<name>.max-result-bytes` | `8388608` (8 MiB) | Most bytes of Airtable answers one operation reads, in bytes: each answer, and all pages of a `list` together; more fails the call (narrow the list or raise it). 65536 to 268435456; one answer is never read beyond 32 MiB |
 | `accounts.<name>.string-variable-limit` | `2000` | Longest text the delegate stores as a string variable; longer texts become a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it. A value below 201 makes writes need Spin JSON. See [Results](#results) |
 
 Everything is validated at startup, including the time budget: an invalid configuration stops the engine. No network call is made before the first operation. A personal access token is valid until it is revoked, so there is no token cache and no renewal; a rotated token is configuration and needs a restart. Redirects are not followed.
@@ -223,11 +229,11 @@ Everything is validated at startup, including the time budget: an invalid config
 
 Verified in CI against these Operaton versions (from `extension.yml`):
 
-| Operaton | Verified |
+| Operaton | Verified with |
 |---|---|
-| 2.0 | yes |
-| 2.1 | yes |
-| 2.2 | yes |
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
 
 Airtable: Web API `v0`, the version the connector's paths name.
 
@@ -241,9 +247,10 @@ Airtable: Web API `v0`, the version the connector's paths name.
 cd connectors/airtable   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
 ./mvnw -B verify -Doperaton.version=2.0.0   # another pinned minor, see compatibility/
+./mvnw -B -pl airtable-connector -am verify -Doperaton.version=2.0.0   # one pinned minor
 ```
 
-Tests: unit tests of the JSON reader (numbers without loss, escapes, depth limit, malformed input), the call parameters and the refused credential-like names, the startup validation including the base id and the time budget, and every operation against WireMock on a dynamic port with answers in the shapes of the Airtable documentation (request method, path, query, headers and body; batches of ten and the refused eleventh record; `performUpsert` with created and updated records; offset paging, `maxRecords` and `truncated`; the escaped `match` formula; the URL length limit; 422 validation errors, the `{"error":"NOT_FOUND"}` form, 401, 403, 413, answers that are not JSON), the retry policy (429 waiting exactly the 30 second penalty, `Retry-After`, a penalty one second over `max-retry-wait`, persistent 429, which operations retry after 5xx, the backoff, `max-call-duration` across retries, an interrupt during the wait), a confirmed write whose answer cannot be read, the error mapping and `bpmnErrorCodes`; engine tests with an embedded engine (H2, Spin JSON) that run the connector and the delegate from BPMN, including a BPMN error caught by a boundary event, a rate limit retried inside the task and one above `max-retry-wait` failing the task, a second account's token, and list results over the string-variable-limit (2000 by default, a raised limit of 4000) stored and read back; the starter's auto-configuration test; and the example's end-to-end IT with PostgreSQL and a WireMock container via Testcontainers. There is no Airtable emulator, so no test talks to a real base.
+Tests: unit tests of the JSON reader (numbers without loss, escapes, depth limit, malformed input), the call parameters and the refused credential-like names, the startup validation including the base id and the time budget, and every operation against WireMock on a dynamic port with answers in the shapes of the Airtable documentation (request method, path, query, headers and body; batches of ten and the refused eleventh record; `performUpsert` with created and updated records; offset paging, `maxRecords` and `truncated`; the escaped `match` formula and the refused empty, backslash and control-character values; the URL length limit; `max-result-bytes` per answer and over all pages, at the exact boundary; 422 validation errors, the `{"error":"NOT_FOUND"}` form, 401, 403, 413, answers that are not JSON), the retry policy (429 waiting exactly the 30 second penalty, `Retry-After`, a penalty one second over `max-retry-wait`, persistent 429, which operations retry after 5xx, the backoff, `max-call-duration` across retries, an interrupt during the wait), a confirmed write whose answer cannot be read, the error mapping and `bpmnErrorCodes`; engine tests with an embedded engine (H2, Spin JSON) that run the connector and the delegate from BPMN, including a BPMN error caught by a boundary event, a rate limit retried inside the task and one above `max-retry-wait` failing the task, a second account's token, and list results over the string-variable-limit (2000 by default, a raised limit of 4000) stored and read back; the starter's auto-configuration test; and the example's end-to-end IT with PostgreSQL and a WireMock container via Testcontainers. There is no Airtable emulator, so no test talks to a real base.
 
 ### Design decisions and guesses
 
@@ -252,11 +259,12 @@ Tests: unit tests of the JSON reader (numbers without loss, escapes, depth limit
 - **One request per call, at most ten records** (Airtable's batch limit; a batch is applied as a whole). More records are refused instead of being split into several requests, because a split batch could fail half-way and a retry of the task would repeat the written half. Split larger sets with a multi-instance task.
 - **Upsert** uses `PATCH` with `performUpsert.fieldsToMergeOn`, Airtable's documented upsert, and is retried after 5xx because repeating it cannot duplicate a record. `created` comes from Airtable's `createdRecords` (guess: present in every upsert answer, as in the API reference; not verified against a real base). An answer without it leaves the results `null` (see "A write whose answer cannot be read").
 - **Rate limits:** HTTP 429 waits `Retry-After` when Airtable sends one, else the documented 30 second penalty (`rate-limit-penalty`); the default `max-retry-wait` of 30 s waits for it inside the task, which keeps the worst case of one request at 120 s, half of `max-call-duration`. Guess: Airtable's documentation mentions `Retry-After` only for 503, not for 429, so the penalty usually decides.
-- **`match`** builds equality conditions from process values with the formula's string escapes (`\"`, `\\`, `\n`, `\r`, `\t`; other control characters refused), booleans as `TRUE()`/`FALSE()`, numbers as written; field names containing `}` are refused (the formula syntax cannot quote them). `filterByFormula` is passed as given: it belongs to the model, not to process data.
-- **`list`** asks for pages of up to 100 records (Airtable's maximum) and never more than what is left of `maxRecords`; Airtable's own `maxRecords` query parameter is not used, so `truncated` can tell whether more records existed. A request URL of 16000 characters or more (Airtable's limit) is refused before the call. An empty page with an offset fails instead of looping.
+- **`match`** builds equality conditions from process values: text in double quotes with `\"` for a quote (the only escape the formula field reference documents), booleans as `TRUE()`/`FALSE()`, numbers as plain decimals. Text with a backslash or a control character is refused instead of escaped in an undocumented way, and empty or blank text is refused because `{Field}=""` matches every record with an empty field (both decided in the security review of the first version, which escaped `\\`, `\n`, `\r` and `\t` and accepted empty text). Field names containing `}` are refused (the formula syntax cannot quote them). `filterByFormula` is passed as given: it belongs to the model, not to process data.
+- **`list`** asks for pages of up to 100 records (Airtable's maximum) and never more than what is left of `maxRecords`; Airtable's own `maxRecords` query parameter is not used, so `truncated` can tell whether more records existed. A request URL of 16000 characters or more (Airtable's limit) is refused before the call. An empty page with an offset fails instead of looping. All pages are kept until the end and stored as one result, so their answers together may not exceed `max-result-bytes` (default 8 MiB; added after the security review, before which only each page was capped, at 32 MiB).
 - **Delete** sends the ids as `records[]` query parameters, as documented, and is not retried after 5xx by default (Airtable may have deleted the records before the answer failed).
 - **Errors:** exception messages carry the error type only; BPMN errors only for types the model lists, with the type as BPMN error code (`HTTP_<status>` when there is none); credentials, permission, rate-limit and server failures are never BPMN errors.
 - **Time budget:** defaults (20 s request timeout, 2 retries, 30 s longest wait) chosen so the worst case of one request (120 s) stays below `max-call-duration` 240 s and that below Operaton's default job lock time of 300 s.
+- **JSON writing** refuses values nested deeper than 64 levels, like the reader, so a map or list that contains itself fails with a message instead of a `StackOverflowError`.
 - **Long results:** the delegate's values pass through `delegate/LongText.java` (copied from the HubSpot connector of this repository, which got it from the Salesforce and AI LLM connectors, which ported it from CIB seven, see `NOTICE`).
 - **Title:** "Airtable connector", following the other connectors' titles ("HubSpot connector").
 
