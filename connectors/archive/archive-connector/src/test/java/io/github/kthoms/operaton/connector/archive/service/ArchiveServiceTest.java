@@ -283,6 +283,22 @@ class ArchiveServiceTest {
     }
 
     @Test
+    void aCentralDirectoryCrcThatDiffersFromTheEntryIsRefused() {
+        byte[] good = Fixtures.zip("safe.txt", text("safe content"));
+        // the unpatched archive is accepted (the fixture's real CRC is read back from the archive)
+        assertThat(service.list(good, null, "data").entries()).hasSize(1);
+        for (long crc : new long[] {0L, 1L, 0xffffffffL}) {
+            byte[] patched = Fixtures.zipWithPatchedCentralCrc(crc);
+            assertThatThrownBy(() -> service.list(patched, null, "data"))
+                    .hasMessage("Entry 1 differs between its local header and the central directory (CRC-32): such"
+                            + " archives are refused");
+            assertThatThrownBy(() -> service.extract(patched, null, "data"))
+                    .hasMessage("Entry 1 differs between its local header and the central directory (CRC-32): such"
+                            + " archives are refused");
+        }
+    }
+
+    @Test
     void aFalseCentralDirectorySizeIsRefusedAndBoundsTheBuffer() {
         try (ArchiveService limited = with(1_000_000, 10, 1000, 2000, 100)) {
             assertThatThrownBy(() -> limited.extract(
@@ -363,6 +379,21 @@ class ArchiveServiceTest {
             assertThatThrownBy(() -> below.list(zip, null, "data"))
                     .hasMessage("The archive is %d bytes, more than the limit of %d (max-archive-size)"
                             .formatted(zip.length, zip.length - 1));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(ArchiveFormat.class)
+    void maxArchiveSizeBoundsTheCreatedArchiveToo(ArchiveFormat format) {
+        List<NamedContent> files = List.of(new NamedContent("a.txt", random(500, 7)));
+        int size = service.create(format, files).bytes().length;
+        try (ArchiveService exact = with(size, 10, 1000, 1000, 100);
+                ArchiveService below = with(size - 1, 10, 1000, 1000, 100)) {
+            assertThat(exact.create(format, files).bytes()).hasSize(size);
+            assertThatThrownBy(() -> below.create(format, files))
+                    .isInstanceOf(ArchiveConnectorException.class)
+                    .hasMessage("The created archive is %d bytes, more than the limit of %d (max-archive-size)"
+                            .formatted(size, size - 1));
         }
     }
 

@@ -28,8 +28,9 @@ final class ZipCentralDirectory {
      * @param compressedSize the compressed size, from the zip64 extra field when the record defers to it
      * @param size the uncompressed size, likewise
      * @param localOffset the offset of the entry's local header, likewise
+     * @param crc the CRC-32 of the uncompressed data
      */
-    record Record(byte[] rawName, int method, long compressedSize, long size, long localOffset) {}
+    record Record(byte[] rawName, int method, long compressedSize, long size, long localOffset, long crc) {}
 
     private static final int ZIP64_EXTRA = 0x0001;
     private static final int UNICODE_PATH_EXTRA = 0x7075;
@@ -156,7 +157,8 @@ final class ZipCentralDirectory {
             uncompressed = sizes[0] < 0 ? uncompressed : sizes[0];
             compressed = sizes[1] < 0 ? compressed : sizes[1];
             local = sizes[2] < 0 ? local : sizes[2];
-            records.add(new Record(rawName, (int) u16(zip, position + 10), compressed, uncompressed, local));
+            records.add(new Record(
+                    rawName, (int) u16(zip, position + 10), compressed, uncompressed, local, u32(zip, position + 16)));
             position = next;
         }
         if (count != declared || position != limit) {

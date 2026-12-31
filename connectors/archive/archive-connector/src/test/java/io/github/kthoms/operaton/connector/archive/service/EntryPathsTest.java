@@ -54,6 +54,9 @@ class EntryPathsTest {
                 "a\u200Bb|has a bidirectional or zero-width format character",
                 "a\u2066b|has a bidirectional or zero-width format character",
                 "\uFEFFa|has a bidirectional or zero-width format character",
+                "a\uDB40\uDC01b|has a bidirectional or zero-width format character",
+                "\uDB40\uDC20a|has a bidirectional or zero-width format character",
+                "a\uDB40\uDC7F|has a bidirectional or zero-width format character",
             })
     void refusedPathsNameTheEntryAndTheRuleButNotTheName(String raw, String message) {
         assertThatThrownBy(() -> EntryPaths.normalize(raw, "Entry 7", false))
@@ -66,6 +69,13 @@ class EntryPathsTest {
     @ParameterizedTest
     @ValueSource(strings = {"console.txt", "comma/con1", "lpt", "auxiliary.md", "docs/null"})
     void namesThatOnlyResembleWindowsDeviceNamesAreAccepted(String raw) {
+        assertThat(EntryPaths.normalize(raw, "Entry 1", false)).isEqualTo(raw);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a\uD83D\uDE00b", "a\uDB3F\uDFFFb", "a\uDB40\uDC80b"})
+    void supplementaryCharactersOutsideTheTagBlockAreAccepted(String raw) {
+        // an emoji, U+DFFFF and U+E0080: the code points just outside the refused U+E0000-U+E007F
         assertThat(EntryPaths.normalize(raw, "Entry 1", false)).isEqualTo(raw);
     }
 

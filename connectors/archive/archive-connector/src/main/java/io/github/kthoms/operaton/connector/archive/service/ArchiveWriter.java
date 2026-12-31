@@ -22,7 +22,7 @@ import org.apache.commons.compress.compressors.gzip.GzipParameters;
 /**
  * Writes an archive into memory from files the caller gives. The entry paths pass the same checks as the paths of an
  * archive that is read, so a created archive never carries a path that leaves its directory, and the count and sizes
- * are bounded by the same limits. Not thread-safe: one instance per call.
+ * are bounded by the same limits, the size of the created archive by {@code max-archive-size}. Not thread-safe: one instance per call.
  */
 final class ArchiveWriter {
 
@@ -93,6 +93,11 @@ final class ArchiveWriter {
             throw e;
         } catch (IOException | RuntimeException e) {
             throw ArchiveConnectorException.libraryFailure("Writing the %s archive failed".formatted(format.name()), e);
+        }
+        if (out.size() > settings.maxArchiveBytes()) {
+            throw new ArchiveConnectorException(
+                    "The created archive is %d bytes, more than the limit of %d (max-archive-size)"
+                            .formatted(out.size(), settings.maxArchiveBytes()));
         }
         return new CreatedArchive(out.toByteArray(), files.size());
     }

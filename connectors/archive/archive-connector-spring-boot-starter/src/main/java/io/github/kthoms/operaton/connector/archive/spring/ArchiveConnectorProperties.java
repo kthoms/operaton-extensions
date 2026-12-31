@@ -109,11 +109,13 @@ public class ArchiveConnectorProperties {
     }
 
     /**
-     * Maps the properties onto a new plugin; the values are only copied, validation is the plugin's. The delegates
-     * are Spring beans of the auto-configuration, so the plugin does not register them with the engine itself.
+     * Maps the properties onto a new plugin. Only a missing size and a missing or non-positive parse timeout fail
+     * here; the plugin validates the values (a limit below 1) when the engine starts. The delegates are Spring beans
+     * of the auto-configuration, so the plugin does not register them with the engine itself.
      *
      * @return the plugin
-     * @throws IllegalArgumentException when a size or the parse timeout is missing or not positive
+     * @throws IllegalArgumentException when a size or the parse timeout is missing, or the parse timeout is not
+     *     positive
      */
     public ArchivePlugin toPlugin() {
         ArchivePlugin plugin = new ArchivePlugin();

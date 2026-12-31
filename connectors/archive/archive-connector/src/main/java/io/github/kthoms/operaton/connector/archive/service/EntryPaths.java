@@ -118,7 +118,7 @@ final class EntryPaths {
                     "%s has a colon in its name: colons are refused (a drive or stream separator on Windows)"
                             .formatted(entry));
         }
-        if (raw.chars().anyMatch(EntryPaths::isInvisibleFormat)) {
+        if (raw.codePoints().anyMatch(EntryPaths::isInvisibleFormat)) {
             throw new ArchiveConnectorException(
                     "%s has a bidirectional or zero-width format character in its name: refused (it can disguise"
                                     .formatted(entry)
@@ -154,13 +154,17 @@ final class EntryPaths {
         return path.toString();
     }
 
-    /** Bidirectional controls (U+061C, U+200E/F, U+202A-E, U+2066-9) and zero-width characters (U+200B-D, U+2060, U+FEFF). */
+    /**
+     * Bidirectional controls (U+061C, U+200E/F, U+202A-E, U+2066-9), zero-width characters (U+200B-D, U+2060, U+FEFF)
+     * and the TAG characters (U+E0000-U+E007F, outside the BMP: a surrogate pair in a Java string).
+     */
     private static boolean isInvisibleFormat(int c) {
         return c == 0x061c
                 || (c >= 0x200b && c <= 0x200f)
                 || (c >= 0x202a && c <= 0x202e)
                 || (c >= 0x2060 && c <= 0x2069)
-                || c == 0xfeff;
+                || c == 0xfeff
+                || (c >= 0xe0000 && c <= 0xe007f);
     }
 
     private static boolean isAsciiLetter(char c) {

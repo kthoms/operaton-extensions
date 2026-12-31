@@ -204,6 +204,10 @@ final class ArchiveReader {
                     || entry.getCompressedSize() != record.compressedSize()) {
                 throw mismatch(label, "size");
             }
+            // the local header's CRC-32, or the data descriptor's when the entry has one (read by now)
+            if (entry.getCrc() != record.crc()) {
+                throw mismatch(label, "CRC-32");
+            }
         }
     }
 

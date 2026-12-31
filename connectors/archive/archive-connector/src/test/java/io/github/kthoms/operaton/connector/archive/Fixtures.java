@@ -329,6 +329,14 @@ public final class Fixtures {
         return zip;
     }
 
+    /** A ZIP of one entry whose central directory record carries the CRC-32 {@code crc} instead of the real one. */
+    public static byte[] zipWithPatchedCentralCrc(long crc) {
+        byte[] zip = zip("safe.txt", text("safe content"));
+        int central = indexOf(zip, new byte[] {'P', 'K', 1, 2});
+        putU32(zip, central + 16, crc);
+        return zip;
+    }
+
     /** A ZIP of one stored (uncompressed) entry whose local header claims a data descriptor (flag bit 3). */
     public static byte[] zipStoredWithDataDescriptorFlag() {
         byte[] zip = zipWithMethod(ZipArchiveEntry.STORED);

@@ -38,6 +38,33 @@ class ArchiveConnectorProcessTest {
 
     @Test
     @Deployment(resources = "bpmn/round-trip.bpmn")
+    void extractedFileVariablesOverwriteVariablesOfTheSameName() {
+        String id = runtimeService
+                .startProcessInstanceByKey(
+                        "roundTrip",
+                        Variables.createVariables()
+                                .putValue("doc1", "an earlier value")
+                                .putValue("doc2", 42)
+                                .putValue(
+                                        "invoice",
+                                        Variables.fileValue("invoice-4711.pdf")
+                                                .file(text("%PDF-1.7 invoice"))
+                                                .create())
+                                .putValue(
+                                        "terms",
+                                        Variables.fileValue("terms.txt")
+                                                .file(text("Terms and conditions"))
+                                                .create()))
+                .getId();
+
+        FileValue doc1 = runtimeService.getVariableTyped(id, "doc1");
+        FileValue doc2 = runtimeService.getVariableTyped(id, "doc2");
+        assertThat(doc1.getFilename()).isEqualTo("invoice-4711.pdf");
+        assertThat(doc2.getFilename()).isEqualTo("terms.txt");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/round-trip.bpmn")
     void filesBecomeAZipThatIsListedAndExtractedIntoFileVariables() {
         String id = runtimeService
                 .startProcessInstanceByKey(
