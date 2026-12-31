@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <!-- the task sits in a subprocess and declares its inputs: the input mapping creates the local variables the delegate reads -->
+  <process id="decode-delegate-subprocess" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="sub"/>
+    <subProcess id="sub">
+      <startEvent id="subStart"/>
+      <sequenceFlow id="s1" sourceRef="subStart" targetRef="task"/>
+      <serviceTask id="task" name="Decode the barcode" operaton:delegateExpression="${barcodeDecode}">
+        <extensionElements>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="image">${execution.getVariableTyped('image')}</operaton:inputParameter>
+            <operaton:inputParameter name="formats">QR_CODE</operaton:inputParameter>
+            <operaton:outputParameter name="decodedFound">${barcodeFound}</operaton:outputParameter>
+            <operaton:outputParameter name="decodedText">${barcodeText}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </extensionElements>
+      </serviceTask>
+      <sequenceFlow id="s2" sourceRef="task" targetRef="wait"/>
+      <userTask id="wait" name="Wait"/>
+      <sequenceFlow id="s3" sourceRef="wait" targetRef="subEnd"/>
+      <endEvent id="subEnd"/>
+    </subProcess>
+    <sequenceFlow id="f2" sourceRef="sub" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

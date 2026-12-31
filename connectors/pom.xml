@@ -100,6 +100,7 @@
     <module>airtable</module>
     <module>shopify</module>
     <module>archive</module>
+    <module>barcode</module>
     <!-- extensions:end -->
   </modules>
 </project>
