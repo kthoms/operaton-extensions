@@ -101,6 +101,7 @@
     <module>shopify</module>
     <module>archive</module>
     <module>barcode</module>
+    <module>couchdb</module>
     <!-- extensions:end -->
   </modules>
 </project>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_couchdb_connector" targetNamespace="http://operaton.org/extensions/couchdb/test">
+  <bpmn:process id="inspections-crud" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="storeInspection"/>
+    <bpmn:serviceTask id="storeInspection" name="Store inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-put</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"site": {"$param": "site"}, "status": "OPEN", "checklist": {"$param": "checklist"}}</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:inputParameter name="checklist">${checklist}</operaton:inputParameter>
+            <operaton:outputParameter name="inspectionRev">${rev}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="storeInspection" targetRef="loadInspection"/>
+    <bpmn:serviceTask id="loadInspection" name="Load inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-get</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:outputParameter name="inspection">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="loadedRev">${rev}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="loadInspection" targetRef="closeInspection"/>
+    <bpmn:serviceTask id="closeInspection" name="Close inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-put</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:inputParameter name="rev">${loadedRev}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"site": {"$param": "site"}, "status": "CLOSED"}</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:inputParameter name="conflictErrorCode">INSPECTION_CHANGED</operaton:inputParameter>
+            <operaton:outputParameter name="closedRev">${rev}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="closeInspection" targetRef="planFollowUps"/>
+    <bpmn:serviceTask id="planFollowUps" name="Plan follow-up inspections">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-bulk</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="documents">[{"_id": "f-1", "site": {"$param": "site"}, "status": "OPEN"}, {"_id": "f-2", "site": {"$param": "site"}, "status": "OPEN"}, {"_id": "f-3", "site": "other", "status": "OPEN"}]</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:outputParameter name="planned">${written}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="planFollowUps" targetRef="findOpen"/>
+    <bpmn:serviceTask id="findOpen" name="Find open inspections of the site">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-find</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="selector">{"site": {"$param": "site"}, "status": "OPEN"}</operaton:inputParameter>
+            <operaton:inputParameter name="fields">_id</operaton:inputParameter>
+            <operaton:inputParameter name="limit">10</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:outputParameter name="openInspections">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="openCount">${count}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="findOpen" targetRef="countByStatus"/>
+    <bpmn:serviceTask id="countByStatus" name="Count inspections by status">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-view</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="designDoc">inspections</operaton:inputParameter>
+            <operaton:inputParameter name="view">by-status</operaton:inputParameter>
+            <operaton:inputParameter name="group">true</operaton:inputParameter>
+            <operaton:outputParameter name="statusCounts">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="countByStatus" targetRef="removeInspection"/>
+    <bpmn:serviceTask id="removeInspection" name="Remove closed inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="database">${database}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:inputParameter name="rev">${closedRev}</operaton:inputParameter>
+            <operaton:outputParameter name="removed">${deleted}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f8" sourceRef="removeInspection" targetRef="wait"/>
+    <bpmn:userTask id="wait"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>
