@@ -681,7 +681,7 @@ public final class OpenSearchOperations {
 
     /** Rejects a dot segment: any proxy or gateway in front of the cluster resolves it ("DELETE /idx/_doc/.." becomes "DELETE /idx/"). */
     private static void checkSegment(String segment) {
-        for (String part : segment.split(",", -1)) {
+        for (String part : segment.split("[,/]", -1)) {
             if (part.equals(".") || part.equals("..")) {
                 throw new OpenSearchConnectorException(
                         "An id or index name must not be '.' or '..' (it would change the request path)");
@@ -706,12 +706,25 @@ public final class OpenSearchOperations {
         return id;
     }
 
+    /**
+     * Defence in depth for a document id that a proxy in front of the cluster may decode ({@code %2F} to {@code /}):
+     * refuses a {@code .} or {@code ..} part between {@code /}, the only way out of the {@code /<index>/_doc/} prefix.
+     * Every other id stays legal (a {@code /}, a part starting with {@code _}, control characters: the id is
+     * percent-encoded as one segment). The message never echoes the id. A bulk {@code idField} value goes into the
+     * request body and is not checked here.
+     */
+    static void checkIdSegments(String id) {
+        for (String segment : id.split("/", -1)) {
+            if (segment.equals(".") || segment.equals("..")) {
+                throw new OpenSearchConnectorException(
+                        "An id must not contain a '.' or '..' segment between '/' (it would change the request path)");
+            }
+        }
+    }
+
     /** Path segment encoding of a document id: a comma is part of the id, only the whole segment {@code .}/{@code ..} is refused. */
     static String encodeId(String id) {
-        if (id.equals(".") || id.equals("..")) {
-            throw new OpenSearchConnectorException(
-                    "An id or index name must not be '.' or '..' (it would change the request path)");
-        }
+        checkIdSegments(id);
         return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
