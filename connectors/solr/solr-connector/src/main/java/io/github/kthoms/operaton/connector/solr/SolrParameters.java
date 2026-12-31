@@ -130,7 +130,7 @@ public final class SolrParameters {
     }
 
     /**
-     * Checks that every parameter a query text references ({@code $name}, as in {@code {!term f=owner v=$owner}}) is
+     * Checks that every parameter a query text references ({@code $name}, as in {@code {!term f=owner v=$p_owner}}) is
      * given in {@code parameters}: Solr reads a missing one as no value, so the query would silently match nothing.
      *
      * @throws SolrConnectorException naming the missing parameter
@@ -157,7 +157,7 @@ public final class SolrParameters {
                 || value instanceof Boolean
                 || value instanceof Character
                 || value instanceof UUID) {
-            return value.toString();
+            return value instanceof BigDecimal decimal ? decimal.toPlainString() : value.toString();
         }
         if (value instanceof Date date) {
             return date.toInstant().toString();

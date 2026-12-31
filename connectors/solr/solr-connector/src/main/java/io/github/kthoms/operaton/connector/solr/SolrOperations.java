@@ -37,6 +37,7 @@ import static io.github.kthoms.operaton.connector.solr.SolrParameters.VERSION;
 import io.github.kthoms.operaton.connector.solr.internal.DocumentValues;
 import io.github.kthoms.operaton.connector.solr.internal.ResultValues;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -191,9 +192,11 @@ public final class SolrOperations {
         } else {
             Map<String, List<String>> values = SolrParameters.requestParameters(in.get(PARAMETERS));
             SolrParameters.checkReferences(QUERY, query, values);
+            checkQueryTexts(c, query, null, null, values);
             request.deleteByQuery(query);
             ModifiableSolrParams params = request.getParams();
             values.forEach((name, value) -> params.set(name, value.toArray(String[]::new)));
+            params.set("expandMacros", false);
         }
         commit(request, c, in);
         c.call(SolrOperation.DELETE.connectorId(), collection, request, true);
@@ -230,6 +233,8 @@ public final class SolrOperations {
         boolean json = resultAsJson(in.get(RESULT_AS));
 
         ModifiableSolrParams params = new ModifiableSolrParams();
+        // a literal query text is never macro-expanded by Solr (${p_x}); only $p_x references in local parameters work
+        params.set("expandMacros", false);
         // first the values, so that a fixed parameter below can never be replaced by one of them
         Map<String, List<String>> values = SolrParameters.requestParameters(in.get(PARAMETERS));
         values.forEach((name, value) -> params.set(name, value.toArray(String[]::new)));
@@ -297,6 +302,7 @@ public final class SolrOperations {
             }
         }
 
+        checkQueryTexts(c, query, filters, facetQueries, values);
         QueryRequest request = new QueryRequest(params, SolrRequest.METHOD.POST);
         NamedList<Object> answer = c.call(SolrOperation.QUERY.connectorId(), collection, request, false);
         QueryResponse response = new QueryResponse(answer);
@@ -365,6 +371,22 @@ public final class SolrOperations {
         out.put(FACETS, json && facetCounts != null ? SpinJson.of(facetCounts) : facetCounts);
         out.put(FACET_QUERY_COUNTS, json && queryCounts != null ? SpinJson.of(queryCounts) : queryCounts);
         return out;
+    }
+
+    /** Checks every query text of a call (and the parameter values) against the allowed collections (fromIndex). */
+    private static void checkQueryTexts(
+            SolrConnection c,
+            String query,
+            List<String> filters,
+            List<String> facetQueries,
+            Map<String, List<String>> values) {
+        c.checkQueryText(query);
+        for (List<String> texts : Arrays.asList(filters, facetQueries)) {
+            if (texts != null) {
+                texts.forEach(c::checkQueryText);
+            }
+        }
+        values.values().forEach(list -> list.forEach(c::checkQueryText));
     }
 
     /** Applies the commit policy of the call (or the connection's) to an update request. */

@@ -30,6 +30,8 @@ import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.impl.HttpJdkSolrClient;
 import org.apache.solr.common.SolrException;
 import org.apache.solr.common.util.NamedList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One validated, ready Solr connection: its SolrJ client, the deadline of its calls and the defaults of the operations.
@@ -58,7 +60,21 @@ public final class SolrConnection implements AutoCloseable {
             Pattern.compile("multiple values encountered for non multiValued field ([^\\s:]+)");
     private static final Pattern INVALID_DATE = Pattern.compile("Invalid Date String");
     private static final Pattern DOCUMENT_ID = Pattern.compile("\\[doc=([^\\]]*)\\]");
-    private static final Pattern MAY_QUOTE_VALUES = Pattern.compile("(?<![A-Za-z])'|[\"\\[\\]]");
+
+    /** A {@code fromIndex} local parameter in query text, with a quoted or an unquoted value (case-insensitive). */
+    private static final Pattern FROM_INDEX = Pattern.compile("(?i)\\bfromIndex\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s}]+)");
+
+    private static final Logger LOG = LoggerFactory.getLogger(SolrConnection.class);
+
+    /** How long {@link #close()} waits for the HTTP client, which waits for calls a stalled Solr still holds. */
+    private static final long CLOSE_WAIT_MILLIS = 5_000;
+
+    /** A unicode escape (backslash, u, four hex digits) and a backslash escape of Solr's query syntax. */
+    private static final Pattern UNICODE_ESCAPE = Pattern.compile("\\\\u([0-9a-fA-F]{4})");
+
+    private static final Pattern BACKSLASH_ESCAPE = Pattern.compile("\\\\(.)", Pattern.DOTALL);
+
+    private static final String HIDDEN_REASON = "the reason is not shown because Solr may quote a value of the request";
 
     private final String name;
     private final String collection;
@@ -148,6 +164,65 @@ public final class SolrConnection implements AutoCloseable {
         }
     }
 
+    /**
+     * With {@code allowed-collections} set, checks that query text sent to Solr (a query, a filter query, a facet
+     * query, the query of a delete, a parameter value) does not name another collection in a {@code fromIndex} local
+     * parameter ({@code {!join from=a to=b fromIndex=other}}), which would read a collection outside the list. A
+     * {@code fromIndex} that is a parameter reference ({@code $name}) cannot be checked and is refused. With an empty
+     * list nothing is checked. The text is never part of the message.
+     *
+     * <p>This refuses the known ways a query reaches another collection (also with escaped spellings of fromIndex); it is not an access-control boundary, query
+     * text is Solr syntax. The control is a Solr user with reduced rights.
+     *
+     * @throws SolrConnectorException if the text names a collection that is not allowed, or one that cannot be checked
+     */
+    void checkQueryText(String text) {
+        if (allowedCollections.isEmpty() || text == null) {
+            return;
+        }
+        // Solr's parser removes backslash and unicode escapes inside a nested query (_query_:"..."), so the text is
+        // checked as written and as Solr will read it
+        checkFromIndex(text);
+        String unescaped = unescape(text);
+        if (!unescaped.equals(text)) {
+            checkFromIndex(unescaped);
+        }
+    }
+
+    private void checkFromIndex(String text) {
+        Matcher m = FROM_INDEX.matcher(text);
+        while (m.find()) {
+            String value = m.group(1);
+            if (value.length() >= 2
+                    && (value.charAt(0) == '"' || value.charAt(0) == '\'')
+                    && value.charAt(value.length() - 1) == value.charAt(0)) {
+                value = value.substring(1, value.length() - 1);
+            }
+            value = value.trim();
+            if (value.startsWith("$") || !allowedCollections.contains(value)) {
+                throw new SolrConnectorException("Connection '" + name + "': the query text names another collection"
+                        + " in fromIndex that is not in allowed-collections " + new TreeSet<>(allowedCollections)
+                        + " (or a fromIndex that cannot be checked)");
+            }
+        }
+    }
+
+    /** Resolves unicode and backslash escapes until nothing changes, as nested query parsers do. */
+    static String unescape(String text) {
+        String current = text;
+        for (int round = 0; round < 16; round++) {
+            String next = UNICODE_ESCAPE
+                    .matcher(current)
+                    .replaceAll(r -> Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(r.group(1), 16))));
+            next = BACKSLASH_ESCAPE.matcher(next).replaceAll(r -> Matcher.quoteReplacement(r.group(1)));
+            if (next.equals(current)) {
+                return current;
+            }
+            current = next;
+        }
+        throw new SolrConnectorException("the query text has too many nested escapes to be checked");
+    }
+
     /** The unique key field of the collections. */
     public String idField() {
         return idField;
@@ -233,9 +308,10 @@ public final class SolrConnection implements AutoCloseable {
      * parameter ({@code $name}), never goes into an exception message, which the engine stores in its history (ERR-7).
      * Solr's formats that quote a value are cut after the field name ({@code Error adding field 'pages_i'='many'
      * msg=For input string: "many"}, {@code multiple values encountered for non multiValued field f: [a, b]},
-     * {@code Invalid Date String:'v'}); a reason that still has a quote or bracket after that is replaced by a fixed
-     * text, because its format is not known. Field names and document ids stay, they are what an operator needs; the
-     * full reason is in Solr's log. The cause keeps Solr's exception type and status only.
+     * {@code Invalid Date String:'v'}); every other reason is replaced by a fixed text, because only these three
+     * formats are known to be free of values (an unquoted {@code Invalid Number: 12abc} quotes one too). Field names
+     * and document ids stay, they are what an operator needs; the full reason is in Solr's log. The cause keeps Solr's
+     * exception type and status only.
      */
     static String hideValues(String reason) {
         String doc = "";
@@ -256,10 +332,7 @@ public final class SolrConnection implements AutoCloseable {
         if (date.find()) {
             return doc + "Invalid Date String (value hidden)";
         }
-        if (MAY_QUOTE_VALUES.matcher(DOCUMENT_ID.matcher(reason).replaceAll("")).find()) {
-            return doc + "Solr's reason is hidden because it may quote values; see Solr's log";
-        }
-        return reason;
+        return doc + HIDDEN_REASON;
     }
 
     private static SolrConnectorException failure(String where, Throwable cause, boolean write) {
@@ -302,13 +375,42 @@ public final class SolrConnection implements AutoCloseable {
         return text.length() > limit ? text.substring(0, limit) + "..." : text;
     }
 
-    /** Releases the client and the call threads. Idempotent. */
+    /**
+     * Releases the client and the call threads. Idempotent. The HTTP client waits for requests that a stalled Solr
+     * still holds, so it is closed by a helper thread and waited for at most {@value #CLOSE_WAIT_MILLIS} ms: a stalled
+     * Solr never blocks the shutdown of the engine (the wait that ran out is logged).
+     */
     @Override
     public void close() {
         calls.shutdownNow();
+        java.util.concurrent.atomic.AtomicReference<IOException> failed =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread closer = new Thread(
+                () -> {
+                    try {
+                        client.close();
+                    } catch (IOException e) {
+                        failed.set(e);
+                    }
+                },
+                "solr-connector-" + name + "-close");
+        closer.setDaemon(true);
+        closer.start();
         try {
-            client.close();
-        } catch (IOException e) {
+            closer.join(CLOSE_WAIT_MILLIS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SolrConnectorException("Connection '" + name + "': interrupted while closing the client", e);
+        }
+        if (closer.isAlive()) {
+            LOG.warn(
+                    "Solr connection '{}': the HTTP client did not stop within {} ms, a stalled call still holds it;"
+                            + " it ends with that call",
+                    name,
+                    CLOSE_WAIT_MILLIS);
+        }
+        IOException e = failed.get();
+        if (e != null) {
             throw new SolrConnectorException("Connection '" + name + "': cannot close the client: " + e, e);
         }
     }

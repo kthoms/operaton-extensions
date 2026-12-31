@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.solr;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
@@ -38,15 +39,21 @@ public class SolrPlugin extends AbstractProcessEnginePlugin implements AutoClose
 
     private Map<String, SolrConnectionProperties> connections = new LinkedHashMap<>();
 
+    /** The registry the caller manages, or null when the plugin builds its own from the connections. */
+    private final SolrClientRegistry provided;
+
     private volatile SolrClientRegistry registry;
     private volatile boolean ownsRegistry;
     private volatile SolrOperations operations;
     private volatile String engineName;
 
-    public SolrPlugin() {}
+    public SolrPlugin() {
+        this.provided = null;
+    }
 
     /** Uses a registry managed by the caller (for example a Spring bean); the plugin never closes it. */
     public SolrPlugin(SolrClientRegistry registry) {
+        this.provided = Objects.requireNonNull(registry, "registry");
         this.registry = registry;
     }
 
@@ -61,7 +68,11 @@ public class SolrPlugin extends AbstractProcessEnginePlugin implements AutoClose
 
     @Override
     public void postInit(ProcessEngineConfigurationImpl configuration) {
-        if (registry == null) {
+        // a second postInit on this instance (an engine rebuilt with the same plugin) starts from a released state
+        close();
+        if (provided != null) {
+            registry = provided;
+        } else {
             registry = new SolrClientRegistry(connections);
             ownsRegistry = true;
         }
@@ -70,23 +81,34 @@ public class SolrPlugin extends AbstractProcessEnginePlugin implements AutoClose
         try {
             SolrConnectors.register(engineName, operations);
         } catch (RuntimeException e) {
-            if (ownsRegistry) {
-                registry.close();
-            }
+            release();
             throw e;
         }
         LOG.info("Solr connector registered for process engine '{}'", engineName);
     }
 
-    /** Unregisters from the engine and releases the connections this plugin created. Idempotent. */
+    /**
+     * Unregisters from the engine and releases the connections this plugin created. Idempotent. Afterwards the
+     * plugin can be used for another engine: {@link #postInit} builds a fresh registry from the connections (a
+     * registry given to the constructor is kept, the caller owns it).
+     */
     @Override
     public void close() {
+        release();
+    }
+
+    private void release() {
         SolrOperations current = operations;
         if (current != null && engineName != null) {
             SolrConnectors.unregister(engineName, current);
         }
-        if (registry != null && ownsRegistry) {
-            registry.close();
+        SolrClientRegistry currentRegistry = registry;
+        if (currentRegistry != null && ownsRegistry) {
+            currentRegistry.close();
         }
+        registry = provided;
+        ownsRegistry = false;
+        operations = null;
+        engineName = null;
     }
 }

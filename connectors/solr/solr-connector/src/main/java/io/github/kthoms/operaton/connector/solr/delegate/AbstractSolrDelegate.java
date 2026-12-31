@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * {@code facetFields}) must be literal text: query text
  * taken from an expression (and so possibly built from user input) is refused, so process data cannot be spliced into
  * a query. Values reach the query as request parameters ({@code $name} in local parameters, e.g.
- * {@code {!term f=checksum v=$checksum}}), taken only from the {@code parameters} field (an expression returning a
+ * {@code {!term f=checksum v=$p_checksum}}), taken only from the {@code parameters} field (an expression returning a
  * map). The delegate reads no other process variable and leaves every local variable alone.
  *
  * <p>The names of the output variables are resolved before Solr is called. After {@code solr-add} was confirmed, a
@@ -108,7 +108,7 @@ abstract class AbstractSolrDelegate implements JavaDelegate {
             if (field != null && !field.isLiteralText()) {
                 throw new SolrConnectorException("Field '" + name + "' must be literal query text, not an expression."
                         + " Pass process data as request parameters in the 'parameters' field and reference them as"
-                        + " $name, e.g. {!term f=checksum v=$checksum}");
+                        + " $p_name, e.g. {!term f=checksum v=$p_checksum}");
             }
         }
 

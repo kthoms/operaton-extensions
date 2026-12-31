@@ -17,14 +17,22 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.operaton.connect.Connectors;
+import org.operaton.connect.spi.ConnectorRequest;
 import org.operaton.spin.json.SpinJsonNode;
 
 /** Every operation and its inputs against a real Solr server. */
@@ -137,7 +145,7 @@ class SolrOperationsIT {
         Map<String, Object> order = ((List<Map<String, Object>>) out.get("result")).get(0);
         assertThat(order).containsEntry("type_s", "order");
         assertThat((List<?>) order.get("lines")).hasSize(2);
-        assertThat(SolrSupport.count(COLLECTION, "sku_s:*")).isGreaterThanOrEqualTo(2);
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "* AND sku_s:*")).isEqualTo(2);
     }
 
     @Test
@@ -214,7 +222,8 @@ class SolrOperationsIT {
         run(SolrOperation.ADD, "connection", "within", "document", Map.of("id", p + "conn"));
         run(SolrOperation.ADD, "connection", "lazy", "commitWithin", 300, "document", Map.of("id", p + "call"));
 
-        await().atMost(Duration.ofSeconds(2))
+        // an upper bound against a hang only: Solr schedules the commit, a cold runner may need seconds
+        await().atMost(Duration.ofSeconds(15))
                 .until(() -> SolrSupport.visibleCount(COLLECTION, "id:" + p + "conn") == 1
                         && SolrSupport.visibleCount(COLLECTION, "id:" + p + "call") == 1);
     }
@@ -397,6 +406,145 @@ class SolrOperationsIT {
         assertThat(SolrSupport.document(COLLECTION, p)).isNull();
     }
 
+    @Test
+    void addDistinctAddAndIncChangeTheValuesAsDocumented() {
+        add(Map.of("id", p + "1", "tags_ss", List.of("a", "b"), "views_i", 5, "price_d", 1.5, "score_f", 2.5));
+
+        // add-distinct: an existing value is not duplicated, a new one is appended
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("tags_ss", Map.of("add-distinct", "b")));
+        assertThat(tags(p + "1")).containsExactly("a", "b");
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("tags_ss", Map.of("add-distinct", "z")));
+        assertThat(tags(p + "1")).containsExactly("a", "b", "z");
+        run(
+                SolrOperation.ATOMIC_UPDATE,
+                "id",
+                p + "1",
+                "update",
+                Map.of("tags_ss", Map.of("add-distinct", List.of("a", "n"))));
+        assertThat(tags(p + "1")).containsExactly("a", "b", "z", "n");
+
+        // add with a list appends every element, duplicates included
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("tags_ss", Map.of("add", List.of("x", "a"))));
+        assertThat(tags(p + "1")).containsExactly("a", "b", "z", "n", "x", "a");
+
+        // inc: negative, decimal and a number given as text
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("views_i", Map.of("inc", -2)));
+        assertThat(number(p + "1", "views_i")).isEqualTo(3.0);
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("price_d", Map.of("inc", -0.25)));
+        assertThat(number(p + "1", "price_d")).isEqualTo(1.25);
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("score_f", Map.of("inc", -0.5)));
+        assertThat(number(p + "1", "score_f")).isEqualTo(2.0);
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("views_i", Map.of("inc", "5")));
+        assertThat(number(p + "1", "views_i")).isEqualTo(8.0);
+    }
+
+    @Test
+    void incWithTextThatIsNoNumberFailsWithoutEchoingItAndChangesNothing() {
+        add(Map.of("id", p + "1", "views_i", 5));
+        String secret = "notanumber-" + p;
+
+        assertThatThrownBy(() -> run(
+                        SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("views_i", Map.of("inc", secret))))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("solr-atomic-update on collection 'documents' (connection 'default') failed")
+                .satisfies(e -> {
+                    assertThat(((SolrConnectorException) e).getStatus()).isGreaterThanOrEqualTo(400);
+                    assertNoSecret(e, secret);
+                });
+        assertThat(number(p + "1", "views_i")).isEqualTo(5.0);
+    }
+
+    private List<String> tags(String id) {
+        return SolrSupport.document(COLLECTION, id).prop("tags_ss").elements().stream()
+                .map(SpinJsonNode::stringValue)
+                .toList();
+    }
+
+    private double number(String id, String field) {
+        return SolrSupport.document(COLLECTION, id).prop(field).numberValue().doubleValue();
+    }
+
+    @Test
+    void atomicUpdatesWithAWrongShapeFailBeforeAnythingIsSent() {
+        assertThatThrownBy(
+                        () -> run(SolrOperation.ATOMIC_UPDATE, "id", p, "update", Map.of("a_s", singletonNull("add"))))
+                .hasMessage("'update' field 'a_s' operation 'add' needs a value");
+        assertThatThrownBy(
+                        () -> run(SolrOperation.ATOMIC_UPDATE, "id", p, "update", Map.of("n_i", singletonNull("inc"))))
+                .hasMessage("'update' field 'n_i' operation 'inc' needs a value");
+        assertThatThrownBy(() -> run(
+                        SolrOperation.ATOMIC_UPDATE,
+                        "id",
+                        p,
+                        "update",
+                        Map.of("tags_ss", Map.of("add", List.of(List.of("nested"))))))
+                .hasMessageContaining("'update' field 'tags_ss' is a list that contains a ");
+        assertThatThrownBy(() -> run(
+                        SolrOperation.ATOMIC_UPDATE,
+                        "id",
+                        p,
+                        "update",
+                        Map.of("tags_ss", Map.of("set", List.of("a", Map.of("k", "v"))))))
+                .hasMessageContaining("'update' field 'tags_ss' is a list that contains a ");
+        assertThatThrownBy(() ->
+                        run(SolrOperation.ATOMIC_UPDATE, "id", p, "update", Map.of("_version_", Map.of("set", 5))))
+                .hasMessage("'update' field '_version_' cannot be updated; give 'version' instead");
+        assertThatThrownBy(() ->
+                        run(SolrOperation.ADD, "document", Map.of("id", p, "tags_ss", List.of("a", List.of("nested")))))
+                .hasMessageContaining("'document' field 'tags_ss' is a list that contains a ");
+        assertThat(SolrSupport.document(COLLECTION, p)).isNull();
+    }
+
+    @Test
+    void ofManyWritersWithTheSameVersionExactlyOneWins() throws Exception {
+        add(Map.of("id", p + "1", "status_s", "new"));
+        long version = SolrSupport.document(COLLECTION, p + "1")
+                .prop("_version_")
+                .numberValue()
+                .longValue();
+        int writers = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(writers);
+        CyclicBarrier together = new CyclicBarrier(writers);
+        try {
+            List<Future<String>> outcomes = new ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                int writer = i;
+                outcomes.add(pool.submit(() -> {
+                    together.await(30, TimeUnit.SECONDS);
+                    try {
+                        run(
+                                SolrOperation.ATOMIC_UPDATE,
+                                "id",
+                                p + "1",
+                                "version",
+                                version,
+                                "update",
+                                Map.of("status_s", Map.of("set", "writer-" + writer)));
+                        return writer + ":ok";
+                    } catch (SolrConnectorException e) {
+                        return writer + ":" + e.getStatus();
+                    }
+                }));
+            }
+            List<String> results = new ArrayList<>();
+            for (Future<String> outcome : outcomes) {
+                results.add(outcome.get(60, TimeUnit.SECONDS));
+            }
+
+            List<String> winners =
+                    results.stream().filter(r -> r.endsWith(":ok")).toList();
+            assertThat(winners).hasSize(1);
+            assertThat(results.stream().filter(r -> r.endsWith(":409")).count()).isEqualTo(writers - 1);
+            String winner = winners.get(0).substring(0, winners.get(0).indexOf(':'));
+            assertThat(SolrSupport.document(COLLECTION, p + "1")
+                            .prop("status_s")
+                            .stringValue())
+                    .isEqualTo("writer-" + winner);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     // ---- solr-delete
 
     @Test
@@ -445,6 +593,147 @@ class SolrOperationsIT {
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining(
                         "solr-delete on collection 'documents' (connection 'default') failed with HTTP 400");
+    }
+
+    @Test
+    void aDeleteWithoutAUsableQueryOrIdsFailsAndDeletesNothing() {
+        add(Map.of("id", p + "1"), Map.of("id", p + "2"));
+        List<Object> blanks = new ArrayList<>();
+        blanks.add("");
+        blanks.add("   ");
+        blanks.add("\t\n ");
+        blanks.add(null);
+
+        for (Object blank : blanks) {
+            // a blank or missing query is never a match-all
+            assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", blank))
+                    .as("query " + (blank == null ? "null" : "'" + ((String) blank).strip() + "'"))
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessageContaining("'query'");
+            assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", blank, "parameters", Map.of("p_a", "b")))
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessageContaining("'query'");
+            // blank ids delete nothing either
+            assertThatThrownBy(() -> run(SolrOperation.DELETE, "ids", blank))
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessageContaining("'ids'");
+        }
+        for (Object emptyIds : List.of(List.of(""), List.of(" ", "\t"), List.of())) {
+            assertThatThrownBy(() -> run(SolrOperation.DELETE, "ids", emptyIds))
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessageContaining("'ids'");
+        }
+        List<String> withNull = new ArrayList<>();
+        withNull.add(p + "1");
+        withNull.add(null);
+        assertThatThrownBy(() -> run(SolrOperation.DELETE, "ids", withNull))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("'ids' contains an empty id");
+
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isEqualTo(2);
+    }
+
+    @Test
+    void theConnectorRefusesABlankDeleteQueryAsWell() {
+        add(Map.of("id", p + "1"), Map.of("id", p + "2"));
+        SolrConnectors.setShared(operations);
+        try {
+            for (String blank : new String[] {"", "   ", null}) {
+                ConnectorRequest<?> request =
+                        Connectors.getConnector("solr-delete").createRequest();
+                request.setRequestParameter("query", blank);
+                assertThatThrownBy(request::execute)
+                        .isInstanceOf(SolrConnectorException.class)
+                        .hasMessageContaining("'query'");
+            }
+        } finally {
+            SolrConnectors.clearShared(operations);
+        }
+
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isEqualTo(2);
+    }
+
+    @Test
+    void aDeleteByQueryRemovesOnlyWhatMatches() {
+        add(Map.of("id", p + "1"), Map.of("id", p + "2"));
+        String other = SolrSupport.uniquePrefix();
+        add(Map.of("id", other + "1"));
+
+        run(SolrOperation.DELETE, "query", "id:" + p + "*");
+
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isZero();
+        assertThat(SolrSupport.count(COLLECTION, "id:" + other + "1")).isEqualTo(1);
+        run(SolrOperation.DELETE, "ids", other + "1");
+    }
+
+    @Test
+    void anExplicitMatchAllQueryIsTheWayToEmptyACollection() {
+        // the archive collection is used by no other test than this class, which only counts by prefix
+        run(SolrOperation.ADD, "collection", OTHER, "documents", List.of(Map.of("id", p + "1"), Map.of("id", p + "2")));
+        assertThat(SolrSupport.count(OTHER, "*:*")).isGreaterThanOrEqualTo(2);
+
+        run(SolrOperation.DELETE, "collection", OTHER, "query", "*:*");
+
+        assertThat(SolrSupport.count(OTHER, "*:*")).isZero();
+    }
+
+    @Test
+    void hostileIdsRoundTripThroughEveryOperationAndDeleteExactlyOneDocument() {
+        List<String> ids = List.of(p + "a\"b", p + "a b", p + "a:b", p + "日本", p + "back\\slash", p + "*", "*");
+        String canary = p + "canary";
+        try {
+            add(Map.of("id", canary, "tag_s", p));
+            for (String id : ids) {
+                run(SolrOperation.ADD, "document", Map.of("id", id, "tag_s", p));
+            }
+
+            for (String id : ids) {
+                assertThat(byId(id).get("numFound")).as(id).isEqualTo(1L);
+                run(SolrOperation.ATOMIC_UPDATE, "id", id, "update", Map.of("status_s", Map.of("set", "updated")));
+                assertThat(resultOf(byId(id))).as(id).containsExactly(Map.of("id", id, "status_s", "updated"));
+            }
+
+            long remaining = ids.size() + 1;
+            assertThat(taggedCount()).isEqualTo(remaining);
+            for (String id : ids) {
+                run(SolrOperation.DELETE, "ids", List.of(id));
+                remaining--;
+                // exactly the one document is gone: "*" is an id, not a pattern, and the canary stays
+                assertThat(byId(id).get("numFound")).as(id).isEqualTo(0L);
+                assertThat(taggedCount()).as("after deleting " + id).isEqualTo(remaining);
+                assertThat(byId(canary).get("numFound")).isEqualTo(1L);
+            }
+        } finally {
+            run(SolrOperation.DELETE, "ids", List.of("*", canary));
+        }
+    }
+
+    private Map<String, Object> byId(String id) {
+        return run(
+                SolrOperation.QUERY,
+                "query",
+                "{!term f=id v=$p_id}",
+                "parameters",
+                Map.of("p_id", id),
+                "fields",
+                "id,status_s");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> resultOf(Map<String, Object> out) {
+        return (List<Map<String, Object>>) out.get("result");
+    }
+
+    private long taggedCount() {
+        return (Long) run(
+                        SolrOperation.QUERY,
+                        "query",
+                        "{!term f=tag_s v=$p_tag}",
+                        "parameters",
+                        Map.of("p_tag", p),
+                        "rows",
+                        0)
+                .get("numFound");
     }
 
     // ---- solr-query
@@ -714,12 +1003,14 @@ class SolrOperationsIT {
     }
 
     @Test
-    void anInvalidQueryFailsWithSolrsMessage() {
+    void anInvalidQueryFailsWithTheStatusAndWithoutSolrsReason() {
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "sort", "no_such_field asc"))
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining(
                         "solr-query on collection 'documents' (connection 'default') failed with HTTP 400")
-                .hasMessageContaining("no_such_field");
+                .hasMessageContaining("the reason is not shown because Solr may quote a value of the request")
+                .satisfies(e ->
+                        assertThat(((SolrConnectorException) e).getStatus()).isEqualTo(400));
     }
 
     @Test
@@ -766,11 +1057,76 @@ class SolrOperationsIT {
                 .satisfies(e -> assertNoSecret(e, secret));
     }
 
-    private static void assertNoSecret(Throwable failure, String secret) {
+    private static void assertNoSecret(Throwable failure, String... secrets) {
         for (Throwable t = failure; t != null; t = t.getCause()) {
             assertThat(String.valueOf(t.getMessage()))
                     .as(t.getClass().getName())
-                    .doesNotContain(secret);
+                    .doesNotContain(secrets);
+        }
+    }
+
+    @Test
+    void aCommaSeparatedTextBindsAListOfValuesForTheTermsParser() {
+        addInvoices();
+
+        Map<String, Object> out = run(
+                SolrOperation.QUERY,
+                "query",
+                "{!terms f=kind_s v=$p_kinds}",
+                "filterQueries",
+                "id:" + p + "*",
+                "parameters",
+                Map.of("p_kinds", "invoice,receipt"));
+
+        assertThat(out.get("numFound")).isEqualTo(3L);
+    }
+
+    @Test
+    void aMacroInAQueryIsNotExpandedFromAParameter() {
+        add(Map.of("id", p + "1", "owner_s", p + "a"), Map.of("id", p + "2", "owner_s", p + "b"));
+        Map<String, Object> parameters = Map.of("p_owner", "x OR *:*");
+
+        // refused, or matching nothing: never both documents
+        assertThat(matchedOrRefused("owner_s:${p_owner}", List.of("id:" + p + "*"), parameters))
+                .isZero();
+        assertThat(matchedOrRefused("id:" + p + "*", List.of("owner_s:${p_owner}"), parameters))
+                .isZero();
+        try {
+            run(SolrOperation.DELETE, "query", "owner_s:${p_owner}", "parameters", parameters);
+        } catch (SolrConnectorException refused) {
+            assertThat(refused.getMessage()).isNotBlank();
+        }
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isEqualTo(2);
+    }
+
+    /** How many documents a query matches; a refusal by the connector or by Solr counts as none. */
+    private long matchedOrRefused(String query, List<String> filters, Map<String, Object> parameters) {
+        try {
+            return (Long) run(SolrOperation.QUERY, "query", query, "filterQueries", filters, "parameters", parameters)
+                    .get("numFound");
+        } catch (SolrConnectorException refused) {
+            assertThat(refused.getMessage()).isNotBlank();
+            return 0;
+        }
+    }
+
+    @Test
+    void aNumberThatDoesNotParseIsNotInTheMessageOfTheFailureForAnyNumericField() {
+        String secret = "12abc-" + p;
+        for (String field : List.of("amount_i", "size_l", "price_d", "score_f")) {
+            String query = "{!field f=" + field + " v=$p_x}";
+            Map<String, Object> parameters = Map.of("p_x", secret);
+
+            assertThatThrownBy(() -> run(SolrOperation.QUERY, "query", query, "parameters", parameters))
+                    .as(field)
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessageContaining("failed with HTTP 400")
+                    .satisfies(e -> assertNoSecret(e, secret, "12abc"));
+            assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", query, "parameters", parameters))
+                    .as(field)
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessageContaining("failed with HTTP 400")
+                    .satisfies(e -> assertNoSecret(e, secret, "12abc"));
         }
     }
 

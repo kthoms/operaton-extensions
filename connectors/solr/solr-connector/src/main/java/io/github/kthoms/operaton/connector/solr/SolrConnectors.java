@@ -16,7 +16,9 @@ import org.operaton.bpm.engine.impl.context.Context;
  * <p>The Operaton Connect SPI instantiates connectors through {@code ServiceLoader} and keeps them in a JVM-wide table,
  * so a connector cannot be handed its configuration. This class is the one place where that state lives: a thread-safe
  * map from process engine name to operations (filled by {@link SolrPlugin}), plus an optional shared
- * instance for calls made outside any engine command (never used for an engine that has no registration).
+ * instance for calls made outside any engine command. {@link SolrPlugin} never sets the shared instance: only a
+ * caller that wants Java calls outside an engine command calls {@link #setShared} (and {@link #clearShared}); it is
+ * never used for an engine that has no registration.
  */
 public final class SolrConnectors {
 

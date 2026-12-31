@@ -5,7 +5,7 @@ Index, atomically update, delete and query documents in Apache Solr collections 
 A process stores the metadata of a document, an order or a ticket as a searchable Solr document, changes single fields
 of it later, removes documents, and runs a query with filters, fields, sorting and facets whose hits, total and
 facet counts become process variables. For process developers and operators of Operaton engines that already run a
-Solr server or a SolrCloud cluster.
+Solr server or a SolrCloud cluster (SolrCloud: untested, see [Compatibility](#compatibility)).
 
 ## When to use
 
@@ -65,11 +65,16 @@ Plain engine:
 ```
 
 You also need the Operaton Connect plugin (`operaton-engine-plugin-connect`); `resultAs: json` additionally needs the
-Spin JSON plugin and the Jackson data format. The connector talks to Solr with SolrJ (`org.apache.solr:solr-solrj`
+Spin JSON plugin and the Jackson data format (`operaton-spin-dataformat-json-jackson`; without Spin on the classpath
+the call fails with a `SolrConnectorException` that says so). The connector talks to Solr with SolrJ (`org.apache.solr:solr-solrj`
 10.1, Apache-2.0) over the JDK's HTTP client (`HttpJdkSolrClient`, javabin format) and brings, besides it, only
 `solr-api` (Apache-2.0). SolrJ's Jackson libraries, `jcl-over-slf4j`, `jakarta.ws.rs-api`,
-`swagger-annotations-jakarta` and `semver4j` are excluded: the client paths the connector uses do not need them, and
-the engine brings Jackson itself. Spring Boot 4.2 does not manage SolrJ, so the application gets the tested version.
+`swagger-annotations-jakarta` and `semver4j` are excluded. The connector's own code does not use Jackson. SolrJ needs
+it only for JSON requests and core admin answers, which the connector does not send, but **no test runs without
+Jackson**: the operaton-engine POM does not provide it, and every test classpath has it through the Spin JSON data
+format. So Jackson (`jackson-core`, `jackson-databind`, `jackson-annotations`, which the Spin data format brings) is
+needed on the classpath for `resultAs: json`; for the other operations that it is not needed is untested. If a
+`NoClassDefFoundError` for `com.fasterxml.jackson` appears, add Jackson as a dependency. Spring Boot 4.2 does not manage SolrJ, so the application gets the tested version.
 
 Register the plugin in `processEnginePlugins` (after `ConnectProcessEnginePlugin`):
 
@@ -207,7 +212,17 @@ failure to set `countVariable` is logged and does not fail the task (a retry wou
 
 `parameters` is a map of request parameters sent with the query (and with a delete by query). The query text references
 them as `$p_name` inside local parameters: `{!term f=owner_s v=$p_owner}`, `{!terms f=kind_s v=$p_kinds}`,
-`{!field f=title_t v=$p_title}`. A hostile value (`x" OR *:*`) is then just a term that matches nothing.
+`{!field f=title_t v=$p_title}`. A hostile value (`x" OR *:*`) is then just a term that matches nothing. Solr does not
+expand `${p_x}` macros in a literal query: every query is sent with `expandMacros=false`.
+
+A **list** value is sent as a multi-valued request parameter. What is verified is the form `{!terms f=kind_s v=$p_kinds}`
+with a **comma-separated text** (`invoice,receipt`): use that. Solr's `v=$p_x` dereference is expected to read a
+single value of the parameter (not verified here), so do not rely on a list in a parameter that a parser reads through
+`v=` to give several values; the tests do not cover it. `BigDecimal` values are sent as plain text (`toPlainString`).
+
+A `$` followed by a letter in query text is always read as a parameter reference (also after a backslash), and the call
+fails when `parameters` has no entry for it. A regular expression like `/foo$bar/` therefore cannot be written
+literally: separate the `$` from the letter (`/foo[$]bar/`) or give the pattern as a `p_` parameter.
 
 **Names** are an allow-list: `p_` followed by letters, digits or `_`, at most 64 characters in all (`p_owner`,
 `p_checksum`). Nothing else is accepted, so Solr never meets a parameter it interprets itself (`rows`, `shards`, `qt`,
@@ -219,7 +234,10 @@ fails before the call.
 **Use a parser that does not parse the value.** `{!term v=$p_x}`, `{!terms v=$p_x}` and `{!field v=$p_x}` treat the
 value as data. `{!lucene v=$p_x}`, `{!edismax v=$p_x}` and the default parser read the value as query syntax again, so
 a process value that reaches one of them can use all of it (`_query_:"{!join fromIndex=other ...}"`, field names,
-ranges, `*:*`): bind only values you validated there, and prefer `term`, `terms` or `field`.
+ranges, `*:*`): bind only values you validated there, and prefer `term`, `terms` or `field`. The query text of
+`query`, `filterQueries`, `facetQueries` and a delete `query` is Solr syntax: it can name any query parser through local
+parameters (`{!join}`, `{!lucene}`, `{!edismax}`, `{!frange}`, `{!func}`, ...) and its functions. Only `sort`, `fields`
+and `facetFields` are restricted to names.
 
 ### Inputs
 
@@ -278,11 +296,13 @@ Every failure is a `SolrConnectorException`: invalid inputs (the message names t
 value), a document Solr refuses (HTTP 400), a version conflict (409), a missing collection (404), authentication
 (401/403), a timeout, an unreachable server, an answer over `max-response-bytes`. `getStatus()` is the HTTP status, `0`
 when there was none. The message names the operation, the collection and the connection and never contains
-credentials. Solr's reason is shown without the values it quotes (a document value, the value of a `$p_name`
-parameter): Solr's known formats are cut after the field name (`Error adding field 'pages_i' (value and reason
-hidden)`), and a reason of an unknown format that still quotes something (`'...'`, `"..."`, `[...]`) is replaced by a
-fixed text that points to Solr's log, so a syntax error of a query shows only that Solr refused it. The cause keeps
-only Solr's exception type and status. The engine stores messages and stack traces in its history, which is why no
+credentials. Solr's reason is redacted, a value of the request (a document value, the value of a `$p_name`
+parameter, query text) is never part of the message: only three known value-free formats are shown, cut after the
+field name (`Error adding field 'pages_i' (value and reason hidden)`, `multiple values encountered for non
+multiValued field f (values hidden)`, `Invalid Date String (value hidden)`, each with the `[doc=id]` when Solr names
+one). Every other reason, also an unquoted one like `Invalid Number: 12abc`, is replaced by the fixed text "the reason
+is not shown because Solr may quote a value of the request"; the HTTP status stays and Solr's log has the reason, so a
+syntax error of a query shows only that Solr refused it. The cause keeps only Solr's exception type and status. The engine stores messages and stack traces in its history, which is why no
 value goes into either.
 
 The connector throws no BPMN error: a failed call is a failed job, so it ends as an incident once the retries are used
@@ -303,9 +323,9 @@ start.
 | Property | Default | Meaning |
 |---|---|---|
 | `operaton.extensions.connector.solr.enabled` | `true` | Whether the Spring Boot auto-configuration is active. |
-| `…connections.<name>.base-url` | required | Solr's base URL, `http(s)://host:port/solr` (standalone or any SolrCloud node). No credentials, query or fragment. |
+| `…connections.<name>.base-url` | required | Solr's base URL, `http(s)://host:port/solr` (standalone or any SolrCloud node; SolrCloud: untested, see [Compatibility](#compatibility)). No credentials, query or fragment. |
 | `…collection` | none | Collection (or core) used when a call gives none. |
-| `…allowed-collections` | empty (any) | Collections a call may name (a list, e.g. `documents,archive`); with it set, any other `collection` input fails before Solr is called, and `collection` above must be one of them. Empty allows every collection the credentials can reach. |
+| `…allowed-collections` | empty (any) | Collections a call may name (a list, e.g. `documents,archive`); with it set, any other `collection` input fails before Solr is called, and `collection` above must be one of them. With it set, the query text (`query`, `filterQueries`, `facetQueries`, the delete `query`, parameter values) is also scanned for a `fromIndex` local parameter (`{!join ... fromIndex=other}`): one that names a collection outside the list, or is a `$` reference (cannot be checked), fails before Solr is called. Empty allows every collection the credentials can reach and checks nothing. |
 | `…username`, `…password` | none | Basic authentication, sent with every request; both or neither. |
 | `…id-field` | `id` | The schema's unique key field (protected from atomic updates). |
 | `…commit` | `within` | Commit policy of writes: `none`, `within`, `soft`, `hard`. |
@@ -332,6 +352,13 @@ and its `toString` and error messages do not contain them.
 rights: a model chooses a connection by name and a collection name (checked, and limited by `allowed-collections` when
 set), never a host or a path. The collection comes from process data when the model says so: set
 `allowed-collections` when the credentials reach more collections than the process should.
+
+**`allowed-collections` is not an access-control boundary.** It limits the collection a call targets and the
+`fromIndex` of a join in query text, as a guard against mistakes (also against escaped spellings of `fromIndex`) and the known way a query reaches another
+collection. Query text is Solr syntax, and the connector does not parse it. The real control is on the Solr side: give
+the connection a Solr user with reduced rights (Solr's authorization plugin, e.g. a role that may only read the
+collections a process needs). There is no read-only switch in the connector: for a connection that must never write,
+use a Solr role that has no update permission.
 
 ### Security notes
 
@@ -372,6 +399,25 @@ fail). A collection of a SolrCloud cluster should answer through the same HTTP A
 project proves it: test your cluster (a query, an add, a delete by ids and an atomic update against a real collection)
 before relying on it, and point the base URL at a load balancer in front of the nodes for availability.
 
+**Verification limits.** TLS is verified against a local TLS stub server (trust store, host name check, mutual TLS), not
+against a real Solr with `SOLR_SSL`. The handling of `partialResults` is verified against a javabin stub that sends the
+flag, not against a real Solr answer. Solr 9.11 runs the connector's integration tests only; the starter and the
+example run against 10.1.
+
+### Internal API
+
+The connector reads the process engine configuration through `org.operaton.bpm.engine.impl.context.Context` and
+`ProcessEngineConfigurationImpl` (the engine's implementation API, as the other connectors of this repository do) to
+find the connections of the running engine. It is verified for every declared Operaton minor by the compatibility
+matrix above.
+
+### Calls and threads
+
+Each connection runs its calls on a cached thread pool of daemon threads; its size is bounded in practice by the callers
+(job executor threads, threads that call the delegates), the connector sets no cap. A call that passes
+`request-timeout` is interrupted, but a call stalled in a way that ignores the interrupt keeps its thread until it
+ends. `start` has no cap (only `rows` is capped by `max-rows`): set limits on Solr's side as well.
+
 ## Example
 
 [`example/`](example/): a document-intake process searches the index for a document with the same checksum, counts a
@@ -409,7 +455,8 @@ a `solr-query` delegate without output variable never reaches Solr); a confirmed
 engine refuses to store (the instance goes on, one warning); `allowed-collections`, the `p_` parameter allow-list, field
 and sort checks and the hiding of quoted values in table tests; the shared-engine subclass; the Spring Boot starter (property binding,
 engine startup failure, an engine IT against Solr). The 9.11 image of the second run is the property `solr9.image` in
-the extension's root `pom.xml`; `-Dsolr.image=...` puts another image into every test run.
+the extension's root `pom.xml`. `-Dsolr.image=...` changes only the default (10.1) run; `-Dsolr9.image=...` changes the
+9.11 run.
 
 Design notes and best-guess decisions:
 
@@ -428,8 +475,8 @@ Design notes and best-guess decisions:
   all six as expressions; the connector inputs cannot tell (the Connect SPI evaluates input expressions before the
   connector sees them), so pass outside data only in `parameters`.
 - Solr's reason of a refused request quotes values (`Error adding field 'pages_i'='many'`, `Invalid Date String:'x'`,
-  `multiple values encountered for non multiValued field f: [a, b]`): the connector cuts known formats after the field
-  name, replaces an unknown quoting reason by a fixed text, and keeps only the type and status of Solr's exception as
+  `multiple values encountered for non multiValued field f: [a, b]`): the connector cuts the three known formats after the
+  field name, replaces every other reason by a fixed text, and keeps only the type and status of Solr's exception as
   the cause, so document contents and parameter values do not reach the engine history (ERR-7). Field names and
   document ids stay.
 - `numFound` is a `Long` and `count` an `Integer`, as Solr reports them.
@@ -440,8 +487,9 @@ Design notes and best-guess decisions:
   instead, or put a proxy in front of Solr that terminates the other authentication (for example OIDC or SPNEGO) and
   give the connector the proxy's `https` URL with basic authentication or a client certificate for the proxy.
 - Dependencies: `solr-solrj` 10.1.0 and `solr-api` 10.1.0 (Apache-2.0). Excluded from SolrJ: its Jackson libraries
-  (used only by its JSON content writer and core-admin responses, which the connector does not use; the engine brings
-  Jackson), `jcl-over-slf4j` (would clash with Spring's commons logging bridge), and `jakarta.ws.rs-api`,
+  (used only by its JSON content writer and core-admin responses, which the connector does not use; the tests always
+  have Jackson on the classpath through the Spin JSON data format, so running without it is untested, see
+  [Installation](#installation)), `jcl-over-slf4j` (would clash with Spring's commons logging bridge), and `jakarta.ws.rs-api`,
   `swagger-annotations-jakarta` and `semver4j` (annotations and helpers of `solr-api`'s generated V2 model, unused).
 - Fresh code; nothing copied from another project, so there is no NOTICE entry.
 - Test and example credentials are throwaway: the secured test Solr's password is generated per run, the example's

@@ -12,6 +12,7 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -134,6 +135,10 @@ public final class DocumentValues {
         if (value instanceof Collection<?> list) {
             List<Object> result = new ArrayList<>(list.size());
             for (Object item : list) {
+                if (item == null) {
+                    throw new SolrConnectorException(
+                            where + " is a list that contains null; a multi-valued field" + " holds single values");
+                }
                 if (item instanceof Collection<?> || item instanceof Map<?, ?>) {
                     throw new SolrConnectorException(where + " is a list that contains a "
                             + item.getClass().getName() + "; a multi-valued field holds single values");
@@ -143,7 +148,7 @@ public final class DocumentValues {
             return result;
         }
         if (value instanceof Object[] array) {
-            return fieldValue(where, List.of(array));
+            return fieldValue(where, Arrays.asList(array));
         }
         return scalar(where, value);
     }

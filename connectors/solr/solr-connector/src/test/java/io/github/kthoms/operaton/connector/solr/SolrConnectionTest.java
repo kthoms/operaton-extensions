@@ -7,12 +7,14 @@ package io.github.kthoms.operaton.connector.solr;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.solr.internal.RedactedCause;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.apache.solr.client.solrj.request.QueryRequest;
+import org.apache.solr.common.SolrException;
 import org.junit.jupiter.api.Test;
 
 /** The validation of a connection's settings; nothing here talks to a server. */
@@ -234,17 +236,25 @@ class SolrConnectionTest {
             // a format that is not known but quotes something
             {
                 "Cannot parse 'owner_s:(secret': Encountered \"<EOF>\"",
-                "Solr's reason is hidden because it may quote values; see Solr's log"
+                "the reason is not shown because Solr may quote a value of the request"
             },
-            {"For input string: \"secret\"", "Solr's reason is hidden because it may quote values; see Solr's log"},
-            {"bad value [secret]", "Solr's reason is hidden because it may quote values; see Solr's log"},
+            {"For input string: \"secret\"", "the reason is not shown because Solr may quote a value of the request"},
+            {"bad value [secret]", "the reason is not shown because Solr may quote a value of the request"},
             {
                 "ERROR: [doc=D1] bad value 'secret'",
-                "[doc=D1] Solr's reason is hidden because it may quote values; see Solr's log"
+                "[doc=D1] the reason is not shown because Solr may quote a value of the request"
             },
-            // nothing quoted: stays
-            {"version conflict for D1 expected=5 actual=6", "version conflict for D1 expected=5 actual=6"},
-            {"sort param field can't be found: no_such_field", "sort param field can't be found: no_such_field"},
+            // only the three known formats are shown (cut after the name); every other reason is hidden, also one
+            // without a quote that echoes a value
+            {
+                "version conflict for D1 expected=5 actual=6",
+                "the reason is not shown because Solr may quote a value of the request"
+            },
+            {
+                "sort param field can't be found: no_such_field",
+                "the reason is not shown because Solr may quote a value of the request"
+            },
+            {"Invalid Number: 12abc", "the reason is not shown because Solr may quote a value of the request"},
         };
         for (String[] c : cases) {
             assertThat(SolrConnection.hideValues(c[0])).as(c[0]).isEqualTo(c[1]);
@@ -259,6 +269,50 @@ class SolrConnectionTest {
         c.close();
         assertThatThrownBy(() -> c.call("solr-query", "documents", new QueryRequest(), false))
                 .isInstanceOf(SolrConnectorException.class)
-                .hasMessageContaining("solr-query on collection 'documents' (connection 'c') failed");
+                .hasMessage("solr-query on collection 'documents' (connection 'c') failed: the connection is closed");
+    }
+
+    /** Solr's reasons without a quote that still echo a value (a number that does not parse). */
+    @Test
+    void anUnquotedReasonThatEchoesAValueIsHidden() {
+        for (String reason : List.of("Invalid Number: 12abc", "ERROR: [doc=D1] Invalid Number: 12abc")) {
+            assertThat(SolrConnection.hideValues(reason)).as(reason).doesNotContain("12abc", "Invalid Number: 12abc");
+        }
+        // the document id stays, it is what an operator needs
+        assertThat(SolrConnection.hideValues("ERROR: [doc=D1] Invalid Number: 12abc"))
+                .startsWith("[doc=D1] ");
+    }
+
+    @Test
+    void theKnownFormatsKeepTheFieldNameAndTheDocumentIdOnly() {
+        assertThat(SolrConnection.hideValues("ERROR: [doc=D1] Error adding field 'amount_i'='12abc' msg=bad"))
+                .isEqualTo("[doc=D1] Error adding field 'amount_i' (value and reason hidden)");
+        assertThat(SolrConnection.hideValues("multiple values encountered for non multiValued field title_s: [x, y]"))
+                .isEqualTo("multiple values encountered for non multiValued field title_s (values hidden)");
+        assertThat(SolrConnection.hideValues("Invalid Date String:'12abc'"))
+                .isEqualTo("Invalid Date String (value hidden)");
+        // a reason of another format keeps the document id for the operator, nothing else
+        assertThat(SolrConnection.hideValues("ERROR: [doc=D1] version conflict for D1 expected=5 actual=6"))
+                .startsWith("[doc=D1] the reason is not shown")
+                .doesNotContain("expected=5");
+    }
+
+    @Test
+    void aRedactedCauseKeepsTheClassTheStatusAndTheStackButNoMessage() {
+        SolrException root = new SolrException(SolrException.ErrorCode.BAD_REQUEST, "Invalid Number: 12abc");
+        Exception wrapped = new Exception("outer says 12abc", root);
+
+        RedactedCause redacted = new RedactedCause(wrapped);
+
+        assertThat(redacted).hasMessage("java.lang.Exception");
+        assertThat(redacted.getStackTrace()).isEqualTo(wrapped.getStackTrace());
+        assertThat(redacted.getCause())
+                .isInstanceOf(RedactedCause.class)
+                .hasMessage("org.apache.solr.common.SolrException (HTTP 400)")
+                .hasNoCause();
+        assertThat(redacted.getCause().getStackTrace()).isEqualTo(root.getStackTrace());
+        for (Throwable t = redacted; t != null; t = t.getCause()) {
+            assertThat(String.valueOf(t.getMessage())).doesNotContain("12abc");
+        }
     }
 }

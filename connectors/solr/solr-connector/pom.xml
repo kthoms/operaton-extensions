@@ -22,9 +22,10 @@
   <dependencies>
     <!-- SolrJ (Apache-2.0) with its JDK HTTP client (HttpJdkSolrClient) and javabin: no HTTP library of its own.
          Excluded: Jackson (SolrJ needs it only for JSON requests and core admin answers, which the connector does
-         not send; the engine brings its own Jackson), jcl-over-slf4j (would clash with commons-logging in the host
+         not send; the connector's own code does not use Jackson, but no test runs without it: the test classpath has it
+         through the Spin JSON data format, so running without Jackson is untested; resultAs=json needs it), jcl-over-slf4j (would clash with commons-logging in the host
          application) and the runtime dependencies of solr-api that only its V2 API model uses (JAX-RS API,
-         Swagger annotations, semver4j). The integration tests run every operation without them. -->
+         Swagger annotations, semver4j). -->
     <dependency>
       <groupId>org.apache.solr</groupId>
       <artifactId>solr-solrj</artifactId>

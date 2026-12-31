@@ -40,7 +40,7 @@ class StarterEngineIT {
     @Container
     @SuppressWarnings("resource")
     static GenericContainer<?> solr = new GenericContainer<>(
-                    // the build runs every Solr line it claims: -Dsolr.image picks the image
+                    // the starter runs the default Solr image (10.1) only; -Dsolr.image picks another one
                     System.getProperty("solr.image", "solr:10.1.0-slim"))
             .withExposedPorts(8983)
             .withEnv("SOLR_ULIMIT_CHECKS", "false")
