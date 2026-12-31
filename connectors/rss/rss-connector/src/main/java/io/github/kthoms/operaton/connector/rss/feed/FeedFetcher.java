@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
  * addresses refused, a deadline for the whole exchange, a size cap, a conditional GET with {@code If-None-Match} and
  * {@code If-Modified-Since}. Thread-safe.
  */
-final class FeedFetcher {
+final class FeedFetcher implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(FeedFetcher.class);
 
@@ -149,5 +149,14 @@ final class FeedFetcher {
                             .formatted(HostPolicy.clean(host), e.getMessage()),
                     e);
         }
+    }
+
+    @Override
+    public void close() {
+        http.close();
+    }
+
+    boolean isClosed() {
+        return http.isClosed();
     }
 }

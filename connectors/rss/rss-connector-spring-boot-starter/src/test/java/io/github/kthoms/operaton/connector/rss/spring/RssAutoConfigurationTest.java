@@ -95,6 +95,21 @@ class RssAutoConfigurationTest {
                 .run(context -> assertThat(context.getBean("rss")).isEqualTo("mine"));
     }
 
+    @Test
+    void closingTheContextClosesThePluginAndItsService() {
+        FeedService[] service = new FeedService[1];
+        RssPlugin[] plugin = new RssPlugin[1];
+        runner.run(context -> {
+            service[0] = context.getBean(FeedService.class);
+            plugin[0] = context.getBean(RssPlugin.class);
+            assertThat(service[0].isClosed()).isFalse();
+        });
+        assertThat(service[0].isClosed()).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(plugin[0]::getService)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("The RSS connector plugin is closed");
+    }
+
     @Configuration(proxyBeanMethods = false)
     static class UserPluginConfiguration {
 

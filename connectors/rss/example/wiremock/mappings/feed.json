@@ -1,6 +1,9 @@
 {
   "mappings": [
     {
+      "name": "first edition of the feed",
+      "scenarioName": "regulator",
+      "requiredScenarioState": "Started",
       "priority": 5,
       "request": { "method": "GET", "url": "/notices/feed.xml" },
       "response": {
@@ -14,6 +17,9 @@
       }
     },
     {
+      "name": "first edition unchanged",
+      "scenarioName": "regulator",
+      "requiredScenarioState": "Started",
       "priority": 1,
       "request": {
         "method": "GET",
@@ -21,6 +27,42 @@
         "headers": { "If-None-Match": { "equalTo": "\"notices-v1\"" } }
       },
       "response": { "status": 304, "headers": { "ETag": "\"notices-v1\"" } }
+    },
+    {
+      "name": "second edition of the feed: one notice more",
+      "scenarioName": "regulator",
+      "requiredScenarioState": "second-edition",
+      "priority": 5,
+      "request": { "method": "GET", "url": "/notices/feed.xml" },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/rss+xml; charset=utf-8",
+          "ETag": "\"notices-v2\"",
+          "Last-Modified": "Wed, 04 Mar 2026 10:15:00 GMT"
+        },
+        "bodyFileName": "notices-v2.xml"
+      }
+    },
+    {
+      "name": "second edition unchanged",
+      "scenarioName": "regulator",
+      "requiredScenarioState": "second-edition",
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "url": "/notices/feed.xml",
+        "headers": { "If-None-Match": { "equalTo": "\"notices-v2\"" } }
+      },
+      "response": { "status": 304, "headers": { "ETag": "\"notices-v2\"" } }
+    },
+    {
+      "name": "the regulator's web server is down",
+      "scenarioName": "regulator",
+      "requiredScenarioState": "outage",
+      "priority": 1,
+      "request": { "method": "GET", "url": "/notices/feed.xml" },
+      "response": { "status": 503, "headers": { "Retry-After": "60" } }
     }
   ]
 }

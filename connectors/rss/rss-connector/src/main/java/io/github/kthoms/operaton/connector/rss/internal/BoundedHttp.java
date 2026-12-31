@@ -15,17 +15,25 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * One HTTP exchange with a connect timeout, a deadline for the whole exchange (headers and body) and a cap on the body
  * size; redirects are never followed here. Adapted from the HTTP helper of the iCalendar connector of this repository
  * (self-contained extensions share no code). Thread-safe: the {@link HttpClient} is. Not API.
+ *
+ * <p>The client runs on an executor of daemon threads that this object owns; {@link #close()} shuts it down (aborting
+ * an exchange still running), after which the object refuses new exchanges. Closing is idempotent.
  */
-public final class BoundedHttp {
+public final class BoundedHttp implements AutoCloseable {
+
+    private static final AtomicInteger THREADS = new AtomicInteger();
 
     /**
      * A completed exchange: status, the {@code Location}, {@code ETag}, {@code Last-Modified} and {@code Content-Type}
@@ -34,10 +42,18 @@ public final class BoundedHttp {
     public record Response(
             int status, String location, String etag, String lastModified, String contentType, byte[] body) {}
 
+    private final ExecutorService executor;
     private final HttpClient client;
+    private volatile boolean closed;
 
     public BoundedHttp(Duration connectTimeout) {
+        this.executor = Executors.newCachedThreadPool(task -> {
+            Thread thread = new Thread(task, "operaton-rss-http-" + THREADS.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
         this.client = HttpClient.newBuilder()
+                .executor(executor)
                 // HTTP/1.1 only: a feed download is one plain GET, and the h2c upgrade the client would offer on
                 // plain http is answered inconsistently by some servers
                 .version(HttpClient.Version.HTTP_1_1)
@@ -56,6 +72,9 @@ public final class BoundedHttp {
      */
     public Response exchange(
             HttpRequest request, String host, long maxBodyBytes, Duration deadline, Duration configuredTimeout) {
+        if (closed) {
+            throw new IllegalStateException("The HTTP client of the RSS connector is closed");
+        }
         AtomicReference<BoundedSubscriber> subscriber = new AtomicReference<>();
         CompletableFuture<HttpResponse<byte[]>> future = client.sendAsync(request, info -> {
             BoundedSubscriber bounded = new BoundedSubscriber(maxBodyBytes);
@@ -171,5 +190,21 @@ public final class BoundedHttp {
         public void onComplete() {
             result.complete(out.toByteArray());
         }
+    }
+
+    /** Shuts the executor of the client down; an exchange still running is aborted. Idempotent. */
+    @Override
+    public void close() {
+        closed = true;
+        executor.shutdownNow();
+    }
+
+    /**
+     * Whether {@link #close()} was called.
+     *
+     * @return {@code true} once closed
+     */
+    public boolean isClosed() {
+        return closed;
     }
 }

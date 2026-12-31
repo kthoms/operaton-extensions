@@ -4,10 +4,8 @@
  */
 package io.github.kthoms.operaton.connector.rss.example;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,6 +90,7 @@ class RegulatoryWatchIT {
     @BeforeEach
     void startFromScratch() {
         FEEDS.resetToDefaultMappings();
+        FEEDS.resetScenarios();
         FEEDS.resetRequests();
         runtimeService
                 .createProcessInstanceQuery()
@@ -199,7 +198,7 @@ class RegulatoryWatchIT {
 
     @Test
     void aFeedServerThatIsDownFailsThePollAndStartsNoReview() {
-        FEEDS.stubFor(get(urlEqualTo(FEED)).atPriority(1).willReturn(aResponse().withStatus(503)));
+        regulatorState("outage");
         String timerId = pollTimer().getId();
 
         assertThatThrownBy(() -> managementService.executeJob(timerId))
@@ -219,7 +218,7 @@ class RegulatoryWatchIT {
                 .isZero();
 
         // the server is back: the retry reads every notice, as the first poll would have
-        FEEDS.resetToDefaultMappings();
+        regulatorState("Started");
         managementService.executeJob(timerId);
         assertThat(reviewedNotices()).hasSize(3);
     }
@@ -240,16 +239,11 @@ class RegulatoryWatchIT {
     }
 
     private static void publishSecondEdition() {
-        // both stubs share the top priority with the 304 of the mappings: among equals the newest stub wins
-        FEEDS.stubFor(get(urlEqualTo(FEED))
-                .atPriority(1)
-                .willReturn(aResponse()
-                        .withHeader("Content-Type", "application/rss+xml; charset=utf-8")
-                        .withHeader("ETag", "\"notices-v2\"")
-                        .withBodyFile("notices-v2.xml")));
-        FEEDS.stubFor(get(urlEqualTo(FEED))
-                .atPriority(1)
-                .withHeader("If-None-Match", equalTo("\"notices-v2\""))
-                .willReturn(aResponse().withStatus(304).withHeader("ETag", "\"notices-v2\"")));
+        regulatorState("second-edition");
+    }
+
+    /** Switches the shipped mappings of compose.yaml's feed server (scenario "regulator") to another state. */
+    private static void regulatorState(String state) {
+        FEEDS.setScenarioState("regulator", state);
     }
 }

@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory;
  * marker. The engine-independent API that the {@code rss-fetch} connector and the {@code rss} delegate use; usable
  * from plain Java too. Thread-safe and immutable: one instance serves every job executor thread.
  */
-public final class FeedService {
+public final class FeedService implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(FeedService.class);
 
@@ -67,6 +67,9 @@ public final class FeedService {
      */
     public FetchResult fetch(FetchRequest request) {
         Objects.requireNonNull(request, "request");
+        if (fetcher.isClosed()) {
+            throw new IllegalStateException("The feed service is closed: its plugin or owner closed it");
+        }
         if (request.maxResults() != null && request.maxResults() > settings.maxEntries()) {
             throw new RssConnectorException("Parameter 'maxResults' must be at most %d (maxEntries), was %d"
                     .formatted(settings.maxEntries(), request.maxResults()));
@@ -116,5 +119,23 @@ public final class FeedService {
                 feed.title(),
                 feed.link(),
                 feed.type());
+    }
+
+    /**
+     * Releases the HTTP client of this service (its executor threads); a download still running is aborted and a
+     * later {@link #fetch} fails with an {@link IllegalStateException}. Idempotent.
+     */
+    @Override
+    public void close() {
+        fetcher.close();
+    }
+
+    /**
+     * Whether {@link #close()} was called.
+     *
+     * @return {@code true} once closed
+     */
+    public boolean isClosed() {
+        return fetcher.isClosed();
     }
 }

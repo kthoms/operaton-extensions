@@ -39,10 +39,13 @@ import org.slf4j.LoggerFactory;
  * (the connector has no secrets). The configuration is validated when the service is first requested, which
  * {@code preInit} does: an invalid value stops the engine from starting. The configuration is frozen from then on: a
  * setter called after the service was created throws an {@link IllegalStateException}. Thread-safe after
- * configuration. The plugin holds no resource that needs closing: the HTTP client of the downloads has no threads of
- * its own beyond the JDK's daemon threads.
+ * configuration.
+ *
+ * <p>The plugin owns the {@link FeedService} it creates, and with it the executor threads of the HTTP client: {@link
+ * #close()} it after the engine (the Spring Boot starter does so; a plain engine has no hook for it, the threads are
+ * daemon threads). A closed plugin refuses use; closing is idempotent.
  */
-public class RssPlugin extends AbstractProcessEnginePlugin {
+public class RssPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "rss";
@@ -60,6 +63,7 @@ public class RssPlugin extends AbstractProcessEnginePlugin {
 
     private FeedService service;
     private RssDelegate delegate;
+    private boolean closed;
 
     /**
      * The largest feed that is read, in bytes; default 5 MiB, 1 byte to 256 MiB.
@@ -154,8 +158,10 @@ public class RssPlugin extends AbstractProcessEnginePlugin {
      * @return the service
      * @throws RssConnectorException when a setting is invalid (the plugin stays unfrozen, so the configuration can be
      *     corrected)
+     * @throws IllegalStateException when the plugin is {@link #close() closed}
      */
     public synchronized FeedService getService() {
+        checkNotClosed();
         if (service == null) {
             service = new FeedService(new Settings(
                     maxFeedBytes,
@@ -178,6 +184,7 @@ public class RssPlugin extends AbstractProcessEnginePlugin {
      * @return the delegate
      */
     public synchronized RssDelegate getDelegate() {
+        checkNotClosed();
         if (delegate == null) {
             delegate = new RssDelegate(getService());
         }
@@ -209,6 +216,29 @@ public class RssPlugin extends AbstractProcessEnginePlugin {
     public void postProcessEngineBuild(ProcessEngine processEngine) {
         if (!ConnectSupport.available()) {
             LOG.info("Operaton Connect is not on the class path: the {} connector is not available", RssConnector.ID);
+        }
+    }
+
+    /**
+     * Closes the service this plugin created (the executor threads of its HTTP client); a download still running is
+     * aborted. A closed plugin refuses {@link #getService()} and {@link #getDelegate()}, and the delegate it handed out
+     * refuses calls. Idempotent.
+     */
+    @Override
+    public void close() {
+        FeedService toClose;
+        synchronized (this) {
+            closed = true;
+            toClose = service;
+        }
+        if (toClose != null) {
+            toClose.close();
+        }
+    }
+
+    private void checkNotClosed() {
+        if (closed) {
+            throw new IllegalStateException("The RSS connector plugin is closed");
         }
     }
 

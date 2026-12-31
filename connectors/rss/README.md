@@ -8,6 +8,8 @@ Fetch RSS and Atom feeds in BPMN processes and return the entries newer than a m
 - A process reads a feed **on a schedule without downloading it again and again**: the connector sends the `ETag` and `Last-Modified` of the last poll (`If-None-Match`, `If-Modified-Since`), and a server that has nothing new answers `304 Not Modified`, which the connector returns as `notModified = true` with no entries.
 - The feed is **RSS (0.9x, 1.0, 2.0) or Atom 1.0** (RFC 4287): ROME reads them all and the connector maps every entry to the same flat map (`id`, `title`, `link`, `published`, `updated`, `author`, `summary`, `categories`).
 
+**Transactions and retries.** The connector only reads: it changes nothing outside the engine, so there is no external effect that an engine rollback would fail to undo. A failed or retried job reads the feed again (at-least-once reading), which is safe: the same marker returns the same entries. What the process does with the entries is the process's own business; make a step that acts on an entry idempotent (the [example](example/) starts a review only if none exists for the entry's id). Details: [Behaviour worth knowing](#behaviour-worth-knowing).
+
 Not for: feeds behind a login (no credentials are sent: the connector reads public feeds only); publishing or writing feeds; WebSub/PubSubHubbub push subscriptions (polling only); podcast enclosures, media extensions and the full HTML content of an entry (`content:encoded` and Atom `content` are not mapped: `summary` is the entry's description or summary); JSON Feed.
 
 ### Behaviour worth knowing
@@ -74,6 +76,8 @@ Shared engine or distribution: put `rss-connector` and its dependencies (`rome`,
 
 `PluginConfigurationTest` runs an embedded engine with a plugin configured through these setters only.
 
+**Closing.** The plugin owns the feed service it creates and the executor threads of its HTTP client (daemon threads). Call `rss.close()` after `engine.close()` where an engine is closed and the JVM keeps running (tests, redeployments); the Spring Boot starter closes the plugin with the application context. Closing is idempotent, and a closed plugin refuses use with an `IllegalStateException`.
+
 ## Usage
 
 Connector (`operaton:connector`, id `rss-fetch`):
@@ -119,14 +123,16 @@ The delegate reads only the input parameters the task declares; an unknown one f
 
 ### Parameters
 
-| Parameter | Type | Required | Meaning |
-|---|---|---|---|
-| `url` | text | yes | The feed address: `https` (`http` only with `allow-insecure-http`), on `allowed-hosts`, no user info. |
-| `sinceId` | text | no | Return the entries above the entry with this id. Excludes `sinceDate`. |
-| `sinceDate` | ISO-8601 date-time with offset or `Z`, `Date`, `Instant`, `OffsetDateTime`, `ZonedDateTime` | no | Return the entries dated strictly after it. Excludes `sinceId`. A text without an offset fails. |
-| `etag` | text | no | The `etag` output of the last call, sent as `If-None-Match`. |
-| `lastModified` | text | no | The `lastModified` output of the last call, sent as `If-Modified-Since`. |
-| `maxResults` | integer (or its text) | no | At most this many entries (the oldest new ones), 1 to `max-entries`. |
+The connector and the delegate take the same parameters; the delegate has no parameter of its own (its output names are fixed, see above).
+
+| Parameter | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `url` | text | yes | none | The feed address: `https` (`http` only with `allow-insecure-http`), on `allowed-hosts`, no user info. |
+| `sinceId` | text | no | none: every entry | Return the entries above the entry with this id. Excludes `sinceDate`. |
+| `sinceDate` | ISO-8601 date-time with offset or `Z`, `Date`, `Instant`, `OffsetDateTime`, `ZonedDateTime` | no | none: every entry | Return the entries dated strictly after it. Excludes `sinceId`. A text without an offset fails. |
+| `etag` | text | no | none: no `If-None-Match` | The `etag` output of the last call, sent as `If-None-Match`. |
+| `lastModified` | text | no | none: no `If-Modified-Since` | The `lastModified` output of the last call, sent as `If-Modified-Since`. |
+| `maxResults` | integer (or its text) | no | none: every new entry | At most this many entries (the oldest new ones), 1 to `max-entries`. |
 
 Text parameters take at most 2048 characters and no control characters (a line break in `etag` cannot inject a header). Any other parameter fails the call.
 
@@ -192,7 +198,7 @@ cd connectors/rss          # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl rss-connector -am verify -Doperaton.version=2.1.6
 ```
 
-On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests of `rss-connector` need no container: they read feeds from a WireMock server on a dynamic port (`FeedServiceTest`, `ConditionalGetTest`, `FeedSecurityTest`) and run the connector and the delegate on an embedded engine (H2: `ProcessTest`, `StringVariableLimitEngineTest`, `NoPluginEngineTest`, `PluginConfigurationTest`). The starter has a binding test per property and an engine-backed test (`StarterEngineTest`, a Spring Boot application with the Operaton engine). The example's integration test runs the polling process against PostgreSQL (Testcontainers) with the feed server played by WireMock.
+On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests of `rss-connector` need no container: they read feeds from a WireMock server on a dynamic port (`FeedServiceTest`, `ConditionalGetTest`, `FeedSecurityTest`) and run the connector and the delegate on an embedded engine (H2: `ProcessTest`, `StringVariableLimitEngineTest`, `NoPluginEngineTest`, `PluginConfigurationTest`, `PluginLifecycleTest`). The starter has a binding test per property and an engine-backed test (`StarterEngineTest`, a Spring Boot application with the Operaton engine). The example's integration test runs the polling process against PostgreSQL (Testcontainers) with the feed server played by WireMock.
 
 **Tested against:** a real HTTP server (WireMock 3.13.2, in-process) serving RSS 2.0 and Atom 1.0 documents written in the shapes the specifications describe, with `ETag`, `Last-Modified` and `304` answers, redirects, a slow body and error statuses. A feed is a static document on a web server, so there is no vendor API or service to run in a container (TEST-6: WireMock is the web server here, not a stand-in for an API). Feeds of particular producers (WordPress, Medium, GitHub releases) are not recorded; their shapes are covered by the generic RSS 2.0 and Atom fixtures. The example's engine runs on PostgreSQL (Testcontainers, `postgres:17-alpine`).
 
@@ -212,5 +218,5 @@ Design notes and best-guess decisions:
 - **Known limitations and their mitigations.**
   - No authentication. Mitigation: read private feeds through a gateway the engine may reach, or with your own code; the connector refuses user info in a URL instead of sending it.
   - Entry content (`content:encoded`, Atom `content`), enclosures and extension modules are not mapped. Mitigation: `link` points to the full entry; read it with an HTTP connector.
-  - DNS rebinding: see above.
+  - DNS rebinding (the address is checked before the request and resolved again for it). Mitigation: list only hosts you control or trust in `allowed-hosts` and restrict the engine's network egress.
   - A feed whose entries have neither id nor link cannot be read with `sinceId`. Mitigation: the call fails naming the entry; use `sinceDate` for such a feed.
