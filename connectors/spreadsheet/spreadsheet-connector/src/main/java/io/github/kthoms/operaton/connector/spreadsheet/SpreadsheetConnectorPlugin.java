@@ -111,7 +111,7 @@ public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin impl
         this.parseTimeoutMillis = parseTimeoutMillis;
     }
 
-    /** The largest number of reads that run at the same time in this engine; default 4, minimum 1. */
+    /** The largest number of reads that run at the same time in this engine; default 4, 1 to 1000. */
     public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
         checkNotFrozen();
         this.maxConcurrentParses = maxConcurrentParses;

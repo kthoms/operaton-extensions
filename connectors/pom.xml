@@ -97,6 +97,8 @@
     <module>payments</module>
     <module>cassandra</module>
     <module>aws-kinesis</module>
+    <module>airtable</module>
+    <module>shopify</module>
     <module>keycloak-admin</module>
     <!-- extensions:end -->
   </modules>

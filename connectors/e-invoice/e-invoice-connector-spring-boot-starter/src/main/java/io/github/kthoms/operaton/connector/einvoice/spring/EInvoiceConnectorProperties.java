@@ -41,7 +41,7 @@ public class EInvoiceConnectorProperties {
      */
     private Duration parseTimeout = Duration.ofMillis(Settings.DEFAULT_PARSE_TIMEOUT_MILLIS);
 
-    /** The largest number of parses that run at the same time. */
+    /** The largest number of parses that run at the same time, 1 to 1000. */
     private int maxConcurrentParses = Settings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     public Duration getParseTimeout() {
@@ -108,8 +108,9 @@ public class EInvoiceConnectorProperties {
      */
     public EInvoiceConnectorPlugin toPlugin() {
         long timeoutMillis = parseTimeoutMillis();
-        if (maxConcurrentParses < 1) {
-            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, got " + maxConcurrentParses);
+        if (maxConcurrentParses < 1 || maxConcurrentParses > Settings.MAX_CONCURRENT_PARSES_LIMIT) {
+            throw new IllegalArgumentException("max-concurrent-parses must be between 1 and "
+                    + Settings.MAX_CONCURRENT_PARSES_LIMIT + ", got " + maxConcurrentParses);
         }
         EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
         plugin.setMaxDocumentBytes(maxDocumentSize.toBytes());

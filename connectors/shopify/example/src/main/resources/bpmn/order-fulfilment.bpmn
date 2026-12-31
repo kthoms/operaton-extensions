@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_order-fulfilment" targetNamespace="http://operaton.org/extensions/shopify/example">
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderCreated" name="Authentic order webhook">
+      <bpmn:outgoing>toReadOrder</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="readOrder" operaton:asyncBefore="true" name="Read order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+            <operaton:inputParameter name="orderId">${orderId}</operaton:inputParameter>
+            <operaton:outputParameter name="orderGid">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="orderName">${name}</operaton:outputParameter>
+            <operaton:outputParameter name="order">${S(orderJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toReadOrder</bpmn:incoming>
+      <bpmn:outgoing>toGate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="anythingToFulfil" name="Anything left to fulfil?" default="toNothing">
+      <bpmn:incoming>toGate</bpmn:incoming>
+      <bpmn:outgoing>toTag</bpmn:outgoing>
+      <bpmn:outgoing>toNothing</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="tagOrder" operaton:asyncBefore="true" name="Tag order as picked">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">addTags</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderGid}</operaton:inputParameter>
+            <operaton:inputParameter name="tags">picked</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toTag</bpmn:incoming>
+      <bpmn:outgoing>toPack</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="packParcel" name="Pack and ship parcel">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="trackingCompany" label="Carrier" type="string" defaultValue="DHL Express" />
+          <operaton:formField id="trackingNumber" label="Tracking number" type="string">
+            <operaton:validation>
+              <operaton:constraint name="required" />
+            </operaton:validation>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toPack</bpmn:incoming>
+      <bpmn:outgoing>toFulfil</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="createFulfillment" operaton:asyncBefore="true" name="Create fulfillment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">createFulfillment</operaton:inputParameter>
+            <operaton:inputParameter name="fulfillmentOrderId">${order.jsonPath("$.fulfillmentOrders.nodes[?(@.status in ['OPEN','IN_PROGRESS'])].id").elementList().get(0).stringValue()}</operaton:inputParameter>
+            <operaton:inputParameter name="trackingCompany">${trackingCompany}</operaton:inputParameter>
+            <operaton:inputParameter name="trackingNumber">${trackingNumber}</operaton:inputParameter>
+            <operaton:inputParameter name="notifyCustomer">true</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">USER_ERROR</operaton:inputParameter>
+            <operaton:outputParameter name="fulfillmentId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toFulfil</bpmn:incoming>
+      <bpmn:outgoing>toFulfilled</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="fulfillmentRejected" name="Rejected by Shopify" attachedToRef="createFulfillment">
+      <bpmn:outgoing>toCheck</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="fulfillmentRejectedDefinition" errorRef="Error_userError" />
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="checkFulfillment" name="Check fulfillment in Shopify admin">
+      <bpmn:incoming>toCheck</bpmn:incoming>
+      <bpmn:outgoing>toChecked</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="fulfillmentChecked" name="Fulfillment checked by hand">
+      <bpmn:incoming>toChecked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="nothingToFulfil" name="Nothing to fulfil">
+      <bpmn:incoming>toNothing</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderFulfilled" name="Order fulfilled">
+      <bpmn:incoming>toFulfilled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toReadOrder" sourceRef="orderCreated" targetRef="readOrder" />
+    <bpmn:sequenceFlow id="toGate" sourceRef="readOrder" targetRef="anythingToFulfil" />
+    <bpmn:sequenceFlow id="toTag" name="Open fulfillment order with quantity left" sourceRef="anythingToFulfil" targetRef="tagOrder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${not order.jsonPath("$.fulfillmentOrders.nodes[?(@.status in ['OPEN','IN_PROGRESS'])]").elementList().isEmpty() and not order.jsonPath("$.fulfillmentOrders.nodes[?(@.status in ['OPEN','IN_PROGRESS'])]").elementList().get(0).jsonPath("$.lineItems.nodes[?(@.remainingQuantity > 0)]").elementList().isEmpty()}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toNothing" name="No open fulfillment order, or nothing left" sourceRef="anythingToFulfil" targetRef="nothingToFulfil" />
+    <bpmn:sequenceFlow id="toPack" sourceRef="tagOrder" targetRef="packParcel" />
+    <bpmn:sequenceFlow id="toFulfil" sourceRef="packParcel" targetRef="createFulfillment" />
+    <bpmn:sequenceFlow id="toFulfilled" sourceRef="createFulfillment" targetRef="orderFulfilled" />
+    <bpmn:sequenceFlow id="toCheck" sourceRef="fulfillmentRejected" targetRef="checkFulfillment" />
+    <bpmn:sequenceFlow id="toChecked" sourceRef="checkFulfillment" targetRef="fulfillmentChecked" />
+  </bpmn:process>
+  <bpmn:error id="Error_userError" name="Rejected by Shopify" errorCode="USER_ERROR" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="orderCreated_di" bpmnElement="orderCreated"><dc:Bounds x="320" y="200" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="readOrder_di" bpmnElement="readOrder"><dc:Bounds x="410" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="anythingToFulfil_di" bpmnElement="anythingToFulfil" isMarkerVisible="true"><dc:Bounds x="585" y="193" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="568" y="156" width="84" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="nothingToFulfil_di" bpmnElement="nothingToFulfil"><dc:Bounds x="592" y="330" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tagOrder_di" bpmnElement="tagOrder"><dc:Bounds x="710" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="packParcel_di" bpmnElement="packParcel"><dc:Bounds x="870" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createFulfillment_di" bpmnElement="createFulfillment"><dc:Bounds x="1030" y="178" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderFulfilled_di" bpmnElement="orderFulfilled"><dc:Bounds x="1192" y="200" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="checkFulfillment_di" bpmnElement="checkFulfillment"><dc:Bounds x="1030" y="320" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fulfillmentChecked_di" bpmnElement="fulfillmentChecked"><dc:Bounds x="1192" y="342" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fulfillmentRejected_di" bpmnElement="fulfillmentRejected"><dc:Bounds x="1062" y="240" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toReadOrder_di" bpmnElement="toReadOrder"><di:waypoint x="356" y="218" /><di:waypoint x="410" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toGate_di" bpmnElement="toGate"><di:waypoint x="510" y="218" /><di:waypoint x="585" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toTag_di" bpmnElement="toTag"><di:waypoint x="635" y="218" /><di:waypoint x="710" y="218" /><bpmndi:BPMNLabel><dc:Bounds x="640" y="160" width="66" height="53" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toNothing_di" bpmnElement="toNothing"><di:waypoint x="610" y="243" /><di:waypoint x="610" y="330" /><bpmndi:BPMNLabel><dc:Bounds x="616" y="262" width="110" height="40" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toPack_di" bpmnElement="toPack"><di:waypoint x="810" y="218" /><di:waypoint x="870" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFulfil_di" bpmnElement="toFulfil"><di:waypoint x="970" y="218" /><di:waypoint x="1030" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFulfilled_di" bpmnElement="toFulfilled"><di:waypoint x="1130" y="218" /><di:waypoint x="1192" y="218" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCheck_di" bpmnElement="toCheck"><di:waypoint x="1080" y="276" /><di:waypoint x="1080" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toChecked_di" bpmnElement="toChecked"><di:waypoint x="1130" y="360" /><di:waypoint x="1192" y="360" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -94,15 +94,25 @@ class PluginConfigurationTest {
     @Test
     void aParseTimeoutOrCapBelowOneFailsWhenTheServiceIsCreated() {
         List<Consumer<PdfConnectorPlugin>> invalid = List.of(
-                p -> p.setParseTimeoutMillis(0), p -> p.setParseTimeoutMillis(-1), p -> p.setMaxConcurrentParses(0));
-        String[] names = {"parseTimeoutMillis", "parseTimeoutMillis", "maxConcurrentParses"};
+                p -> p.setParseTimeoutMillis(0),
+                p -> p.setParseTimeoutMillis(-1),
+                p -> p.setMaxConcurrentParses(0),
+                p -> p.setMaxConcurrentParses(1001),
+                p -> p.setMaxConcurrentParses(Integer.MAX_VALUE));
+        String[] names = {
+            "parseTimeoutMillis",
+            "parseTimeoutMillis",
+            "maxConcurrentParses",
+            "maxConcurrentParses",
+            "maxConcurrentParses"
+        };
         for (int i = 0; i < invalid.size(); i++) {
             PdfConnectorPlugin plugin = new PdfConnectorPlugin();
             invalid.get(i).accept(plugin);
             assertThatThrownBy(plugin::getService)
                     .as("invalid setting #%d", i)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining(names[i] + " must be positive");
+                    .hasMessageMatching("(?s).*" + names[i] + " must be (positive|between 1 and 1000, got .*).*");
         }
     }
 

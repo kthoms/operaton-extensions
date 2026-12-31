@@ -1,0 +1,33 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "PATCH",
+    "url": "/v0/appA1b2C3d4E5f6G7/Attendees",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.performUpsert"
+      },
+      {
+        "matchesJsonPath": {
+          "expression": "$.records[0].fields.Email",
+          "equalTo": "not-an-email"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    "jsonBody": {
+      "error": {
+        "type": "INVALID_VALUE_FOR_COLUMN",
+        "message": "Field \"Email\" cannot accept the provided value"
+      }
+    }
+  },
+  "metadata": {
+    "description": "Walkthrough 5: Airtable rejects the value of the Email field (HTTP 422)"
+  }
+}
