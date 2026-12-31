@@ -53,12 +53,16 @@ class JwtAutoConfigurationTest {
                         PREFIX + "keys.outbound.max-token-lifetime=1h",
                         PREFIX + "keys.partner.jwks-url=https://partner.example/.well-known/jwks.json",
                         PREFIX + "keys.partner.algorithms=ES256,RS256",
+                        PREFIX + "keys.partner.issuer=https://partner.example",
+                        PREFIX + "keys.partner.audience=operaton",
                         PREFIX + "keys.partner.request-timeout=5s",
                         PREFIX + "keys.partner.jwks-cache-ttl=10m",
                         PREFIX + "keys.partner.jwks-refresh-min-interval=1m",
                         PREFIX + "keys.test.jwks-url=http://localhost:8089/jwks",
                         PREFIX + "keys.test.algorithms=ES256",
                         PREFIX + "keys.test.allow-insecure-http=true",
+                        PREFIX + "keys.test.allow-any-issuer=true",
+                        PREFIX + "keys.test.allow-any-audience=true",
                         PREFIX
                                 + "keys.sealed.jwk={\"kty\":\"oct\",\"k\":\"dGhyb3dhd2F5LWFlczI1Ni1rZXktMDEyMzQ1Njc4OXg\"}",
                         PREFIX + "keys.sealed.algorithms=dir",
@@ -104,6 +108,12 @@ class JwtAutoConfigurationTest {
                     assertThat(partner.getClockSkew()).isEqualTo(Duration.ofSeconds(60));
                     assertThat(properties.getKeys().get("test").isAllowInsecureHttp())
                             .isTrue();
+                    assertThat(properties.getKeys().get("test").isAllowAnyIssuer())
+                            .isTrue();
+                    assertThat(properties.getKeys().get("test").isAllowAnyAudience())
+                            .isTrue();
+                    assertThat(partner.isAllowAnyIssuer()).isFalse();
+                    assertThat(partner.isAllowAnyAudience()).isFalse();
                     JwtKeyConfig sealed = properties.getKeys().get("sealed");
                     assertThat(sealed.getJwk()).startsWith("{\"kty\":\"oct\"");
                     assertThat(sealed.getEncryptionMethods()).containsExactly("A256GCM");
@@ -179,6 +189,24 @@ class JwtAutoConfigurationTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining("keys.a.jwks-url must be https"));
+    }
+
+    @Test
+    void refusesToStartWithAJwksUrlWithoutIssuerAndAudience() {
+        runner.withPropertyValues(
+                        PREFIX + "keys.a.jwks-url=https://partner.example/jwks", PREFIX + "keys.a.algorithms=ES256")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("keys.a.issuer is required with jwks-url"));
+        runner.withPropertyValues(
+                        PREFIX + "keys.a.jwks-url=https://partner.example/jwks",
+                        PREFIX + "keys.a.algorithms=ES256",
+                        PREFIX + "keys.a.issuer=https://partner.example")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("keys.a.audience is required with jwks-url"));
     }
 
     @Test

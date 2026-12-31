@@ -76,9 +76,14 @@ class EngineDelegateTest extends AbstractEngineTest {
         String token =
                 partnerToken(Map.of("sub", "peek"), java.time.Instant.now().plusSeconds(60));
         ProcessInstance instance = start("jwt-delegate-decode", Map.of("incoming", token));
-        assertThat(historic(instance, "jwtVerified")).isEqualTo(false);
-        assertThat(historic(instance, "jwtSubject")).isEqualTo("peek");
-        assertThat(historic(instance, "jwtKeyId")).isEqualTo("partner-1");
+        // own prefix: nothing of an unverified token is stored under the names a verify writes
+        assertThat(historic(instance, "jwtUnverifiedVerified")).isEqualTo(false);
+        assertThat(historic(instance, "jwtUnverifiedSubject")).isEqualTo("peek");
+        assertThat(historic(instance, "jwtUnverifiedKeyId")).isEqualTo("partner-1");
+        assertThat(historic(instance, "jwtVerified")).isNull();
+        assertThat(historic(instance, "jwtSubject")).isNull();
+        assertThat(historic(instance, "jwtClaimsJson")).isNull();
+        assertThat(historic(instance, "jwtUnverifiedClaimsJson")).isNotNull();
     }
 
     @Test

@@ -67,6 +67,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.operaton.bpm.engine.delegate.BpmnError;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The five operations. A token that fails a check is the BPMN error {@value JwtErrors#INVALID_TOKEN}
@@ -75,6 +77,8 @@ import org.operaton.bpm.engine.delegate.BpmnError;
  * value or key material. Stateless apart from the clock; thread-safe.
  */
 public final class JwtOperations {
+
+    private static final Logger LOG = LoggerFactory.getLogger(JwtOperations.class);
 
     /** The longest token accepted as input. */
     public static final int MAX_TOKEN_CHARS = 64 * 1024;
@@ -253,10 +257,16 @@ public final class JwtOperations {
                         + " configured for key '" + key.name() + "'; a key issues tokens only in its own name");
             }
         }
-        if (!claims.containsKey("aud") && !key.audience().isEmpty()) {
-            claims.put(
-                    "aud",
-                    key.audience().size() == 1 ? key.audience().iterator().next() : new ArrayList<>(key.audience()));
+        if (!key.audience().isEmpty()) {
+            if (!claims.containsKey("aud")) {
+                claims.put(
+                        "aud",
+                        key.audience().size() == 1
+                                ? key.audience().iterator().next()
+                                : new ArrayList<>(key.audience()));
+            } else {
+                requireAudienceWithin(key, params, claims.get("aud"));
+            }
         }
         claims.putIfAbsent("jti", UUID.randomUUID().toString());
         JWTClaimsSet set;
@@ -276,6 +286,29 @@ public final class JwtOperations {
                     + " max-token-lifetime " + key.maxTokenLifetime() + " of key '" + key.name() + "'");
         }
         return set;
+    }
+
+    /** Like {@code iss}, a call may narrow the configured audiences but never widen them. */
+    private static void requireAudienceWithin(ResolvedKey key, Params params, Object given) {
+        List<String> audiences = new ArrayList<>();
+        if (given instanceof String single) {
+            audiences.add(single);
+        } else if (given instanceof Iterable<?> list) {
+            for (Object entry : list) {
+                if (!(entry instanceof String text)) {
+                    throw new JwtConnectorException(
+                            params.operation() + ": the claim 'aud' must be text or a list of" + " texts");
+                }
+                audiences.add(text);
+            }
+        } else {
+            throw new JwtConnectorException(params.operation() + ": the claim 'aud' must be text or a list of texts");
+        }
+        if (audiences.isEmpty() || !key.audience().containsAll(audiences)) {
+            throw new JwtConnectorException(params.operation() + ": the claim 'aud' names an audience that is not"
+                    + " configured for key '" + key.name() + "'; a key issues tokens only for its own audiences "
+                    + key.audience());
+        }
     }
 
     // ---------------------------------------------------------------- verify
@@ -369,11 +402,12 @@ public final class JwtOperations {
             }
         }
         if (verifiers.isEmpty()) {
+            // the kid and the reasons come from the remote set or the token: debug log only
+            LOG.debug("JWK set of key '{}': no key for the token; skipped: {}", key.name(), skipped);
             throw invalid(
                     JwtErrors.UNKNOWN_KEY,
                     "the JWK set of key '" + key.name() + "' has no key for the token's "
-                            + (kid == null ? "algorithm" : "kid and algorithm")
-                            + (skipped.isEmpty() ? "" : "; skipped: " + String.join("; ", skipped)));
+                            + (kid == null ? "algorithm" : "kid and algorithm"));
         }
         return verifiers;
     }
@@ -537,12 +571,12 @@ public final class JwtOperations {
                 }
             }
             if (keys.size() != 1) {
+                LOG.debug("JWK set of key '{}': keys not used for {}: {}", key.name(), alg, skipped);
                 throw new JwtConnectorException(operation + ": the JWK set of key '" + key.name() + "' has "
                         + keys.size() + " keys for " + alg
                         + (key.keyId() == null ? "" : " with kid '" + key.keyId() + "'")
                         + ", exactly one is needed"
-                        + (keys.size() > 1 ? "; set key-id to choose one" : "")
-                        + (skipped.isEmpty() ? "" : "; skipped: " + String.join("; ", skipped)));
+                        + (keys.size() > 1 ? "; set key-id to choose one" : ""));
             }
             return new Recipient(encrypter(alg, keys.get(0)), ids.get(0));
         } catch (KeyLengthException e) {
@@ -617,6 +651,7 @@ public final class JwtOperations {
                     "the token's encryption method is not allowed for key '" + key.name() + "'; allowed: "
                             + names(key.encryptionMethods()));
         }
+        requireType(key, header.getType());
         if (header.getCompressionAlgorithm() != null) {
             throw invalid(JwtErrors.UNSUPPORTED_HEADER, "the token is compressed (zip), which is not supported");
         }
@@ -795,6 +830,12 @@ public final class JwtOperations {
         if (nbf != null && now.plus(skew).isBefore(nbf.toInstant())) {
             throw invalid(
                     JwtErrors.NOT_YET_VALID, "the token is not valid yet (nbf), beyond the clock skew of " + skew);
+        }
+        Date iat = claims.getIssueTime();
+        if (iat != null && now.plus(skew).isBefore(iat.toInstant())) {
+            throw invalid(
+                    JwtErrors.NOT_YET_VALID,
+                    "the token was issued in the future (iat), beyond the clock skew of " + skew);
         }
         if (expectedIssuer != null && !expectedIssuer.equals(claims.getIssuer())) {
             throw invalid(

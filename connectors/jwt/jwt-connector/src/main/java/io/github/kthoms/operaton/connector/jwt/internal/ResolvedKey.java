@@ -100,7 +100,7 @@ public final class ResolvedKey {
         requireBetween(
                 at + "jwks-refresh-min-interval",
                 config.getJwksRefreshMinInterval(),
-                Duration.ZERO,
+                Duration.ofSeconds(1),
                 config.getJwksCacheTtl());
         if (config.getIssuer() != null && config.getIssuer().length() > 2048) {
             throw new JwtConnectorException(at + "issuer is longer than 2048 characters");
@@ -115,6 +115,7 @@ public final class ResolvedKey {
                 }
             }
             URI uri = jwksUri(at, config);
+            requireIssuerAndAudience(name, at, config, algs);
             JwksSource source = new JwksSource(
                     name,
                     uri,
@@ -130,7 +131,7 @@ public final class ResolvedKey {
             material = config.getJwk() != null
                     ? KeyMaterial.fromJwk(config.getJwk())
                     : config.getPem() != null
-                            ? KeyMaterial.fromPem(config.getPem())
+                            ? KeyMaterial.fromPem(config.getPem(), clock.instant())
                             : KeyMaterial.fromSecret(config.getSecret());
         } catch (IllegalArgumentException e) {
             throw new JwtConnectorException("JWT key '" + name + "': " + e.getMessage(), e);
@@ -143,6 +144,40 @@ public final class ResolvedKey {
             }
         }
         return new ResolvedKey(name, config, material, null, algs);
+    }
+
+    /**
+     * A JWK set is often the set of a whole identity provider, shared by all its applications: a token
+     * issued for another application verifies against it. A key that verifies therefore needs the issuer
+     * and the audience, or an explicit opt-out for each.
+     */
+    private static void requireIssuerAndAudience(String name, String at, JwtKeyConfig config, Algs algs) {
+        if (algs.jws.isEmpty()) {
+            return; // encryption only: no token is verified with this key
+        }
+        if (config.isAllowAnyIssuer() && config.getIssuer() != null) {
+            throw new JwtConnectorException(at + "allow-any-issuer is set together with " + at + "issuer");
+        }
+        if (config.isAllowAnyAudience() && !trimmed(config.getAudience()).isEmpty()) {
+            throw new JwtConnectorException(at + "allow-any-audience is set together with " + at + "audience");
+        }
+        if (config.getIssuer() == null) {
+            if (!config.isAllowAnyIssuer()) {
+                throw new JwtConnectorException(at + "issuer is required with jwks-url: a JWK set is often shared by"
+                        + " every application of an identity provider, and without it a token issued for another"
+                        + " party passes. Set it, or set " + at + "allow-any-issuer=true to accept any issuer");
+            }
+            LOG.warn("{}allow-any-issuer is set: key '{}' accepts a token of any issuer", PREFIX, name);
+        }
+        if (trimmed(config.getAudience()).isEmpty()) {
+            if (!config.isAllowAnyAudience()) {
+                throw new JwtConnectorException(at + "audience is required with jwks-url: a JWK set is often shared"
+                        + " by every application of an identity provider, and without it a token issued for another"
+                        + " application passes. Set it, or set " + at
+                        + "allow-any-audience=true to accept any audience");
+            }
+            LOG.warn("{}allow-any-audience is set: key '{}' accepts a token for any audience", PREFIX, name);
+        }
     }
 
     private static URI jwksUri(String at, JwtKeyConfig config) {

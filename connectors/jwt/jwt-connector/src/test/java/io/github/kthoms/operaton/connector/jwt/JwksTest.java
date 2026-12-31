@@ -57,6 +57,8 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 class JwksTest {
 
     static final Instant NOW = Instant.parse("2026-06-01T12:00:00Z");
+    /** A failed fetch is answered from memory for min(jwks-refresh-min-interval, 5 s). */
+    static final Duration FAILURE_CACHE = Duration.ofSeconds(5);
 
     final MutableClock clock = new MutableClock(NOW);
     final AtomicInteger fetches = new AtomicInteger();
@@ -65,6 +67,7 @@ class JwksTest {
     volatile String location;
     volatile Duration stall = Duration.ZERO;
     volatile long announcedLength = -1;
+    volatile Duration delay = Duration.ZERO;
 
     HttpServer server;
     JwtKeyRegistry registry;
@@ -75,6 +78,14 @@ class JwksTest {
         server.createContext("/jwks", exchange -> {
             fetches.incrementAndGet();
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            if (!delay.isZero()) {
+                try {
+                    // a deliberate delay of the test double: concurrent callers must share one fetch
+                    Thread.sleep(delay.toMillis());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             if (location != null) {
                 exchange.getResponseHeaders().add("Location", location);
             }
@@ -122,6 +133,9 @@ class JwksTest {
         JwtKeyConfig partner = config("RS256,ES256,EdDSA");
         partner.setJwksUrl(url());
         partner.setAllowInsecureHttp(true);
+        // the test tokens carry neither iss nor aud
+        partner.setAllowAnyIssuer(true);
+        partner.setAllowAnyAudience(true);
         partner.setRequestTimeout(Duration.ofSeconds(1));
         keys.put("partner", partner);
         JwtKeyConfig encryptFor = config("RSA-OAEP-256");
@@ -215,7 +229,7 @@ class JwksTest {
     }
 
     @Test
-    void keysThatDoNotFitAreNamedWhenTheKidMatches() throws Exception {
+    void keysThatDoNotFitAreNotNamedInTheErrorWhenTheKidMatches() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(1024);
         KeyPair weak = generator.generateKeyPair();
@@ -224,12 +238,19 @@ class JwksTest {
                 .build();
         body = new JWKSet(List.of(TestKeys.rsaJwk(weak, "weak", false), encryptionKey)).toString();
         String weakToken = token(JWSAlgorithm.RS256, "weak", new RSASSASigner(weak.getPrivate(), true));
-        assertRejected(
-                () -> verify(weakToken),
-                "unknown-key",
-                "skipped: key 'weak': RS256 needs an RSA key of at least 2048 bits");
+        // the kid and the reasons for skipping a key come from the remote set: they are not in the error text
+        assertThatThrownBy(() -> verify(weakToken)).isInstanceOfSatisfying(BpmnError.class, e -> {
+            assertThat(e.getErrorCode()).isEqualTo("JWT_INVALID");
+            assertThat(e.getMessage())
+                    .isEqualTo("unknown-key: the JWK set of key 'partner' has no key for the token's kid and algorithm")
+                    .doesNotContain("weak")
+                    .doesNotContain("2048");
+        });
         String encToken = token(JWSAlgorithm.RS256, "enc-1", new RSASSASigner(RSA_OTHER.getPrivate()));
-        assertRejected(() -> verify(encToken), "unknown-key", "key 'enc-1' has use 'enc'");
+        assertThatThrownBy(() -> verify(encToken))
+                .isInstanceOfSatisfying(
+                        BpmnError.class,
+                        e -> assertThat(e.getMessage()).doesNotContain("enc-1").doesNotContain("use '"));
         assertThat(fetches.get())
                 .as("a kid that is present is no reason to fetch again")
                 .isEqualTo(1);
@@ -276,7 +297,8 @@ class JwksTest {
         clock.advance(Duration.ofMinutes(5));
         assertThatThrownBy(() -> registry.execute("encrypt", Map.of("key", "partner-enc", "claims", Map.of()), true))
                 .isInstanceOf(JwtConnectorException.class)
-                .hasMessageContaining("has 2 keys for RSA-OAEP-256, exactly one is needed; set key-id to choose one");
+                .hasMessageContaining("has 2 keys for RSA-OAEP-256, exactly one is needed; set key-id to choose one")
+                .hasMessageNotContaining("skipped");
     }
 
     @Test
@@ -286,22 +308,26 @@ class JwksTest {
         assertThatThrownBy(() -> verify(token))
                 .isInstanceOf(JwtConnectorException.class)
                 .hasMessage("JWKS of key 'partner' answered HTTP 404, expected 200");
+        clock.advance(FAILURE_CACHE);
         status = 302;
         location = "https://elsewhere.example/jwks";
         assertThatThrownBy(() -> verify(token))
                 .hasMessageContaining("answered HTTP 302")
                 .as("redirects are not followed");
+        clock.advance(FAILURE_CACHE);
         location = null;
         status = 200;
         body = "<html>not json</html>";
         assertThatThrownBy(() -> verify(token))
                 .hasMessage("JWKS of key 'partner' is not a JWK set (RFC 7517 section 5)");
+        clock.advance(FAILURE_CACHE);
         body = "{\"keys\":[]}";
         assertThatThrownBy(() -> verify(token)).hasMessage("JWKS of key 'partner' has no keys");
         List<JWK> many = new ArrayList<>();
         for (int i = 0; i < 101; i++) {
             many.add(TestKeys.octJwk(TestKeys.SECRET, "k" + i));
         }
+        clock.advance(FAILURE_CACHE);
         body = new JWKSet(many).toString(false);
         assertThatThrownBy(() -> verify(token)).hasMessage("JWKS of key 'partner' has 101 keys, more than 100");
         assertThat(fetches.get()).isEqualTo(5);
@@ -313,6 +339,7 @@ class JwksTest {
         String set = new JWKSet(TestKeys.rsaJwk(RSA, "rsa-1", false)).toString();
         body = set.substring(0, set.length() - 3) + ",\"pad\":\"" + "x".repeat(262_144) + "\"}]}";
         assertThatThrownBy(() -> verify(token)).hasMessage("JWKS of key 'partner' is larger than 262144 bytes");
+        clock.advance(FAILURE_CACHE);
         // one byte below the cap is read and parsed
         String padded = set.substring(0, set.length() - 3) + ",\"pad\":\"\"}]}";
         body = set.substring(0, set.length() - 3) + ",\"pad\":\"" + "x".repeat(262_144 - padded.length()) + "\"}]}";
@@ -329,5 +356,118 @@ class JwksTest {
                 .isInstanceOf(JwtConnectorException.class)
                 .hasMessage("JWKS of key 'partner' was not answered completely within request-timeout PT1S");
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(4));
+    }
+
+    @Test
+    void forgedKidsDuringAnOutageDoNotFetchOncePerToken() throws Exception {
+        status = 503;
+        List<String> tokens = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            tokens.add(token(JWSAlgorithm.RS256, "forged-" + i, new RSASSASigner(RSA_OTHER.getPrivate())));
+        }
+        for (String token : tokens) {
+            assertThatThrownBy(() -> verify(token))
+                    .isInstanceOf(JwtConnectorException.class)
+                    .hasMessageContaining("answered HTTP 503");
+        }
+        assertThat(fetches.get())
+                .as("the failure is cached: ten tokens, one fetch")
+                .isEqualTo(1);
+        clock.advance(Duration.ofSeconds(5).minusMillis(1));
+        assertThatThrownBy(() -> verify(tokens.get(0))).hasMessageContaining("answered HTTP 503");
+        assertThat(fetches.get()).isEqualTo(1);
+        clock.advance(Duration.ofMillis(1));
+        assertThatThrownBy(() -> verify(tokens.get(0))).hasMessageContaining("answered HTTP 503");
+        assertThat(fetches.get()).as("the cached failure expires after 5 s").isEqualTo(2);
+
+        status = 200;
+        clock.advance(Duration.ofSeconds(5));
+        assertThat(verify(token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate())))
+                        .get("verified"))
+                .as("the endpoint is back: the next call fetches")
+                .isEqualTo(true);
+        assertThat(fetches.get()).isEqualTo(3);
+    }
+
+    @Test
+    void anOutageAfterASuccessfulFetchIsRateLimitedOnTheLastAttempt() throws Exception {
+        verify(token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate())));
+        assertThat(fetches.get()).isEqualTo(1);
+        status = 503;
+        clock.advance(Duration.ofSeconds(30));
+        String forged = token(JWSAlgorithm.RS256, "forged", new RSASSASigner(RSA_OTHER.getPrivate()));
+        assertThatThrownBy(() -> verify(forged))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("answered HTTP 503");
+        assertThat(fetches.get()).as("one attempt after the interval").isEqualTo(2);
+        for (int i = 0; i < 10; i++) {
+            assertRejected(() -> verify(forged), "unknown-key", "has no key for the token's kid and algorithm");
+        }
+        assertThat(fetches.get())
+                .as("the failed attempt counts: no further fetch within the interval")
+                .isEqualTo(2);
+        clock.advance(Duration.ofSeconds(30));
+        assertThatThrownBy(() -> verify(forged)).hasMessageContaining("answered HTTP 503");
+        assertThat(fetches.get()).isEqualTo(3);
+    }
+
+    @Test
+    void concurrentCallersShareOneFetch() throws Exception {
+        delay = Duration.ofMillis(400);
+        String token = token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate()));
+        int callers = 8;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(callers);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        try {
+            List<java.util.concurrent.Future<Object>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return verify(token).get("verified");
+                }));
+            }
+            go.countDown();
+            for (java.util.concurrent.Future<Object> result : results) {
+                assertThat(result.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                        .isEqualTo(true);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(fetches.get()).as("single flight").isEqualTo(1);
+    }
+
+    @Test
+    void callersWaitingForAStalledFetchAreBoundedByTheRequestTimeout() throws Exception {
+        stall = Duration.ofSeconds(8);
+        String token = token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate()));
+        int callers = 6;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(callers);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        long started = System.nanoTime();
+        try {
+            List<java.util.concurrent.Future<Throwable>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    try {
+                        verify(token);
+                        return null;
+                    } catch (RuntimeException e) {
+                        return e;
+                    }
+                }));
+            }
+            go.countDown();
+            for (java.util.concurrent.Future<Throwable> result : results) {
+                assertThat(result.get(6, java.util.concurrent.TimeUnit.SECONDS))
+                        .isInstanceOf(JwtConnectorException.class)
+                        .hasMessageContaining("request-timeout PT1S");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+        assertThat(fetches.get()).as("one fetch, however many callers waited").isEqualTo(1);
     }
 }

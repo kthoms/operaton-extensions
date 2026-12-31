@@ -35,7 +35,7 @@ public final class JwtErrors {
     public static final String DECRYPTION_FAILED = "decryption-failed";
     /** {@code exp} is in the past, beyond the clock skew. */
     public static final String EXPIRED = "expired";
-    /** {@code nbf} is in the future, beyond the clock skew. */
+    /** {@code nbf} or {@code iat} is in the future, beyond the clock skew. */
     public static final String NOT_YET_VALID = "not-yet-valid";
     /** {@code iss} is not the expected issuer. */
     public static final String ISSUER_MISMATCH = "issuer-mismatch";

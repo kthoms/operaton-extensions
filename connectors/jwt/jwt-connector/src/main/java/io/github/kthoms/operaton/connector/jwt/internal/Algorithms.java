@@ -9,6 +9,7 @@ import com.nimbusds.jose.EncryptionMethod;
 import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.Curve;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -20,13 +21,18 @@ import java.util.Set;
  */
 final class Algorithms {
 
-    static final Map<String, JWSAlgorithm> JWS = new LinkedHashMap<>();
-    static final Map<String, JWEAlgorithm> JWE = new LinkedHashMap<>();
-    static final Map<String, EncryptionMethod> ENC = new LinkedHashMap<>();
+    static final Map<String, JWSAlgorithm> JWS;
+    static final Map<String, JWEAlgorithm> JWE;
+    static final Map<String, EncryptionMethod> ENC;
     /** Known names that are refused, with the reason. */
-    static final Map<String, String> REFUSED = new LinkedHashMap<>();
+    static final Map<String, String> REFUSED;
 
+    // filled in declaration order, then wrapped: the tables are read-only after class initialisation
     static {
+        Map<String, JWSAlgorithm> jws = new LinkedHashMap<>();
+        Map<String, JWEAlgorithm> jwe = new LinkedHashMap<>();
+        Map<String, EncryptionMethod> encs = new LinkedHashMap<>();
+        Map<String, String> refused = new LinkedHashMap<>();
         for (JWSAlgorithm alg : new JWSAlgorithm[] {
             JWSAlgorithm.HS256,
             JWSAlgorithm.HS384,
@@ -43,7 +49,7 @@ final class Algorithms {
             JWSAlgorithm.EdDSA,
             JWSAlgorithm.Ed25519
         }) {
-            JWS.put(alg.getName(), alg);
+            jws.put(alg.getName(), alg);
         }
         for (JWEAlgorithm alg : new JWEAlgorithm[] {
             JWEAlgorithm.RSA_OAEP,
@@ -62,7 +68,7 @@ final class Algorithms {
             JWEAlgorithm.A192GCMKW,
             JWEAlgorithm.A256GCMKW
         }) {
-            JWE.put(alg.getName(), alg);
+            jwe.put(alg.getName(), alg);
         }
         for (EncryptionMethod enc : new EncryptionMethod[] {
             EncryptionMethod.A128GCM,
@@ -72,16 +78,20 @@ final class Algorithms {
             EncryptionMethod.A192CBC_HS384,
             EncryptionMethod.A256CBC_HS512
         }) {
-            ENC.put(enc.getName(), enc);
+            encs.put(enc.getName(), enc);
         }
-        REFUSED.put("none", "unsecured tokens are never produced or accepted");
-        REFUSED.put("RSA1_5", "RSAES-PKCS1-v1_5 is open to padding-oracle attacks (RFC 8725 3.2); use RSA-OAEP-256");
-        REFUSED.put("PBES2-HS256+A128KW", "password-based encryption is not supported");
-        REFUSED.put("PBES2-HS384+A192KW", "password-based encryption is not supported");
-        REFUSED.put("PBES2-HS512+A256KW", "password-based encryption is not supported");
-        REFUSED.put("ES256K", "the curve secp256k1 is not supported by Java 17");
-        REFUSED.put("Ed448", "Ed448 is not supported");
-        REFUSED.put("XC20P", "XChaCha20-Poly1305 is not supported");
+        refused.put("none", "unsecured tokens are never produced or accepted");
+        refused.put("RSA1_5", "RSAES-PKCS1-v1_5 is open to padding-oracle attacks (RFC 8725 3.2); use RSA-OAEP-256");
+        refused.put("PBES2-HS256+A128KW", "password-based encryption is not supported");
+        refused.put("PBES2-HS384+A192KW", "password-based encryption is not supported");
+        refused.put("PBES2-HS512+A256KW", "password-based encryption is not supported");
+        refused.put("ES256K", "the curve secp256k1 is not supported by Java 17");
+        refused.put("Ed448", "Ed448 is not supported");
+        refused.put("XC20P", "XChaCha20-Poly1305 is not supported");
+        JWS = Collections.unmodifiableMap(jws);
+        JWE = Collections.unmodifiableMap(jwe);
+        ENC = Collections.unmodifiableMap(encs);
+        REFUSED = Collections.unmodifiableMap(refused);
     }
 
     /** Symmetric algorithms: never with a JWK set, whose keys are public. */

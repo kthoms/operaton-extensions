@@ -123,6 +123,15 @@ class EngineConnectorTest extends AbstractEngineTest {
     }
 
     @Test
+    void decodeResultsAreOnlyAvailableUnderTheUnverifiedPrefix() {
+        // the names of a verify ("subject") do not exist for a decode: an unverified value cannot be
+        // mistaken for a verified one by name
+        String token = partnerToken(Map.of("sub", "peek"), Instant.now().plusSeconds(60));
+        assertThatThrownBy(() -> start("jwt-decode-plain-name", Map.of("anyToken", token)))
+                .hasMessageContaining("Cannot resolve identifier 'subject'");
+    }
+
+    @Test
     void aCallWithoutTheTokenFailsAsAnIncidentNotAsABpmnError() {
         Map<String, Object> variables = new HashMap<>();
         variables.put("callbackToken", null);

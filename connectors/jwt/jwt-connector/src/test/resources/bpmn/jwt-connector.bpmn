@@ -103,9 +103,9 @@
         <operaton:connector>
           <operaton:inputOutput>
             <operaton:inputParameter name="jwt">${anyToken}</operaton:inputParameter>
-            <operaton:outputParameter name="peekSubject">${subject}</operaton:outputParameter>
-            <operaton:outputParameter name="peekVerified">${verified}</operaton:outputParameter>
-            <operaton:outputParameter name="peekAlgorithm">${algorithm}</operaton:outputParameter>
+            <operaton:outputParameter name="peekSubject">${jwtUnverifiedSubject}</operaton:outputParameter>
+            <operaton:outputParameter name="peekVerified">${jwtUnverifiedVerified}</operaton:outputParameter>
+            <operaton:outputParameter name="peekAlgorithm">${jwtUnverifiedAlgorithm}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>jwt-decode</operaton:connectorId>
         </operaton:connector>
@@ -114,6 +114,23 @@
     <bpmn:endEvent id="end-jwt-decode"/>
     <bpmn:sequenceFlow id="f1-jwt-decode" sourceRef="start-jwt-decode" targetRef="task-jwt-decode"/>
     <bpmn:sequenceFlow id="f2-jwt-decode" sourceRef="task-jwt-decode" targetRef="end-jwt-decode"/>
+  </bpmn:process>
+  <bpmn:process id="jwt-decode-plain-name" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-jwt-decode-plain-name"/>
+    <bpmn:serviceTask id="task-jwt-decode-plain-name" name="Peek into token by the plain name">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="jwt">${anyToken}</operaton:inputParameter>
+            <operaton:outputParameter name="peekSubject">${subject}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jwt-decode</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-jwt-decode-plain-name"/>
+    <bpmn:sequenceFlow id="f1-jwt-decode-plain-name" sourceRef="start-jwt-decode-plain-name" targetRef="task-jwt-decode-plain-name"/>
+    <bpmn:sequenceFlow id="f2-jwt-decode-plain-name" sourceRef="task-jwt-decode-plain-name" targetRef="end-jwt-decode-plain-name"/>
   </bpmn:process>
   <bpmn:error id="error-jwt-invalid" name="Invalid token" errorCode="JWT_INVALID"/>
 </bpmn:definitions>

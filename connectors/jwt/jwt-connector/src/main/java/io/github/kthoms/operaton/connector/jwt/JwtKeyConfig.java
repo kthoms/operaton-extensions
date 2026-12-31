@@ -59,6 +59,8 @@ public class JwtKeyConfig {
     private Duration jwksCacheTtl = DEFAULT_JWKS_CACHE_TTL;
     private Duration jwksRefreshMinInterval = DEFAULT_JWKS_REFRESH_MIN_INTERVAL;
     private boolean allowInsecureHttp;
+    private boolean allowAnyIssuer;
+    private boolean allowAnyAudience;
 
     /** A JSON Web Key (RFC 7517) as JSON text: RSA, EC (P-256, P-384, P-521), oct or OKP Ed25519; a secret when private. */
     public String getJwk() {
@@ -131,7 +133,11 @@ public class JwtKeyConfig {
         this.encryptionMethods = encryptionMethods == null ? new ArrayList<>() : new ArrayList<>(encryptionMethods);
     }
 
-    /** The issuer: required {@code iss} on verification and decryption, default {@code iss} when signing. */
+    /**
+     * The issuer: required {@code iss} on verification and decryption, default {@code iss} when signing.
+     * Required for a {@code jwks-url} key that verifies (unless {@code allow-any-issuer}); recommended for
+     * every other key.
+     */
     public String getIssuer() {
         return issuer;
     }
@@ -140,7 +146,11 @@ public class JwtKeyConfig {
         this.issuer = blankToNull(issuer);
     }
 
-    /** The accepted audiences on verification (one must be in {@code aud}), default {@code aud} when signing. */
+    /**
+     * The accepted audiences on verification (one must be in {@code aud}), the only audiences a signed
+     * token may name, and the default {@code aud} when signing. Required for a {@code jwks-url} key that
+     * verifies (unless {@code allow-any-audience}); recommended for every other key.
+     */
     public List<String> getAudience() {
         return audience;
     }
@@ -214,7 +224,8 @@ public class JwtKeyConfig {
 
     /**
      * The shortest time between two fetches when a token names a {@code kid} the cached set does not
-     * have (key rotation); default 30 s, 0 to {@code jwks-cache-ttl}.
+     * have (key rotation), counted from the last fetch attempt whether it succeeded or not; default 30 s,
+     * 1 s to {@code jwks-cache-ttl}.
      */
     public Duration getJwksRefreshMinInterval() {
         return jwksRefreshMinInterval;
@@ -231,6 +242,32 @@ public class JwtKeyConfig {
 
     public void setAllowInsecureHttp(boolean allowInsecureHttp) {
         this.allowInsecureHttp = allowInsecureHttp;
+    }
+
+    /**
+     * Whether a {@code jwks-url} key that verifies may go without {@link #getIssuer()}; default {@code
+     * false}. A JWK set is often shared by every application of an identity provider: without an issuer
+     * check a token the provider issued for another party passes. Ignored for other key sources.
+     */
+    public boolean isAllowAnyIssuer() {
+        return allowAnyIssuer;
+    }
+
+    public void setAllowAnyIssuer(boolean allowAnyIssuer) {
+        this.allowAnyIssuer = allowAnyIssuer;
+    }
+
+    /**
+     * Whether a {@code jwks-url} key that verifies may go without {@link #getAudience()}; default {@code
+     * false}. Without an audience check a token the identity provider issued for another application
+     * passes. Ignored for other key sources.
+     */
+    public boolean isAllowAnyAudience() {
+        return allowAnyAudience;
+    }
+
+    public void setAllowAnyAudience(boolean allowAnyAudience) {
+        this.allowAnyAudience = allowAnyAudience;
     }
 
     /** A copy, so that a later change of this bean cannot bypass the startup validation. */
@@ -254,6 +291,8 @@ public class JwtKeyConfig {
         copy.jwksCacheTtl = jwksCacheTtl;
         copy.jwksRefreshMinInterval = jwksRefreshMinInterval;
         copy.allowInsecureHttp = allowInsecureHttp;
+        copy.allowAnyIssuer = allowAnyIssuer;
+        copy.allowAnyAudience = allowAnyAudience;
         return copy;
     }
 

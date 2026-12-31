@@ -26,6 +26,20 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * }</pre>
  *
  * <p>Thread-safe once the engine is built.
+ *
+ * <p><b>Who calls {@link #close()}.</b> The plugin implements {@link AutoCloseable} but the engine never
+ * closes a plugin. With the Spring Boot starter the registry is a bean and Spring closes it through the
+ * bean's {@code destroyMethod}. On a plain engine the application closes the plugin itself, after {@code
+ * ProcessEngine.close()} (a closed registry refuses every further call, so closing it earlier would
+ * fail the jobs still running):
+ *
+ * <pre>{@code
+ * engine.close();
+ * plugin.close();
+ * }</pre>
+ *
+ * A plugin closes only a registry it created itself; a registry passed to the constructor stays its
+ * owner's to close.
  */
 public class JwtPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 

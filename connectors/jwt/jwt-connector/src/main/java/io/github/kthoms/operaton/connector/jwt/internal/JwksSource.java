@@ -31,13 +31,18 @@ import org.slf4j.LoggerFactory;
  * The JWK set of one configured {@code jwks-url}, fetched on first use and cached: one set per
  * configured key, so the cache is bounded by the configuration. A set older than {@code
  * jwks-cache-ttl} is fetched again before it is used; a token whose {@code kid} the cached set does
- * not know triggers one early fetch, at most once per {@code jwks-refresh-min-interval} (key
- * rotation). Every failure to fetch or read the set is a {@link JwtConnectorException}: the task
- * fails and the engine retries it; an expired set is never used.
+ * not know triggers one early fetch, at most once per {@code jwks-refresh-min-interval} counted from the
+ * last fetch <em>attempt</em>, successful or not, so an endpoint that is down is not hit once per forged
+ * token. Every failure to fetch or read the set is a {@link JwtConnectorException}: the task fails and
+ * the engine retries it; an expired set is never used. A failed fetch is remembered for a few seconds
+ * (the smaller of {@code jwks-refresh-min-interval} and {@value #MAX_FAILURE_CACHE_SECONDS} s) and
+ * answered from memory meanwhile.
  *
  * <p>Answers are size-bounded ({@value #MAX_JWKS_BYTES} bytes, {@value #MAX_KEYS} keys), redirects
  * are not followed, and one request is bounded by {@code request-timeout}, the body read included.
- * Private members of a published set are dropped. Thread-safe: fetches are serialised per source.
+ * Private members of a published set are dropped. Thread-safe: fetches are single-flight per source (one
+ * caller fetches, concurrent callers wait for its answer for at most {@code request-timeout}), and no lock
+ * is held during the network call.
  */
 final class JwksSource {
 
@@ -47,17 +52,25 @@ final class JwksSource {
     static final int MAX_JWKS_BYTES = 256 * 1024;
     /** The most keys a JWK set may have. */
     static final int MAX_KEYS = 100;
+    /** The longest a failed fetch is remembered. */
+    static final int MAX_FAILURE_CACHE_SECONDS = 5;
 
     private final String keyName;
     private final URI uri;
     private final Duration requestTimeout;
     private final Duration ttl;
     private final Duration refreshMinInterval;
+    private final Duration failureTtl;
     private final Clock clock;
     private final HttpClient http;
 
+    // guarded by this; the lock is never held while the network is used
     private JWKSet cached;
     private Instant fetchedAt;
+    private Instant lastAttempt;
+    private String failureMessage;
+    private Instant failedAt;
+    private CompletableFuture<JWKSet> inflight;
 
     JwksSource(
             String keyName, URI uri, Duration requestTimeout, Duration ttl, Duration refreshMinInterval, Clock clock) {
@@ -66,6 +79,9 @@ final class JwksSource {
         this.requestTimeout = requestTimeout;
         this.ttl = ttl;
         this.refreshMinInterval = refreshMinInterval;
+        this.failureTtl = refreshMinInterval.compareTo(Duration.ofSeconds(MAX_FAILURE_CACHE_SECONDS)) < 0
+                ? refreshMinInterval
+                : Duration.ofSeconds(MAX_FAILURE_CACHE_SECONDS);
         this.clock = clock;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(requestTimeout)
@@ -78,30 +94,93 @@ final class JwksSource {
      *
      * @throws JwtConnectorException when the set cannot be fetched or read
      */
-    synchronized JWKSet get() {
-        Instant now = clock.instant();
-        if (cached == null || !now.isBefore(fetchedAt.plus(ttl))) {
-            fetch(now);
-        }
-        return cached;
+    JWKSet get() {
+        return obtain(false);
     }
 
     /**
      * A fresh set for a token whose {@code kid} the current set does not know, or {@code null} when the
-     * last fetch is younger than {@code jwks-refresh-min-interval} (the caller then rejects the token).
+     * last fetch attempt is younger than {@code jwks-refresh-min-interval} (the caller then rejects the
+     * token).
      *
      * @throws JwtConnectorException when the set cannot be fetched or read
      */
-    synchronized JWKSet refreshForUnknownKey() {
-        Instant now = clock.instant();
-        if (cached != null && now.isBefore(fetchedAt.plus(refreshMinInterval))) {
-            return null;
-        }
-        fetch(now);
-        return cached;
+    JWKSet refreshForUnknownKey() {
+        return obtain(true);
     }
 
-    private void fetch(Instant now) {
+    private JWKSet obtain(boolean unknownKey) {
+        Instant now = clock.instant();
+        CompletableFuture<JWKSet> flight;
+        boolean leader = false;
+        synchronized (this) {
+            if (!unknownKey && cached != null && now.isBefore(fetchedAt.plus(ttl))) {
+                return cached;
+            }
+            if (inflight != null) {
+                flight = inflight;
+            } else {
+                if (unknownKey && cached != null && now.isBefore(lastAttempt.plus(refreshMinInterval))) {
+                    return null;
+                }
+                if (failureMessage != null && now.isBefore(failedAt.plus(failureTtl))) {
+                    throw new JwtConnectorException(failureMessage + " (the failure of a moment ago is answered again;"
+                            + " the next fetch is at most " + failureTtl + " away)");
+                }
+                flight = new CompletableFuture<>();
+                inflight = flight;
+                lastAttempt = now;
+                leader = true;
+            }
+        }
+        return leader ? lead(flight) : await(flight);
+    }
+
+    private JWKSet lead(CompletableFuture<JWKSet> flight) {
+        try {
+            JWKSet set = fetch();
+            synchronized (this) {
+                cached = set;
+                fetchedAt = clock.instant();
+                failureMessage = null;
+                failedAt = null;
+                inflight = null;
+            }
+            flight.complete(set);
+            return set;
+        } catch (RuntimeException | Error e) {
+            synchronized (this) {
+                failureMessage = e.getMessage();
+                failedAt = clock.instant();
+                inflight = null;
+            }
+            flight.completeExceptionally(e);
+            throw e;
+        }
+    }
+
+    /** Waits for the fetch another caller leads, for at most {@code request-timeout}. */
+    private JWKSet await(CompletableFuture<JWKSet> flight) {
+        String label = "JWKS of key '" + keyName + "'";
+        try {
+            return flight.get(requestTimeout.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            throw new JwtConnectorException(
+                    label + " was not answered within request-timeout " + requestTimeout + " (waiting for a fetch)", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JwtConnectorException(label + ": waiting for the fetch was interrupted", e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            // a fresh exception: the leader's instance belongs to the leader's thread
+            throw new JwtConnectorException(cause.getMessage(), cause);
+        }
+    }
+
+    private JWKSet fetch() {
         String label = "JWKS of key '" + keyName + "'";
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(requestTimeout)
@@ -152,9 +231,9 @@ final class JwksSource {
         if (set.getKeys().size() > MAX_KEYS) {
             throw new JwtConnectorException(label + " has " + set.getKeys().size() + " keys, more than " + MAX_KEYS);
         }
-        cached = set.toPublicJWKSet();
-        fetchedAt = now;
-        LOG.debug("Fetched {} with {} keys", label, cached.getKeys().size());
+        JWKSet fetched = set.toPublicJWKSet();
+        LOG.debug("Fetched {} with {} keys", label, fetched.getKeys().size());
+        return fetched;
     }
 
     /** Collects the first {@code keep} bytes of a body, then cancels the rest of it (as pagerduty's CappedBody). */

@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.security.KeyPairGenerator;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -168,6 +169,8 @@ class ConfigTest {
                 .hasMessageContaining("k.jwks-url must be https; http is accepted only with"
                         + " operaton.extensions.connector.jwt.keys.k.allow-insecure-http=true");
         config.setAllowInsecureHttp(true);
+        config.setIssuer("https://partner.example");
+        config.setAudience(List.of("operaton"));
         assertThatCode(() -> registry(config)).doesNotThrowAnyException();
         config.setJwksUrl("ftp://partner.example/jwks.json");
         assertThatThrownBy(() -> registry(config)).hasMessageContaining("jwks-url must be an https URL");
@@ -206,10 +209,118 @@ class ConfigTest {
         config.setJwksCacheTtl(Duration.ofMinutes(1));
         config.setJwksRefreshMinInterval(Duration.ofMinutes(2));
         assertThatThrownBy(() -> registry(config))
-                .hasMessageContaining("k.jwks-refresh-min-interval must be between PT0S and PT1M");
+                .hasMessageContaining("k.jwks-refresh-min-interval must be between PT1S and PT1M");
         config.setRequestTimeout(null);
-        config.setJwksRefreshMinInterval(Duration.ZERO);
+        config.setJwksRefreshMinInterval(Duration.ofSeconds(1));
         assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.request-timeout is required");
+    }
+
+    @Test
+    void theJwksRefreshIntervalIsAtLeastOneSecond() {
+        JwtKeyConfig config = rsaPublic("RS256");
+        config.setJwksRefreshMinInterval(Duration.ZERO);
+        assertThatThrownBy(() -> registry(config))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("k.jwks-refresh-min-interval must be between PT1S and PT5M, was PT0S");
+        config.setJwksRefreshMinInterval(Duration.ofMillis(999));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("must be between PT1S and PT5M");
+        config.setJwksRefreshMinInterval(Duration.ofSeconds(1));
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+    }
+
+    private static JwtKeyConfig jwks(String algorithms) {
+        JwtKeyConfig config = config(algorithms);
+        config.setJwksUrl("https://partner.example/jwks.json");
+        return config;
+    }
+
+    @Test
+    void aJwksKeyThatVerifiesNeedsIssuerAndAudience() {
+        JwtKeyConfig config = jwks("ES256");
+        assertThatThrownBy(() -> registry(config))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("operaton.extensions.connector.jwt.keys.k.issuer is required with jwks-url")
+                .hasMessageContaining("k.allow-any-issuer=true");
+        config.setIssuer("https://partner.example");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("operaton.extensions.connector.jwt.keys.k.audience is required with jwks-url")
+                .hasMessageContaining("k.allow-any-audience=true");
+        config.setAudience(List.of(" ", ""));
+        assertThatThrownBy(() -> registry(config))
+                .as("blank entries are no audience")
+                .hasMessageContaining("k.audience is required with jwks-url");
+        config.setAudience(List.of("operaton"));
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theOptOutsAreExplicitAndEachCoversOnlyItsOwnCheck() {
+        JwtKeyConfig config = jwks("ES256");
+        config.setAllowAnyIssuer(true);
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.audience is required with jwks-url");
+        config.setAllowAnyAudience(true);
+        assertThatCode(() -> registry(config)).doesNotThrowAnyException();
+        config.setIssuer("https://partner.example");
+        assertThatThrownBy(() -> registry(config))
+                .hasMessageContaining("k.allow-any-issuer is set together with")
+                .hasMessageContaining("k.issuer");
+        config.setAllowAnyIssuer(false);
+        config.setAudience(List.of("operaton"));
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("k.allow-any-audience is set together with");
+    }
+
+    @Test
+    void issuerAndAudienceAreOnlyRequiredWhereATokenIsVerifiedWithAJwkSet() {
+        JwtKeyConfig encryptOnly = jwks("RSA-OAEP-256");
+        encryptOnly.setEncryptionMethods(List.of("A256GCM"));
+        assertThatCode(() -> registry(encryptOnly)).as("encryption only").doesNotThrowAnyException();
+        assertThatCode(() -> registry(rsaPublic("RS256")))
+                .as("a static key is not forced (the README recommends it)")
+                .doesNotThrowAnyException();
+    }
+
+    // a self-signed P-256 certificate (CN=jwt-test), valid 2025-12-31T23:00:00Z to 2026-12-31T23:00:00Z
+    private static final String CERTIFICATE = """
+            -----BEGIN CERTIFICATE-----
+            MIIBOzCB46ADAgECAggnrZmQeM/T9jAKBggqhkjOPQQDAzATMREwDwYDVQQDEwhq
+            d3QtdGVzdDAeFw0yNTEyMzEyMzAwMDBaFw0yNjEyMzEyMzAwMDBaMBMxETAPBgNV
+            BAMTCGp3dC10ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBfIvWk34DIsJ
+            j0q2fX9KgTZbamHgbH2B4GX5SJKEh9zR8CGQtGy+xZzlB9TDycr92eMhi8U/hdeO
+            rR63U+W8KqMhMB8wHQYDVR0OBBYEFIH5H2T34u2uhBNSc2BsZIadbR4EMAoGCCqG
+            SM49BAMDA0cAMEQCIBX6cTjrb8m7OlBRS7926f7tw86/YQXxL+MUDKf+37VXAiAw
+            1AScwQshCK+r3t3y7yNhR+51g5/CDoTCKq3xWq9NUg==
+            -----END CERTIFICATE-----
+            """;
+
+    private static JwtKeyRegistry registryAt(String instant, JwtKeyConfig config) {
+        return new JwtKeyRegistry(Map.of("k", config), null, 2000, new MutableClock(Instant.parse(instant)));
+    }
+
+    @Test
+    void aCertificateIsCheckedForItsValidityDatesAtStartup() {
+        JwtKeyConfig config = config("ES256");
+        config.setPem(CERTIFICATE);
+        assertThatCode(() -> registryAt("2026-06-01T12:00:00Z", config)).doesNotThrowAnyException();
+        assertThatCode(() -> registryAt("2025-12-31T23:00:00Z", config))
+                .as("notBefore itself is valid")
+                .doesNotThrowAnyException();
+        assertThatCode(() -> registryAt("2026-12-31T23:00:00Z", config))
+                .as("notAfter itself is valid")
+                .doesNotThrowAnyException();
+
+        assertThatThrownBy(() -> registryAt("2026-12-31T23:00:01Z", config))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("JWT key 'k': pem CERTIFICATE expired on 2026-12-31T23:00:00Z")
+                .hasMessageNotContaining("MIIB");
+        assertThatThrownBy(() -> registryAt("2025-12-31T22:59:59Z", config))
+                .isInstanceOf(JwtConnectorException.class)
+                .hasMessageContaining("pem CERTIFICATE is not valid before 2025-12-31T23:00:00Z");
+    }
+
+    @Test
+    void aBarePublicKeyHasNoValidityDates() {
+        assertThatCode(() -> registryAt("2099-01-01T00:00:00Z", rsaPublic("RS256")))
+                .doesNotThrowAnyException();
     }
 
     @ParameterizedTest

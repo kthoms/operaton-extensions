@@ -594,6 +594,81 @@ class OperationsTest {
         assertRejected(() -> run("decrypt", "key", "enc", "jwt", token), "expired", "exp");
     }
 
+    @Test
+    void signCanNarrowTheConfiguredAudienceButNeverWidenIt() throws Exception {
+        // the key 'rsa' is configured for [partner, backup]
+        JWTClaimsSet one = SignedJWT.parse(
+                        (String) run("sign", "key", "rsa", "algorithm", "RS256", "claims", Map.of("aud", "backup"))
+                                .get("token"))
+                .getJWTClaimsSet();
+        assertThat(one.getAudience()).containsExactly("backup");
+        JWTClaimsSet both = SignedJWT.parse((String) run(
+                                "sign",
+                                "key",
+                                "rsa",
+                                "algorithm",
+                                "RS256",
+                                "claims",
+                                Map.of("aud", List.of("backup", "partner")))
+                        .get("token"))
+                .getJWTClaimsSet();
+        assertThat(both.getAudience()).containsExactly("backup", "partner");
+
+        for (Object widened : List.of("stranger", List.of("partner", "stranger"), List.of(), 42, List.of(1))) {
+            assertThatThrownBy(() -> run("sign", "key", "rsa", "algorithm", "RS256", "claims", Map.of("aud", widened)))
+                    .as("aud %s", widened)
+                    .isInstanceOf(JwtConnectorException.class)
+                    .hasMessageStartingWith("jwt-sign: the claim 'aud'");
+        }
+        assertThatThrownBy(() -> run("sign", "key", "rsa", "algorithm", "RS256", "claims", Map.of("aud", "stranger")))
+                .hasMessageContaining("a key issues tokens only for its own audiences [partner, backup]");
+        // a key without configured audience leaves the claim to the caller
+        assertThat(SignedJWT.parse((String) run("sign", "key", "hmac", "claims", Map.of("aud", "anyone"))
+                                .get("token"))
+                        .getJWTClaimsSet()
+                        .getAudience())
+                .containsExactly("anyone");
+    }
+
+    @Test
+    void anIssueTimeInTheFutureBeyondTheSkewIsRejected() {
+        // key 'hmac': require-expiration=false, default skew 60 s
+        String atBoundary = sign("hmac", Map.of("iat", NOW.plusSeconds(60).getEpochSecond()));
+        assertThat(run("verify", "key", "hmac", "jwt", atBoundary).get("verified"))
+                .isEqualTo(true);
+        String beyond = sign("hmac", Map.of("iat", NOW.plusSeconds(61).getEpochSecond()));
+        assertRejected(
+                () -> run("verify", "key", "hmac", "jwt", beyond), "not-yet-valid", "issued in the future (iat)");
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(run("verify", "key", "hmac", "jwt", beyond).get("verified")).isEqualTo(true);
+    }
+
+    @Test
+    void decryptChecksTheTypeLikeVerify() throws Exception {
+        EncryptedJWT typed = new EncryptedJWT(
+                new JWEHeader.Builder(JWEAlgorithm.RSA_OAEP_256, EncryptionMethod.A256GCM)
+                        .type(new JOSEObjectType("at+jwt"))
+                        .build(),
+                new JWTClaimsSet.Builder()
+                        .subject("s")
+                        .expirationTime(Date.from(NOW.plusSeconds(60)))
+                        .build());
+        typed.encrypt(new RSAEncrypter((RSAPublicKey) RSA_OTHER.getPublic()));
+        assertRejected(
+                () -> run("decrypt", "key", "enc", "jwt", typed.serialize()), "type-not-allowed", "typ is not JWT");
+        EncryptedJWT plain = new EncryptedJWT(
+                new JWEHeader.Builder(JWEAlgorithm.RSA_OAEP_256, EncryptionMethod.A256GCM)
+                        .type(JOSEObjectType.JWT)
+                        .build(),
+                new JWTClaimsSet.Builder()
+                        .subject("s")
+                        .expirationTime(Date.from(NOW.plusSeconds(60)))
+                        .build());
+        plain.encrypt(new RSAEncrypter((RSAPublicKey) RSA_OTHER.getPublic()));
+        assertThat(run("decrypt", "key", "enc", "jwt", plain.serialize()).get("subject"))
+                .isEqualTo("s");
+    }
+
     // ---------------------------------------------------------------- decode
 
     @Test

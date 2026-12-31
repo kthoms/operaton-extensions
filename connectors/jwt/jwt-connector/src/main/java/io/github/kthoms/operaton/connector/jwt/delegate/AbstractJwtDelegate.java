@@ -17,7 +17,7 @@ import org.operaton.bpm.engine.impl.context.Context;
  * The common part of the JWT delegates: reads the parameters of its operation from the service task's
  * input parameters and local variables (other local variables are left alone; credential-like names
  * fail the task), runs the operation and writes the results as process variables named {@code
- * <resultPrefix><Name>} (default prefix {@code jwt}): {@code jwtToken}, {@code jwtClaimsJson}, {@code
+ * <resultPrefix><Name>} (default prefix {@code jwt}, {@code jwtUnverified} for {@code decode}): {@code jwtToken}, {@code jwtClaimsJson}, {@code
  * jwtSubject} and so on, as documented in the README.
  *
  * <p>The {@code claims} map of a result is not stored (an untyped map would be stored Java-serialized,
@@ -35,14 +35,23 @@ public abstract class AbstractJwtDelegate implements JavaDelegate {
 
     private final String operation;
     private final JwtKeyRegistry registry;
+    private final String defaultPrefix;
 
     /**
      * @param operation the operation id ({@code sign}, {@code verify}, ...)
      * @param registry the keys; {@code null} finds them through the engine that runs the task
      */
     protected AbstractJwtDelegate(String operation, JwtKeyRegistry registry) {
+        this(operation, registry, "jwt");
+    }
+
+    /**
+     * @param defaultPrefix the prefix of the result variables when the task gives no {@code resultPrefix}
+     */
+    protected AbstractJwtDelegate(String operation, JwtKeyRegistry registry, String defaultPrefix) {
         this.operation = operation;
         this.registry = registry;
+        this.defaultPrefix = defaultPrefix;
     }
 
     @Override
@@ -50,7 +59,7 @@ public abstract class AbstractJwtDelegate implements JavaDelegate {
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
         Object configured = parameters.remove(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
-                ? "jwt"
+                ? defaultPrefix
                 : configured.toString().trim();
         JwtKeyRegistry keys = registry != null ? registry : JwtKeyRegistry.current();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();

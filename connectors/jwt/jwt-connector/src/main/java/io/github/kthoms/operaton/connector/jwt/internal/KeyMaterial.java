@@ -19,14 +19,20 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Signature;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateExpiredException;
 import java.security.cert.CertificateFactory;
+import java.security.cert.CertificateNotYetValidException;
+import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.RSAPublicKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Date;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -148,11 +154,12 @@ final class KeyMaterial {
     /**
      * Parses PEM text: at most one private key ({@code PRIVATE KEY}, PKCS#8) and at most one public key
      * ({@code PUBLIC KEY} or {@code CERTIFICATE}). The public key of an RSA private key is derived from
-     * it.
+     * it. A certificate that is expired or not yet valid at {@code now} is refused: its key has outlived
+     * the trust its issuer gave it.
      *
      * @throws IllegalArgumentException naming what is wrong, never quoting the key
      */
-    static KeyMaterial fromPem(String pem) {
+    static KeyMaterial fromPem(String pem, Instant now) {
         Matcher matcher = PEM_BLOCK.matcher(pem);
         PrivateKey privateKey = null;
         PublicKey publicKey = null;
@@ -182,7 +189,7 @@ final class KeyMaterial {
                     if (publicKey != null) {
                         throw new IllegalArgumentException("pem has more than one public key or certificate");
                     }
-                    publicKey = type.equals("PUBLIC KEY") ? publicKey(der) : certificateKey(der);
+                    publicKey = type.equals("PUBLIC KEY") ? publicKey(der) : certificateKey(der, now);
                 }
                 case "RSA PRIVATE KEY", "EC PRIVATE KEY" ->
                     throw new IllegalArgumentException("pem block " + type
@@ -246,11 +253,23 @@ final class KeyMaterial {
         throw new IllegalArgumentException("pem PUBLIC KEY is not an RSA, EC or Ed25519 key");
     }
 
-    private static PublicKey certificateKey(byte[] der) {
+    private static PublicKey certificateKey(byte[] der, Instant now) {
         try {
-            return CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(der))
-                    .getPublicKey();
+            Certificate certificate =
+                    CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+            if (certificate instanceof X509Certificate x509) {
+                try {
+                    x509.checkValidity(Date.from(now));
+                } catch (CertificateExpiredException e) {
+                    throw new IllegalArgumentException(
+                            "pem CERTIFICATE expired on " + x509.getNotAfter().toInstant()
+                                    + "; configure a current certificate or the PUBLIC KEY block");
+                } catch (CertificateNotYetValidException e) {
+                    throw new IllegalArgumentException("pem CERTIFICATE is not valid before "
+                            + x509.getNotBefore().toInstant());
+                }
+            }
+            return certificate.getPublicKey();
         } catch (GeneralSecurityException e) {
             throw new IllegalArgumentException(
                     "pem CERTIFICATE cannot be read: " + e.getClass().getSimpleName(), e);

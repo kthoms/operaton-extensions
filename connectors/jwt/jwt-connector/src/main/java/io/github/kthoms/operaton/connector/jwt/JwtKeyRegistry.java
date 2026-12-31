@@ -32,6 +32,13 @@ public final class JwtKeyRegistry implements AutoCloseable {
     /** Largest accepted string-variable-limit: the VARCHAR(4000) of the other databases. */
     public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
 
+    /**
+     * The prefix of the results of {@code decode}: the delegate's default {@code resultPrefix} and the
+     * prefix of the names a {@code jwt-decode} connector hands to its output mappings, so that an
+     * unverified value never shares a name with a verified one ({@code jwtSubject} of a verify).
+     */
+    public static final String DECODE_RESULT_PREFIX = "jwtUnverified";
+
     private static final String NAME_PATTERN = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}";
 
     private final Map<String, ResolvedKey> keys = new LinkedHashMap<>();
