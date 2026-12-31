@@ -126,6 +126,8 @@ class ImageDecodingBoundsTest {
             READS_STARTED.incrementAndGet();
             while (!abortRequested()) {
                 try {
+                    // a reader that ignores interrupts and only polls the abort flag, like a slow
+                    // JDK codec; the sleep paces the polling, it does not wait for a result
                     Thread.sleep(10);
                 } catch (InterruptedException e) {
                     // ignored on purpose: this reader does not react to interrupts
