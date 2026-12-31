@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.apache.solr.client.solrj.SolrRequest;
 import org.apache.solr.client.solrj.request.AbstractUpdateRequest;
@@ -242,11 +243,11 @@ public final class SolrOperations {
             }
             params.set(CommonParams.FQ, filters.toArray(String[]::new));
         }
-        List<String> fields = SolrParameters.names(FIELDS, in.get(FIELDS));
+        List<String> fields = SolrParameters.returnedFields(FIELDS, in.get(FIELDS));
         if (fields != null) {
             params.set(CommonParams.FL, String.join(",", fields));
         }
-        String sort = SolrParameters.text(in.get(SORT));
+        String sort = SolrParameters.sort(SORT, in.get(SORT));
         if (sort != null) {
             params.set(CommonParams.SORT, sort);
         }
@@ -267,7 +268,7 @@ public final class SolrOperations {
         params.set(CommonParams.START, start == null ? 0 : start);
         params.set(CommonParams.ROWS, rows);
 
-        List<String> facetFields = SolrParameters.names(FACET_FIELDS, in.get(FACET_FIELDS));
+        List<String> facetFields = SolrParameters.facetFields(FACET_FIELDS, in.get(FACET_FIELDS));
         List<String> facetQueries = SolrParameters.texts(FACET_QUERIES, in.get(FACET_QUERIES));
         boolean facets = facetFields != null || facetQueries != null;
         if (!facets && (in.get(FACET_LIMIT) != null || in.get(FACET_MIN_COUNT) != null)) {
@@ -373,7 +374,7 @@ public final class SolrOperations {
         if (within != null) {
             if (policy != null && policy != CommitPolicy.WITHIN) {
                 throw new SolrConnectorException("'commitWithin' is only used with commit 'within', not '"
-                        + policy.name().toLowerCase(java.util.Locale.ROOT) + "'");
+                        + policy.name().toLowerCase(Locale.ROOT) + "'");
             }
             if (within < 1 || within > MAX_COMMIT_WITHIN_MILLIS) {
                 throw new SolrConnectorException(
@@ -397,7 +398,9 @@ public final class SolrOperations {
     private static String collection(SolrConnection c, Map<String, Object> in) {
         String given = SolrParameters.text(in.get(COLLECTION));
         if (given != null) {
-            return SolrConnection.checkCollection(given.trim(), "'collection'");
+            String checked = SolrConnection.checkCollection(given.trim(), "'collection'");
+            c.checkAllowed(checked);
+            return checked;
         }
         if (c.collection() == null) {
             throw new SolrConnectorException(

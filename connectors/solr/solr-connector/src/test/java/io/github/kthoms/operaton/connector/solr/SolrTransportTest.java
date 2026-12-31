@@ -19,6 +19,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -34,7 +35,7 @@ class SolrTransportTest {
     private String start(HttpHandler handler) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", handler);
-        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+        server.setExecutor(Executors.newCachedThreadPool());
         server.start();
         return "http://127.0.0.1:" + server.getAddress().getPort() + "/solr";
     }
@@ -170,6 +171,35 @@ class SolrTransportTest {
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining("sent back a redirect (302)");
         assertThat(paths).containsExactly("/solr/documents/select");
+    }
+
+    /** Documented behaviour: Solr resolves $name of a delete by query from the URL, so values land in access logs. */
+    @Test
+    void theParameterValuesOfADeleteByQueryTravelInTheUrlOfADeleteByQueryAndInTheBodyOfAQuery() throws IOException {
+        List<String> seen = new ArrayList<>();
+        String url = start(exchange -> {
+            seen.add(
+                    exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath() + " ? "
+                            + exchange.getRequestURI().getRawQuery() + " | "
+                            + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.ISO_8859_1));
+            FakeSolr.sendJavabin(exchange, FakeSolr.queryAnswer(List.of()));
+        });
+        SolrConnectionProperties p = new SolrConnectionProperties();
+        p.setBaseUrl(url);
+        p.setCollection("documents");
+        try (SolrClientRegistry registry = new SolrClientRegistry(Map.of("default", p))) {
+            SolrOperations operations = new SolrOperations(registry);
+            operations.execute(
+                    SolrOperation.DELETE,
+                    Map.of("query", "{!term f=owner_s v=$p_owner}", "parameters", Map.of("p_owner", "value-1")));
+            operations.execute(
+                    SolrOperation.QUERY,
+                    Map.of("query", "{!term f=owner_s v=$p_owner}", "parameters", Map.of("p_owner", "value-2")));
+        }
+
+        assertThat(seen).hasSize(2);
+        assertThat(seen.get(0)).contains("/solr/documents/update ?").contains("p_owner=value-1");
+        assertThat(seen.get(1)).contains("/solr/documents/select ? null").contains("p_owner=value-2");
     }
 
     @Test

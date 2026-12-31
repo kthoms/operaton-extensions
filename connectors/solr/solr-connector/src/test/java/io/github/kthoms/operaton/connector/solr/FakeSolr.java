@@ -23,6 +23,11 @@ final class FakeSolr {
 
     /** A query answer with the documents, javabin encoded. */
     static byte[] queryAnswer(List<Map<String, Object>> documents) {
+        return queryAnswer(documents, Map.of());
+    }
+
+    /** A query answer whose {@code responseHeader} has the extra entries, e.g. {@code partialResults=true}. */
+    static byte[] queryAnswer(List<Map<String, Object>> documents, Map<String, Object> headerExtras) {
         SolrDocumentList list = new SolrDocumentList();
         list.setNumFound(documents.size());
         list.setStart(0);
@@ -35,6 +40,7 @@ final class FakeSolr {
         NamedList<Object> header = new SimpleOrderedMap<>();
         header.add("status", 0);
         header.add("QTime", 1);
+        headerExtras.forEach(header::add);
         NamedList<Object> answer = new SimpleOrderedMap<>();
         answer.add("responseHeader", header);
         answer.add("response", list);

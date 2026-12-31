@@ -27,7 +27,7 @@
     <bpmn:sequenceFlow id="f3" sourceRef="update" targetRef="query"/>
     <bpmn:serviceTask id="query" name="Find" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrQueryDelegate">
       <bpmn:extensionElements>
-        <operaton:field name="query"><operaton:string>{!term f=checksum_s v=$checksum}</operaton:string></operaton:field>
+        <operaton:field name="query"><operaton:string>{!term f=checksum_s v=$p_checksum}</operaton:string></operaton:field>
         <operaton:field name="parameters"><operaton:expression>${parameters}</operaton:expression></operaton:field>
         <operaton:field name="fields"><operaton:string>id,status_s</operaton:string></operaton:field>
         <operaton:field name="resultFormat"><operaton:string>singleDocument</operaton:string></operaton:field>
@@ -38,7 +38,7 @@
     <bpmn:sequenceFlow id="f4" sourceRef="query" targetRef="delete"/>
     <bpmn:serviceTask id="delete" name="Delete" operaton:class="io.github.kthoms.operaton.connector.solr.delegate.SolrDeleteDelegate">
       <bpmn:extensionElements>
-        <operaton:field name="query"><operaton:string>{!term f=checksum_s v=$checksum}</operaton:string></operaton:field>
+        <operaton:field name="query"><operaton:string>{!term f=checksum_s v=$p_checksum}</operaton:string></operaton:field>
         <operaton:field name="parameters"><operaton:expression>${parameters}</operaton:expression></operaton:field>
         <operaton:field name="commit"><operaton:string>hard</operaton:string></operaton:field>
       </bpmn:extensionElements>

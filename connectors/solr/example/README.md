@@ -7,8 +7,8 @@ approval, is marked approved, and the documents are counted by status. It uses `
 
 ## What it shows
 
-- `solr-query` with the checksum bound as a request parameter (`{!term f=checksum_s v=$checksum}` with
-  `parameters.checksum`): a hostile checksum is just a term that matches nothing
+- `solr-query` with the checksum bound as a request parameter (`{!term f=checksum_s v=$p_checksum}` with
+  `parameters.p_checksum`): a hostile checksum is just a term that matches nothing
 - `solr-atomic-update` with `inc` on the id of a hit (`${duplicates[0].id}`) and with `set` after the approval
 - `solr-add` with a document built from process variables (text, an integer, an ISO-8601 date)
 - `solr-query` with `rows: 0` and a facet field, mapped to a process variable (`${facets.status_s}`)
@@ -23,6 +23,10 @@ Source: [`src/main/resources/bpmn/document-intake.bpmn`](src/main/resources/bpmn
 bpmn.io or the Operaton Modeler). Document received, *Search duplicates by checksum*, gateway *Already indexed?* (yes:
 *Count the duplicate on the original*, Rejected as duplicate; no: *Index document metadata*, user task *Approve
 document* for `demo`, *Mark approved*, *Count documents by status*, Document approved).
+
+## Prerequisites
+
+JDK 21 and Docker (Docker Compose for the demo, Testcontainers for the tests).
 
 ## Run it
 
@@ -71,16 +75,7 @@ stored stays.
   branch, so only a failure of the call itself after Solr applied it can repeat it. Where an exact count matters, pass
   the stored `_version_` as `version`: a repeat then fails with 409 instead of counting again.
 
-## Test it
-
-```bash
-./mvnw verify                 # from connectors/solr: the extension's tests and the example's Testcontainers integration tests, Docker required
-```
-
-`ExampleApplicationIT` runs the walkthrough above against PostgreSQL and Solr containers: a new document through
-approval, two duplicates, a hostile checksum and a value Solr refuses.
-
-## What to look at
+## How it works
 
 - [`src/main/resources/bpmn/document-intake.bpmn`](src/main/resources/bpmn/document-intake.bpmn): the four connector
   tasks and their inputs and outputs.
@@ -88,3 +83,12 @@ approval, two duplicates, a hostile checksum and a value Solr refuses.
   `collection`, `commit: soft`, `request-timeout`); the engine database is `spring.datasource`.
 - No Java code uses the extension: the starter registers the connector through its auto-configuration, and the
   example adds `operaton-engine-plugin-connect` so that the engine runs `operaton:connector` tasks.
+
+## Run the tests
+
+```bash
+./mvnw verify                 # from connectors/solr: the extension's tests and the example's Testcontainers integration tests, Docker required
+```
+
+`ExampleApplicationIT` runs the walkthrough above against PostgreSQL and Solr containers: a new document through
+approval, two duplicates, a hostile checksum and a value Solr refuses.

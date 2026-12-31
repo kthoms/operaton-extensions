@@ -7,10 +7,12 @@ package io.github.kthoms.operaton.connector.solr;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.ProcessEngineImpl;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.connect.Connectors;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
@@ -46,7 +48,7 @@ class SolrPluginTest {
 
     @Test
     void connectorIdsAreUniqueAndPrefixed() {
-        assertThat(java.util.Arrays.stream(SolrOperation.values()).map(SolrOperation::connectorId))
+        assertThat(Arrays.stream(SolrOperation.values()).map(SolrOperation::connectorId))
                 .doesNotHaveDuplicates()
                 .allMatch(id -> id.startsWith("solr-"));
     }
@@ -59,7 +61,7 @@ class SolrPluginTest {
         try {
             // a command of this engine sees the registration
             SolrOperations[] seen = new SolrOperations[1];
-            ((org.operaton.bpm.engine.impl.ProcessEngineImpl) engine)
+            ((ProcessEngineImpl) engine)
                     .getProcessEngineConfiguration()
                     .getCommandExecutorTxRequired()
                     .execute(commandContext -> {
@@ -124,7 +126,7 @@ class SolrPluginTest {
         cfg.setJobExecutorActivate(false);
         ProcessEngine engine = cfg.buildProcessEngine();
         try {
-            assertThatThrownBy(() -> ((org.operaton.bpm.engine.impl.ProcessEngineImpl) engine)
+            assertThatThrownBy(() -> ((ProcessEngineImpl) engine)
                             .getProcessEngineConfiguration()
                             .getCommandExecutorTxRequired()
                             .execute(commandContext -> SolrConnectors.operations()))

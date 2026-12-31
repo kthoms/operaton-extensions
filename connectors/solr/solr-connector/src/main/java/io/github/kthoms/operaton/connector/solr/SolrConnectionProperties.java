@@ -4,7 +4,11 @@
  */
 package io.github.kthoms.operaton.connector.solr;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Settings of one named Solr connection. Plain bean, so that it binds from Spring Boot properties and from Java code
@@ -22,6 +26,7 @@ public class SolrConnectionProperties {
 
     private String baseUrl;
     private String collection;
+    private Set<String> allowedCollections = new LinkedHashSet<>();
     private String username;
     private String password;
     private String idField = "id";
@@ -60,6 +65,20 @@ public class SolrConnectionProperties {
     /** The collection (or core) used when a call gives none. */
     public void setCollection(String collection) {
         this.collection = collection;
+    }
+
+    public Set<String> getAllowedCollections() {
+        return allowedCollections;
+    }
+
+    /**
+     * The collections a call may name; empty (the default) allows any collection of the server. A process chooses the
+     * collection of a call by name, possibly from process data: list the collections here to limit what the
+     * connection's credentials can reach through the process. The connection's own {@code collection} must be one of
+     * them.
+     */
+    public void setAllowedCollections(Set<String> allowedCollections) {
+        this.allowedCollections = allowedCollections == null ? new LinkedHashSet<>() : allowedCollections;
     }
 
     public String getUsername() {
@@ -230,6 +249,7 @@ public class SolrConnectionProperties {
         SolrConnectionProperties copy = new SolrConnectionProperties();
         copy.baseUrl = baseUrl;
         copy.collection = collection;
+        copy.allowedCollections = new LinkedHashSet<>(allowedCollections);
         copy.username = username;
         copy.password = password;
         copy.idField = idField;
@@ -254,9 +274,28 @@ public class SolrConnectionProperties {
     /** The settings without credentials and store passwords. */
     @Override
     public String toString() {
-        return "SolrConnectionProperties[baseUrl=" + (baseUrl != null && baseUrl.contains("@") ? "(hidden)" : baseUrl)
-                + ", collection=" + collection + ", username="
+        return "SolrConnectionProperties[baseUrl=" + safeUrl(baseUrl) + ", collection=" + collection + ", username="
                 + (username == null ? "none" : "(set)") + ", password=" + (password == null ? "none" : "(hidden)")
                 + ", commit=" + commit + ", trustStore=" + trustStore + ", keyStore=" + keyStore + "]";
+    }
+
+    /**
+     * The URL without user info, query and fragment (they can hold credentials); the scheme, host, port and path stay.
+     * Text that is not a URL is hidden as a whole.
+     */
+    static String safeUrl(String url) {
+        if (url == null) {
+            return null;
+        }
+        try {
+            URI uri = new URI(url.trim());
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                return "(hidden)";
+            }
+            return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort())
+                    + (uri.getRawPath() == null ? "" : uri.getRawPath());
+        } catch (URISyntaxException e) {
+            return "(hidden)";
+        }
     }
 }

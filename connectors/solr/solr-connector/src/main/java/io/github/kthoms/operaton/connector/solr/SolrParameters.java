@@ -4,13 +4,22 @@
  */
 package io.github.kthoms.operaton.connector.solr;
 
+import io.github.kthoms.operaton.connector.solr.internal.DocumentValues;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** The names of the inputs and outputs of the connectors, and the conversions of their values. */
@@ -50,82 +59,26 @@ public final class SolrParameters {
     /** Inputs every operation reads. */
     public static final Set<String> COMMON = Set.of(CONNECTION, COLLECTION);
 
-    /** Name of a request parameter given in {@code parameters}: referenced as {@code $name} in a query. */
-    private static final Pattern PARAMETER_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
+    /**
+     * Name of a request parameter given in {@code parameters}, referenced as {@code $name} in a query: an allow-list,
+     * not a block-list. Every name starts with {@code p_}, which no request parameter, local parameter or handler
+     * option of Solr uses, so Solr never interprets a name as an instruction ({@code rows}, {@code shards},
+     * {@code commit}, {@code rollback}, {@code NOW}, ...) however its list of parameters grows.
+     */
+    private static final Pattern PARAMETER_NAME = Pattern.compile("p_[A-Za-z0-9_]{1,62}");
 
     /** A parameter reference in a query text: {@code $name}. */
     private static final Pattern REFERENCE = Pattern.compile("\\$([A-Za-z][A-Za-z0-9_]*)");
 
-    /**
-     * Request parameters Solr itself interprets: a {@code parameters} entry with one of these names would change what
-     * the request does (the rows cap, the response format, the request handler, the shards Solr contacts, the commit)
-     * instead of providing a value, so it is refused. Names with a dot ({@code facet.limit}, {@code stream.body},
-     * {@code update.chain}) are refused by {@link #PARAMETER_NAME} already.
-     */
-    static final Set<String> RESERVED_PARAMETERS = Set.of(
-            "q",
-            "fq",
-            "fl",
-            "sort",
-            "start",
-            "rows",
-            "wt",
-            "qt",
-            "df",
-            "defType",
-            "debug",
-            "debugQuery",
-            "explainOther",
-            "timeAllowed",
-            "cpuAllowed",
-            "memAllowed",
-            "minExactCount",
-            "segmentTerminateEarly",
-            "omitHeader",
-            "echoParams",
-            "cache",
-            "logParamsList",
-            "distrib",
-            "shards",
-            "collection",
-            "facet",
-            "json",
-            "indent",
-            "cursorMark",
-            "partialResults",
-            "rq",
-            "qf",
-            "pf",
-            "mm",
-            "bq",
-            "bf",
-            "boost",
-            "tie",
-            "uf",
-            "group",
-            "hl",
-            "spellcheck",
-            "stats",
-            "terms",
-            "mlt",
-            "expand",
-            "version",
-            "useParams",
-            "commit",
-            "softCommit",
-            "commitWithin",
-            "optimize",
-            "expungeDeletes",
-            "waitSearcher",
-            "openSearcher",
-            "overwrite",
-            "processor",
-            "versions",
-            "failOnVersionConflicts",
-            "route",
-            "_route_",
-            "_version_",
-            "preferLocalShards");
+    /** A field in {@code fields} ({@code fl}): a name, {@code *}, {@code alias:name} or a transformer like {@code [child]}. */
+    private static final Pattern RETURNED_FIELD = Pattern.compile("\\[[A-Za-z]+\\]|[A-Za-z_*][A-Za-z0-9_.*:-]*");
+
+    /** A field name in {@code facetFields}. */
+    private static final Pattern FACET_FIELD = Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]*");
+
+    /** The whole of {@code sort}: {@code field asc|desc} items, no function queries and no local parameters. */
+    private static final Pattern SORT_TEXT = Pattern.compile(
+            "(?i)[A-Za-z_][A-Za-z0-9_.-]*\\s+(?:asc|desc)(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_.-]*\\s+(?:asc|desc))*");
 
     private SolrParameters() {}
 
@@ -143,8 +96,8 @@ public final class SolrParameters {
     }
 
     /**
-     * The request parameters of a {@code parameters} map, checked: names are identifiers that Solr does not interpret
-     * itself, values are text, numbers, booleans or lists of them.
+     * The request parameters of a {@code parameters} map, checked: names match the allow-list {@link #PARAMETER_NAME}
+     * (so Solr never interprets one), values are text, numbers, booleans or lists of them.
      *
      * @throws SolrConnectorException naming the parameter (never its value)
      */
@@ -157,12 +110,8 @@ public final class SolrParameters {
             String name = e.getKey();
             if (!PARAMETER_NAME.matcher(name).matches()) {
                 throw new SolrConnectorException("Parameter name '" + SolrConnection.shorten(name, 80)
-                        + "' is not allowed: use letters, digits and '_', starting with a letter (at most 64)");
-            }
-            if (RESERVED_PARAMETERS.contains(name)) {
-                throw new SolrConnectorException("Parameter name '" + name
-                        + "' is a request parameter Solr interprets itself; choose another name and reference it as"
-                        + " $<name>");
+                        + "' is not allowed: a name starts with 'p_' followed by letters, digits or '_' (at most 64"
+                        + " characters in all), e.g. 'p_checksum', referenced as $p_checksum");
             }
             List<String> values = new ArrayList<>();
             if (e.getValue() instanceof Collection<?> list) {
@@ -190,7 +139,7 @@ public final class SolrParameters {
         if (text == null) {
             return;
         }
-        java.util.regex.Matcher reference = REFERENCE.matcher(text);
+        Matcher reference = REFERENCE.matcher(text);
         while (reference.find()) {
             if (!parameters.containsKey(reference.group(1))) {
                 throw new SolrConnectorException("'" + what + "' references $" + reference.group(1)
@@ -207,18 +156,14 @@ public final class SolrParameters {
                 || value instanceof Number
                 || value instanceof Boolean
                 || value instanceof Character
-                || value instanceof java.util.UUID) {
+                || value instanceof UUID) {
             return value.toString();
         }
-        if (value instanceof java.util.Date date) {
+        if (value instanceof Date date) {
             return date.toInstant().toString();
         }
-        if (value instanceof java.time.Instant
-                || value instanceof java.time.OffsetDateTime
-                || value instanceof java.time.ZonedDateTime) {
-            return io.github.kthoms.operaton.connector.solr.internal.DocumentValues.date(what, value)
-                    .toInstant()
-                    .toString();
+        if (value instanceof Instant || value instanceof OffsetDateTime || value instanceof ZonedDateTime) {
+            return DocumentValues.date(what, value).toInstant().toString();
         }
         throw new SolrConnectorException("The " + what + " must be text, a number, a boolean, a date or a list of"
                 + " them, but is a " + value.getClass().getName());
@@ -270,13 +215,13 @@ public final class SolrParameters {
             return null;
         }
         if (value instanceof Number n) {
-            if (value instanceof Double || value instanceof Float || value instanceof java.math.BigDecimal) {
+            if (value instanceof Double || value instanceof Float || value instanceof BigDecimal) {
                 double d = n.doubleValue();
                 if (d != Math.rint(d) || Double.isInfinite(d) || Math.abs(d) >= 9.0E18) {
                     throw new SolrConnectorException("'" + what + "' must be a whole number, but is " + value);
                 }
             }
-            if (value instanceof java.math.BigInteger big && big.bitLength() > 63) {
+            if (value instanceof BigInteger big && big.bitLength() > 63) {
                 throw new SolrConnectorException("'" + what + "' is too large: " + value);
             }
             return n.longValue();
@@ -344,6 +289,44 @@ public final class SolrParameters {
             throw new SolrConnectorException("'" + what + "' must name at least one field and no empty one");
         }
         return result;
+    }
+
+    /**
+     * Checks that every item of {@code fields} is a field name (or {@code *}, an alias or a transformer such as
+     * {@code [child]}): Solr parses function queries and local parameters in a field list.
+     */
+    static List<String> returnedFields(String what, Object value) {
+        return checkItems(what, names(what, value), RETURNED_FIELD, "field names");
+    }
+
+    /** Checks that every item of {@code facetFields} is a plain field name (Solr reads local parameters there). */
+    static List<String> facetFields(String what, Object value) {
+        return checkItems(what, names(what, value), FACET_FIELD, "field names");
+    }
+
+    /**
+     * Checks that {@code sort} is a list of {@code field asc|desc}: Solr parses function queries and local parameters
+     * in a sort.
+     */
+    static String sort(String what, Object value) {
+        String text = text(value);
+        if (text != null && !SORT_TEXT.matcher(text.trim()).matches()) {
+            throw new SolrConnectorException("'" + what + "' must be a comma separated list of '<field> asc|desc'"
+                    + " (function queries and local parameters are not allowed)");
+        }
+        return text;
+    }
+
+    private static List<String> checkItems(String what, List<String> items, Pattern allowed, String kind) {
+        if (items != null) {
+            for (String item : items) {
+                if (!allowed.matcher(item).matches()) {
+                    throw new SolrConnectorException("'" + what + "' must contain only " + kind
+                            + " (function queries and local parameters are not allowed)");
+                }
+            }
+        }
+        return items;
     }
 
     private static String typeOf(Object value) {

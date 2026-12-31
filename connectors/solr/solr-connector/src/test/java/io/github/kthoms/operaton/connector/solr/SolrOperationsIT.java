@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -53,6 +54,9 @@ class SolrOperationsIT {
         connections.put("lazy", lazy);
         connections.put("within", within);
         connections.put("noCollection", noCollection);
+        SolrConnectionProperties restricted = SolrSupport.properties();
+        restricted.setAllowedCollections(new LinkedHashSet<>(List.of(COLLECTION)));
+        connections.put("restricted", restricted);
         registry = new SolrClientRegistry(connections);
         operations = new SolrOperations(registry);
     }
@@ -174,7 +178,7 @@ class SolrOperationsIT {
         assertThatThrownBy(() -> run(SolrOperation.ADD, "document", Map.of("id", p + "1", "pages_i", "many")))
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining("solr-add on collection 'documents' (connection 'default') failed with HTTP 400")
-                .hasMessageContaining("Error adding field 'pages_i'=(value hidden)")
+                .hasMessageContaining("Error adding field 'pages_i' (value and reason hidden)")
                 .satisfies(e ->
                         assertThat(((SolrConnectorException) e).getStatus()).isEqualTo(400))
                 // the document's value is neither in the message nor anywhere in the cause chain (ERR-7)
@@ -265,6 +269,57 @@ class SolrOperationsIT {
         assertThat(stored.prop("tags_ss").elements())
                 .extracting(SpinJsonNode::stringValue)
                 .containsExactly("b", "c");
+    }
+
+    @Test
+    void atomicRemoveRegexRemovesTheMatchingValues() {
+        add(Map.of("id", p + "1", "tags_ss", List.of("draft-1", "final", "draft-22")));
+
+        run(SolrOperation.ATOMIC_UPDATE, "id", p + "1", "update", Map.of("tags_ss", Map.of("removeregex", "draft-.*")));
+
+        assertThat(SolrSupport.document(COLLECTION, p + "1").prop("tags_ss").elements())
+                .extracting(SpinJsonNode::stringValue)
+                .containsExactly("final");
+    }
+
+    @Test
+    void childDocumentsDeeperThanTheLimitAreRefusedBeforeAnythingIsSent() {
+        Map<String, Object> deepest = new LinkedHashMap<>(Map.of("id", p + "deepest"));
+        Map<String, Object> top = deepest;
+        for (int level = 33; level >= 1; level--) {
+            top = new LinkedHashMap<>(Map.of("id", p + level, "child", List.of(top)));
+        }
+        Map<String, Object> tooDeep = top;
+
+        assertThatThrownBy(() -> run(SolrOperation.ADD, "document", tooDeep))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining("nests child documents deeper than 32 levels");
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isZero();
+    }
+
+    @Test
+    void aCollectionOutsideAllowedCollectionsIsRefusedBeforeSolrIsCalled() {
+        // OTHER exists on the server, so only allowed-collections can be what stops the call
+        assertThatThrownBy(() -> run(
+                        SolrOperation.ADD,
+                        "connection",
+                        "restricted",
+                        "collection",
+                        OTHER,
+                        "document",
+                        Map.of("id", p + "1")))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessage(
+                        "Collection 'archive' is not in allowed-collections [documents] of connection 'restricted'");
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "connection", "restricted", "collection", OTHER))
+                .hasMessageContaining("is not in allowed-collections");
+        assertThatThrownBy(() -> run(SolrOperation.DELETE, "connection", "restricted", "collection", OTHER, "ids", "x"))
+                .hasMessageContaining("is not in allowed-collections");
+        assertThat(SolrSupport.count(OTHER, "id:" + p + "1")).isZero();
+
+        run(SolrOperation.ADD, "connection", "restricted", "collection", COLLECTION, "document", Map.of("id", p + "1"));
+        run(SolrOperation.ADD, "connection", "restricted", "document", Map.of("id", p + "2"));
+        assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isEqualTo(2);
     }
 
     @Test
@@ -359,7 +414,12 @@ class SolrOperationsIT {
     void deletesByQueryWithBoundParameters() {
         add(Map.of("id", p + "1", "owner_s", p + "alice"), Map.of("id", p + "2", "owner_s", p + "bob"));
 
-        run(SolrOperation.DELETE, "query", "{!term f=owner_s v=$owner}", "parameters", Map.of("owner", p + "alice"));
+        run(
+                SolrOperation.DELETE,
+                "query",
+                "{!term f=owner_s v=$p_owner}",
+                "parameters",
+                Map.of("p_owner", p + "alice"));
 
         assertThat(SolrSupport.count(COLLECTION, "id:" + p + "*")).isEqualTo(1);
         assertThat(SolrSupport.document(COLLECTION, p + "2")).isNotNull();
@@ -378,9 +438,9 @@ class SolrOperationsIT {
         assertThatThrownBy(() -> run(SolrOperation.DELETE, "connection", "small", "ids", List.of("a", "b", "c")))
                 .hasMessageContaining("'ids' has 3 ids, more than the max-batch-size (2)");
         assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", "*:*", "parameters", Map.of("commit", "true")))
-                .hasMessageContaining("Parameter name 'commit' is a request parameter Solr interprets itself");
-        assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", "{!term f=owner_s v=$owner}"))
-                .hasMessageContaining("'query' references $owner but 'parameters' has no entry 'owner'");
+                .hasMessageContaining("Parameter name 'commit' is not allowed");
+        assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", "{!term f=owner_s v=$p_owner}"))
+                .hasMessageContaining("'query' references $p_owner but 'parameters' has no entry 'p_owner'");
         assertThatThrownBy(() -> run(SolrOperation.DELETE, "query", "owner_s:(unbalanced"))
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining(
@@ -448,18 +508,18 @@ class SolrOperationsIT {
         addInvoices();
         String hostile = p + "alice\" OR *:*";
 
-        Map<String, Object> none =
-                run(SolrOperation.QUERY, "query", "{!term f=owner_s v=$owner}", "parameters", Map.of("owner", hostile));
+        Map<String, Object> none = run(
+                SolrOperation.QUERY, "query", "{!term f=owner_s v=$p_owner}", "parameters", Map.of("p_owner", hostile));
         assertThat(none.get("numFound")).isEqualTo(0L);
 
         Map<String, Object> alice = run(
                 SolrOperation.QUERY,
                 "query",
-                "{!term f=owner_s v=$owner}",
+                "{!term f=owner_s v=$p_owner}",
                 "filterQueries",
-                "{!terms f=kind_s v=$kinds}",
+                "{!terms f=kind_s v=$p_kinds}",
                 "parameters",
-                Map.of("owner", p + "alice", "kinds", "invoice,receipt"),
+                Map.of("p_owner", p + "alice", "p_kinds", "invoice,receipt"),
                 "fields",
                 "id",
                 "sort",
@@ -630,10 +690,10 @@ class SolrOperationsIT {
                 .hasMessageContaining("'rows' must be between 0 and the max-rows (5) of connection 'small', but is 6");
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "rows", -1))
                 .hasMessageContaining("'rows' must be between 0 and");
-        assertThatThrownBy(() -> run(SolrOperation.QUERY, "filterQueries", List.of("a_s:x", "{!term f=b_s v=$b}")))
-                .hasMessageContaining("'filterQueries' references $b but 'parameters' has no entry 'b'");
-        assertThatThrownBy(() -> run(SolrOperation.QUERY, "facetQueries", "{!term f=b_s v=$b}"))
-                .hasMessageContaining("'facetQueries' references $b");
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "filterQueries", List.of("a_s:x", "{!term f=b_s v=$p_b}")))
+                .hasMessageContaining("'filterQueries' references $p_b but 'parameters' has no entry 'p_b'");
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "facetQueries", "{!term f=b_s v=$p_b}"))
+                .hasMessageContaining("'facetQueries' references $p_b");
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "facetLimit", 5))
                 .hasMessageContaining("'facetLimit' and 'facetMinCount' are only used with");
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "facetFields", "kind_s", "facetLimit", 1001))
@@ -642,15 +702,13 @@ class SolrOperationsIT {
 
     @Test
     void requestParametersSolrInterpretsAreRefused() {
-        for (String reserved : List.of("rows", "shards", "qt", "wt", "fl", "useParams")) {
-            assertThatThrownBy(() -> run(SolrOperation.QUERY, "parameters", Map.of(reserved, "x")))
-                    .as(reserved)
-                    .hasMessageContaining("Parameter name '" + reserved + "' is a request parameter Solr interprets");
+        for (String name : List.of("rows", "shards", "qt", "wt", "fl", "useParams", "rollback", "NOW", "stream.body")) {
+            assertThatThrownBy(() -> run(SolrOperation.QUERY, "parameters", Map.of(name, "x")))
+                    .as(name)
+                    .hasMessageContaining("Parameter name '" + name + "' is not allowed");
         }
-        assertThatThrownBy(() -> run(SolrOperation.QUERY, "parameters", Map.of("stream.body", "x")))
-                .hasMessageContaining("Parameter name 'stream.body' is not allowed");
-        assertThatThrownBy(() -> run(SolrOperation.QUERY, "parameters", Map.of("owner", Map.of("a", 1))))
-                .hasMessageContaining("parameter 'owner' must be text, a number");
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "parameters", Map.of("p_owner", Map.of("a", 1))))
+                .hasMessageContaining("parameter 'p_owner' must be text, a number");
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "parameters", "owner=alice"))
                 .hasMessageContaining("'parameters' must be a map");
     }
@@ -662,6 +720,58 @@ class SolrOperationsIT {
                 .hasMessageContaining(
                         "solr-query on collection 'documents' (connection 'default') failed with HTTP 400")
                 .hasMessageContaining("no_such_field");
+    }
+
+    @Test
+    void fieldsSortAndFacetFieldsCannotCarryFunctionsOrLocalParameters() {
+        addInvoices();
+        String function = "query({!lucene v='owner_s:" + p + "alice'})";
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "fields", "id," + function))
+                .hasMessage("'fields' must contain only field names (function queries and local parameters are not"
+                        + " allowed)");
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "sort", function + " desc"))
+                .hasMessageContaining("'sort' must be a comma separated list of '<field> asc|desc'");
+        assertThatThrownBy(() -> run(SolrOperation.QUERY, "facetFields", "{!ex=x}kind_s"))
+                .hasMessageContaining("'facetFields' must contain only field names");
+        // the legal forms still work against Solr
+        Map<String, Object> out = run(
+                SolrOperation.QUERY,
+                "query",
+                "id:" + p + "*",
+                "fields",
+                "id,score,[child]",
+                "sort",
+                "amount_i desc, id asc",
+                "facetFields",
+                "kind_s");
+        assertThat(out.get("numFound")).isEqualTo(4L);
+    }
+
+    @Test
+    void aQueryFailureDoesNotQuoteTheValueOfAParameter() {
+        String secret = "secret-" + p;
+        Map<String, Object> parameters = Map.of("p_date", secret);
+
+        assertThatThrownBy(() ->
+                        run(SolrOperation.QUERY, "query", "{!field f=received_dt v=$p_date}", "parameters", parameters))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining(
+                        "solr-query on collection 'documents' (connection 'default') failed with HTTP 400")
+                .satisfies(e -> assertNoSecret(e, secret));
+        assertThatThrownBy(() -> run(
+                        SolrOperation.DELETE, "query", "{!field f=received_dt v=$p_date}", "parameters", parameters))
+                .isInstanceOf(SolrConnectorException.class)
+                .hasMessageContaining(
+                        "solr-delete on collection 'documents' (connection 'default') failed with HTTP 400")
+                .satisfies(e -> assertNoSecret(e, secret));
+    }
+
+    private static void assertNoSecret(Throwable failure, String secret) {
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            assertThat(String.valueOf(t.getMessage()))
+                    .as(t.getClass().getName())
+                    .doesNotContain(secret);
+        }
     }
 
     // ---- common inputs

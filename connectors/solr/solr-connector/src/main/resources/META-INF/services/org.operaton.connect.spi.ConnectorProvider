@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$Add
 io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$AtomicUpdate
 io.github.kthoms.operaton.connector.solr.connect.SolrConnectorProviders$Delete

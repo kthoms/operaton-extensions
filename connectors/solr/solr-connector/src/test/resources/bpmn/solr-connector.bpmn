@@ -14,10 +14,10 @@
         <operaton:connector>
           <operaton:connectorId>solr-query</operaton:connectorId>
           <operaton:inputOutput>
-            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$p_checksum}</operaton:inputParameter>
             <operaton:inputParameter name="parameters">
               <operaton:map>
-                <operaton:entry key="checksum">${checksum}</operaton:entry>
+                <operaton:entry key="p_checksum">${checksum}</operaton:entry>
               </operaton:map>
             </operaton:inputParameter>
             <operaton:inputParameter name="rows">0</operaton:inputParameter>
@@ -79,10 +79,10 @@
         <operaton:connector>
           <operaton:connectorId>solr-query</operaton:connectorId>
           <operaton:inputOutput>
-            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$p_checksum}</operaton:inputParameter>
             <operaton:inputParameter name="parameters">
               <operaton:map>
-                <operaton:entry key="checksum">${checksum}</operaton:entry>
+                <operaton:entry key="p_checksum">${checksum}</operaton:entry>
               </operaton:map>
             </operaton:inputParameter>
             <operaton:inputParameter name="fields">id,status_s</operaton:inputParameter>
@@ -112,10 +112,10 @@
         <operaton:connector>
           <operaton:connectorId>solr-query</operaton:connectorId>
           <operaton:inputOutput>
-            <operaton:inputParameter name="query">{!term f=checksum_s v=$checksum}</operaton:inputParameter>
+            <operaton:inputParameter name="query">{!term f=checksum_s v=$p_checksum}</operaton:inputParameter>
             <operaton:inputParameter name="parameters">
               <operaton:map>
-                <operaton:entry key="checksum">${checksum}</operaton:entry>
+                <operaton:entry key="p_checksum">${checksum}</operaton:entry>
               </operaton:map>
             </operaton:inputParameter>
             <operaton:inputParameter name="fields">id,title_s,pages_i,status_s</operaton:inputParameter>

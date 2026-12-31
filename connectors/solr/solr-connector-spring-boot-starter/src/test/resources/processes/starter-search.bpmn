@@ -30,10 +30,10 @@
         <operaton:connector>
           <operaton:connectorId>solr-query</operaton:connectorId>
           <operaton:inputOutput>
-            <operaton:inputParameter name="query">{!term f=id v=$id}</operaton:inputParameter>
+            <operaton:inputParameter name="query">{!term f=id v=$p_id}</operaton:inputParameter>
             <operaton:inputParameter name="parameters">
               <operaton:map>
-                <operaton:entry key="id">${id}</operaton:entry>
+                <operaton:entry key="p_id">${id}</operaton:entry>
               </operaton:map>
             </operaton:inputParameter>
             <operaton:inputParameter name="fields">text_s</operaton:inputParameter>

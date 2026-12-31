@@ -123,6 +123,7 @@ class SolrAutoConfigurationTest {
         runner.withPropertyValues(
                         PREFIX + "connections.documents.base-url=https://solr.example.org/solr",
                         PREFIX + "connections.documents.collection=documents",
+                        PREFIX + "connections.documents.allowed-collections=documents,archive",
                         PREFIX + "connections.documents.username=app",
                         PREFIX + "connections.documents.password=throwaway",
                         PREFIX + "connections.documents.id-field=docId",
@@ -147,6 +148,7 @@ class SolrAutoConfigurationTest {
                             context.getBean(SolrPlugin.class).getConnections().get("documents");
                     assertThat(p.getBaseUrl()).isEqualTo("https://solr.example.org/solr");
                     assertThat(p.getCollection()).isEqualTo("documents");
+                    assertThat(p.getAllowedCollections()).containsExactly("documents", "archive");
                     assertThat(p.getUsername()).isEqualTo("app");
                     assertThat(p.getPassword()).isEqualTo("throwaway");
                     assertThat(p.getIdField()).isEqualTo("docId");

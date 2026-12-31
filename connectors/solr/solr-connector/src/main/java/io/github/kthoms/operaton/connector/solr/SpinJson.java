@@ -4,6 +4,8 @@
  */
 package io.github.kthoms.operaton.connector.solr;
 
+import org.operaton.spin.Spin;
+
 /** Turns a result into a Spin JSON value for {@code resultAs=json}; Spin is an optional dependency. */
 final class SpinJson {
 
@@ -11,7 +13,7 @@ final class SpinJson {
 
     static Object of(Object value) {
         try {
-            return org.operaton.spin.Spin.JSON(value);
+            return Spin.JSON(value);
         } catch (RuntimeException e) {
             if (e.getClass().getName().startsWith("org.operaton.spin.")) {
                 throw new SolrConnectorException(

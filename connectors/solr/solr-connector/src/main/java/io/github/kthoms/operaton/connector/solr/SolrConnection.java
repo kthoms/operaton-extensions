@@ -10,14 +10,19 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLException;
 import org.apache.solr.client.solrj.SolrRequest;
@@ -46,12 +51,18 @@ public final class SolrConnection implements AutoCloseable {
 
     private static final Pattern FIELD = Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]*");
 
-    private static final java.util.regex.Pattern QUOTED_FIELD_VALUE =
-            java.util.regex.Pattern.compile("'([^']*)'='[^']*'");
-    private static final java.util.regex.Pattern QUOTED_DOUBLE = java.util.regex.Pattern.compile("\"[^\"]*\"");
+    /** The formats in which Solr quotes values in its reasons; whatever follows the name is dropped. */
+    private static final Pattern ADDING_FIELD = Pattern.compile("Error adding field '([^']*)'");
+
+    private static final Pattern MULTIPLE_VALUES =
+            Pattern.compile("multiple values encountered for non multiValued field ([^\\s:]+)");
+    private static final Pattern INVALID_DATE = Pattern.compile("Invalid Date String");
+    private static final Pattern DOCUMENT_ID = Pattern.compile("\\[doc=([^\\]]*)\\]");
+    private static final Pattern MAY_QUOTE_VALUES = Pattern.compile("(?<![A-Za-z])'|[\"\\[\\]]");
 
     private final String name;
     private final String collection;
+    private final Set<String> allowedCollections;
     private final String idField;
     private final CommitPolicy commit;
     private final long commitWithinMillis;
@@ -67,6 +78,19 @@ public final class SolrConnection implements AutoCloseable {
         this.collection = p.getCollection() == null || p.getCollection().isBlank()
                 ? null
                 : checkCollection(p.getCollection().trim(), "Connection '" + name + "': collection");
+        Set<String> allowed = new LinkedHashSet<>();
+        if (p.getAllowedCollections() != null) {
+            for (String allowedName : p.getAllowedCollections()) {
+                allowed.add(checkCollection(
+                        allowedName == null ? "" : allowedName.trim(),
+                        "Connection '" + name + "': allowed-collections"));
+            }
+        }
+        this.allowedCollections = Set.copyOf(allowed);
+        if (collection != null && !allowedCollections.isEmpty() && !allowedCollections.contains(collection)) {
+            throw new SolrConnectorException("Connection '" + name + "': collection '" + collection
+                    + "' is not in allowed-collections " + new TreeSet<>(allowedCollections));
+        }
         this.idField = p.getIdField() == null ? "" : p.getIdField().trim();
         if (!FIELD.matcher(idField).matches()) {
             throw new SolrConnectorException(
@@ -109,6 +133,19 @@ public final class SolrConnection implements AutoCloseable {
     /** The collection used when a call gives none, or {@code null}. */
     public String collection() {
         return collection;
+    }
+
+    /**
+     * Checks that a collection named by a call may be used: with {@code allowed-collections} set, only those
+     * collections; empty means any.
+     *
+     * @throws SolrConnectorException if the collection is not allowed
+     */
+    void checkAllowed(String collection) {
+        if (!allowedCollections.isEmpty() && !allowedCollections.contains(collection)) {
+            throw new SolrConnectorException("Collection '" + collection + "' is not in allowed-collections "
+                    + new TreeSet<>(allowedCollections) + " of connection '" + name + "'");
+        }
     }
 
     /** The unique key field of the collections. */
@@ -170,7 +207,7 @@ public final class SolrConnection implements AutoCloseable {
         Future<NamedList<Object>> future;
         try {
             future = calls.submit(() -> client.request(request, collection));
-        } catch (java.util.concurrent.RejectedExecutionException e) {
+        } catch (RejectedExecutionException e) {
             throw new SolrConnectorException(where + " failed: the connection is closed", e);
         }
         try {
@@ -192,14 +229,37 @@ public final class SolrConnection implements AutoCloseable {
     }
 
     /**
-     * Removes the field values Solr quotes in the reason of a refused write ({@code Error adding field 'pages_i'='many'
-     * msg=For input string: "many"}): document contents never go into an exception message (ERR-7). Field names and
-     * document ids stay, they are what an operator needs to find the problem. The cause keeps Solr's own exception.
+     * The reason of a refused request without the values Solr quotes in it: a value of a document, or of a request
+     * parameter ({@code $name}), never goes into an exception message, which the engine stores in its history (ERR-7).
+     * Solr's formats that quote a value are cut after the field name ({@code Error adding field 'pages_i'='many'
+     * msg=For input string: "many"}, {@code multiple values encountered for non multiValued field f: [a, b]},
+     * {@code Invalid Date String:'v'}); a reason that still has a quote or bracket after that is replaced by a fixed
+     * text, because its format is not known. Field names and document ids stay, they are what an operator needs; the
+     * full reason is in Solr's log. The cause keeps Solr's exception type and status only.
      */
     static String hideValues(String reason) {
-        return QUOTED_DOUBLE
-                .matcher(QUOTED_FIELD_VALUE.matcher(reason).replaceAll("'$1'=(value hidden)"))
-                .replaceAll("\"(hidden)\"");
+        String doc = "";
+        Matcher id = DOCUMENT_ID.matcher(reason);
+        if (id.find()) {
+            doc = "[doc=" + id.group(1) + "] ";
+        }
+        Matcher adding = ADDING_FIELD.matcher(reason);
+        if (adding.find()) {
+            return doc + "Error adding field '" + adding.group(1) + "' (value and reason hidden)";
+        }
+        Matcher multiple = MULTIPLE_VALUES.matcher(reason);
+        if (multiple.find()) {
+            return doc + "multiple values encountered for non multiValued field " + multiple.group(1)
+                    + " (values hidden)";
+        }
+        Matcher date = INVALID_DATE.matcher(reason);
+        if (date.find()) {
+            return doc + "Invalid Date String (value hidden)";
+        }
+        if (MAY_QUOTE_VALUES.matcher(DOCUMENT_ID.matcher(reason).replaceAll("")).find()) {
+            return doc + "Solr's reason is hidden because it may quote values; see Solr's log";
+        }
+        return reason;
     }
 
     private static SolrConnectorException failure(String where, Throwable cause, boolean write) {
@@ -213,9 +273,9 @@ public final class SolrConnection implements AutoCloseable {
             String reason = String.valueOf(e.getMessage());
             return new SolrConnectorException(
                     where + " failed" + (status > 0 ? " with HTTP " + status : "") + ": "
-                            + shorten(write ? hideValues(reason) : reason, ERROR_MESSAGE_LIMIT),
+                            + shorten(hideValues(reason), ERROR_MESSAGE_LIMIT),
                     status,
-                    write ? new RedactedCause(cause) : cause);
+                    new RedactedCause(cause));
         }
         Throwable root = cause instanceof SolrServerException && cause.getCause() != null ? cause.getCause() : cause;
         if (root instanceof ConnectException) {

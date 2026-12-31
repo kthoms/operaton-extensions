@@ -8,7 +8,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import org.apache.solr.client.solrj.request.QueryRequest;
 import org.junit.jupiter.api.Test;
 
 /** The validation of a connection's settings; nothing here talks to a server. */
@@ -166,12 +170,94 @@ class SolrConnectionTest {
     }
 
     @Test
+    void toStringAlwaysHidesUserInfoAndQueryButKeepsTheHost() {
+        String[][] cases = {
+            {"https://app:s3cr3t@solr.example.org:8443/solr", "baseUrl=https://solr.example.org:8443/solr,"},
+            {"https://solr.example.org/solr?auth=s3cr3t#frag", "baseUrl=https://solr.example.org/solr,"},
+            {"https://s3cr3t@solr.example.org/solr", "baseUrl=https://solr.example.org/solr,"},
+            {"http://localhost:8983/solr", "baseUrl=http://localhost:8983/solr,"},
+            {"s3cr3t:not a url", "baseUrl=(hidden),"},
+            {"https://app:s3cr3t@/solr", "baseUrl=(hidden),"},
+            {null, "baseUrl=null,"},
+        };
+        for (String[] c : cases) {
+            SolrConnectionProperties p = valid();
+            p.setBaseUrl(c[0]);
+            assertThat(p.toString()).as(String.valueOf(c[0])).contains(c[1]).doesNotContain("s3cr3t", "auth=");
+        }
+    }
+
+    @Test
+    void allowedCollectionsLimitWhatACallMayName() {
+        try (SolrConnection c =
+                connection(p -> p.setAllowedCollections(new LinkedHashSet<>(List.of("documents", "archive"))))) {
+            c.checkAllowed("documents");
+            c.checkAllowed("archive");
+            assertThatThrownBy(() -> c.checkAllowed("secrets"))
+                    .isInstanceOf(SolrConnectorException.class)
+                    .hasMessage("Collection 'secrets' is not in allowed-collections [archive, documents] of connection"
+                            + " 'c'");
+        }
+        // empty means any collection
+        try (SolrConnection c = connection(p -> {})) {
+            c.checkAllowed("anything");
+        }
+        assertThatThrownBy(() -> connection(p -> p.setAllowedCollections(Set.of("../admin"))))
+                .hasMessageContaining("Connection 'c': allowed-collections must be a collection name");
+        assertThatThrownBy(() -> connection(p -> p.setAllowedCollections(Set.of("archive"))))
+                .hasMessage("Connection 'c': collection 'documents' is not in allowed-collections [archive]");
+    }
+
+    /** The reasons Solr gives for a refused request quote values of the document or of a request parameter. */
+    @Test
+    void quotedValuesNeverSurviveInASolrReason() {
+        String[][] cases = {
+            // {Solr's reason, what the message keeps}
+            {
+                "ERROR: [doc=D1] Error adding field 'pages_i'='many' msg=For input string: \"many\"",
+                "[doc=D1] Error adding field 'pages_i' (value and reason hidden)"
+            },
+            {
+                "Error adding field 'pages_i'='many' msg=For input string: \"many\"",
+                "Error adding field 'pages_i' (value and reason hidden)"
+            },
+            {
+                "ERROR: [doc=D1] multiple values encountered for non multiValued field title_s: [alpha, beta]",
+                "[doc=D1] multiple values encountered for non multiValued field title_s (values hidden)"
+            },
+            {
+                "multiple values encountered for non multiValued field f: [a, b]",
+                "multiple values encountered for non multiValued field f (values hidden)"
+            },
+            {"Invalid Date String:'not-a-date'", "Invalid Date String (value hidden)"},
+            {"ERROR: [doc=D1] Invalid Date String:'tomorrow'", "[doc=D1] Invalid Date String (value hidden)"},
+            // a format that is not known but quotes something
+            {
+                "Cannot parse 'owner_s:(secret': Encountered \"<EOF>\"",
+                "Solr's reason is hidden because it may quote values; see Solr's log"
+            },
+            {"For input string: \"secret\"", "Solr's reason is hidden because it may quote values; see Solr's log"},
+            {"bad value [secret]", "Solr's reason is hidden because it may quote values; see Solr's log"},
+            {
+                "ERROR: [doc=D1] bad value 'secret'",
+                "[doc=D1] Solr's reason is hidden because it may quote values; see Solr's log"
+            },
+            // nothing quoted: stays
+            {"version conflict for D1 expected=5 actual=6", "version conflict for D1 expected=5 actual=6"},
+            {"sort param field can't be found: no_such_field", "sort param field can't be found: no_such_field"},
+        };
+        for (String[] c : cases) {
+            assertThat(SolrConnection.hideValues(c[0])).as(c[0]).isEqualTo(c[1]);
+            assertThat(SolrConnection.hideValues(c[0])).doesNotContain("many", "alpha", "beta", "not-a-date", "secret");
+        }
+    }
+
+    @Test
     void closeIsIdempotentAndAClosedConnectionRefusesCalls() {
         SolrConnection c = connection(p -> {});
         c.close();
         c.close();
-        assertThatThrownBy(() -> c.call(
-                        "solr-query", "documents", new org.apache.solr.client.solrj.request.QueryRequest(), false))
+        assertThatThrownBy(() -> c.call("solr-query", "documents", new QueryRequest(), false))
                 .isInstanceOf(SolrConnectorException.class)
                 .hasMessageContaining("solr-query on collection 'documents' (connection 'c') failed");
     }

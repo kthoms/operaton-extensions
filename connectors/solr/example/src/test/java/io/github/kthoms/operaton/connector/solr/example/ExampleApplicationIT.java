@@ -51,8 +51,9 @@ class ExampleApplicationIT {
     @Container
     @SuppressWarnings("resource")
     static GenericContainer<?> solr = new GenericContainer<>(
-                    // the build runs every Solr line it claims: -Dsolr.image picks the image
-                    System.getProperty("solr.image", "solr:10.1.0-slim"))
+                    // the build runs every Solr line it claims: failsafe passes the `solr.image` property of the
+                    // extension's pom.xml (there is no second copy of the image name here)
+                    solrImage())
             .withExposedPorts(8983)
             .withEnv("SOLR_ULIMIT_CHECKS", "false")
             // data in memory: nothing is written to the container layer or to a volume
@@ -66,6 +67,16 @@ class ExampleApplicationIT {
     @DynamicPropertySource
     static void documentIndex(DynamicPropertyRegistry registry) {
         registry.add("operaton.extensions.connector.solr.connections.default.base-url", ExampleApplicationIT::solrUrl);
+    }
+
+    private static String solrImage() {
+        String image = System.getProperty("solr.image");
+        if (image == null || image.isBlank()) {
+            throw new IllegalStateException(
+                    "The system property solr.image is not set: run the test through Maven (failsafe passes it from"
+                            + " the solr.image property of pom.xml) or pass -Dsolr.image=<image>");
+        }
+        return image;
     }
 
     private static String solrUrl() {

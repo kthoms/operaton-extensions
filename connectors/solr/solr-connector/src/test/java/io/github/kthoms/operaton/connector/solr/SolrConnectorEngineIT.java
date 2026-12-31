@@ -123,7 +123,7 @@ class SolrConnectorEngineIT {
         Map<String, Object> variables = new HashMap<>();
         variables.put("document", document);
         variables.put("update", Map.of("status_s", Map.of("set", "approved")));
-        variables.put("parameters", Map.of("checksum", p + "sha"));
+        variables.put("parameters", Map.of("p_checksum", p + "sha"));
         variables.put("prefix", "match");
 
         ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("solr-delegates", variables);

@@ -24,7 +24,8 @@ import org.slf4j.LoggerFactory;
  * {@code facetQueryCountsVariable}). A field the operation does not read makes the delegate fail; {@code solr-query}
  * needs at least one output variable.
  *
- * <p>The query fields ({@code query}, {@code filterQueries}, {@code facetQueries}) must be literal text: query text
+ * <p>The query fields ({@code query}, {@code filterQueries}, {@code facetQueries}, {@code sort}, {@code fields},
+ * {@code facetFields}) must be literal text: query text
  * taken from an expression (and so possibly built from user input) is refused, so process data cannot be spliced into
  * a query. Values reach the query as request parameters ({@code $name} in local parameters, e.g.
  * {@code {!term f=checksum v=$checksum}}), taken only from the {@code parameters} field (an expression returning a
@@ -41,8 +42,14 @@ abstract class AbstractSolrDelegate implements JavaDelegate {
 
     private static final Logger LOG = LoggerFactory.getLogger(AbstractSolrDelegate.class);
 
-    private static final Set<String> LITERAL_ONLY =
-            Set.of(SolrParameters.QUERY, SolrParameters.FILTER_QUERIES, SolrParameters.FACET_QUERIES);
+    /** Inputs in which Solr parses query syntax, function queries or local parameters: never an expression. */
+    private static final Set<String> LITERAL_ONLY = Set.of(
+            SolrParameters.QUERY,
+            SolrParameters.FILTER_QUERIES,
+            SolrParameters.FACET_QUERIES,
+            SolrParameters.SORT,
+            SolrParameters.FIELDS,
+            SolrParameters.FACET_FIELDS);
 
     protected Expression connection;
     protected Expression collection;
