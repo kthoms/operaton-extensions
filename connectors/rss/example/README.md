@@ -36,6 +36,8 @@ RSS_ALLOW_INSECURE_HTTP=true REGWATCH_POLL_CYCLE=R/PT30S ./mvnw -pl example spri
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
+PostgreSQL uses the throwaway credentials `operaton` / `operaton` (database `operaton`), and Cockpit the demo user `demo` / `demo`; both exist only on your machine.
+
 The stand-in feed server speaks plain HTTP, which the connector refuses unless `RSS_ALLOW_INSECURE_HTTP=true`. `REGWATCH_POLL_CYCLE=R/PT30S` polls every 30 seconds instead of every five minutes. For a real feed, set `REGWATCH_FEED_URL` (an `https` address) and `RSS_ALLOWED_HOSTS` to its host, and leave `RSS_ALLOW_INSECURE_HTTP` unset.
 
 The example listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}` in `application.yaml`): Cockpit uses the demo user and the REST API is unauthenticated. Setting `SERVER_ADDRESS` (for example `0.0.0.0`) opens the demo user and the REST API to that network; do it only on a machine nobody else can reach.

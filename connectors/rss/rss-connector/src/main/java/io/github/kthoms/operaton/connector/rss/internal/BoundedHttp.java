@@ -53,7 +53,7 @@ import org.apache.hc.core5.util.Timeout;
  */
 public final class BoundedHttp implements AutoCloseable {
 
-    private static final AtomicInteger THREADS = new AtomicInteger();
+    private final AtomicInteger threads = new AtomicInteger();
 
     /**
      * Resolves a host name to the addresses the connection may use, after checking them; throws an {@link
@@ -85,7 +85,7 @@ public final class BoundedHttp implements AutoCloseable {
      */
     public BoundedHttp(Duration connectTimeout, Resolver resolver) {
         this.executor = Executors.newCachedThreadPool(task -> {
-            Thread thread = new Thread(task, "operaton-rss-http-" + THREADS.incrementAndGet());
+            Thread thread = new Thread(task, "operaton-rss-http-" + threads.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         });
