@@ -115,6 +115,20 @@ class PluginConfigurationTest {
     }
 
     @Test
+    void maxConcurrentOperationsIsBoundedToOneThousand() {
+        BarcodePlugin tooMany = new BarcodePlugin();
+        tooMany.setMaxConcurrentOperations(1001);
+        assertThatThrownBy(tooMany::getService)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("maxConcurrentOperations must be between 1 and 1000, got 1001");
+
+        BarcodePlugin limit = new BarcodePlugin();
+        limit.setMaxConcurrentOperations(1000);
+        assertThat(limit.getService().settings().maxConcurrentOperations()).isEqualTo(1000);
+        limit.close();
+    }
+
+    @Test
     void closeIsIdempotentAndSafeBeforeTheServiceExists() {
         BarcodePlugin plugin = new BarcodePlugin();
         plugin.close();

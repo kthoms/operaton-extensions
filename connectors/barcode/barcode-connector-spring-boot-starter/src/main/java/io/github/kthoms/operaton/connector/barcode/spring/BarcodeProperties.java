@@ -44,7 +44,7 @@ public class BarcodeProperties {
     /** The longest an encoding or decoding may take, waiting for a slot included. */
     private Duration operationTimeout = Duration.ofMillis(BarcodeService.Settings.DEFAULT_OPERATION_TIMEOUT_MILLIS);
 
-    /** The largest number of encodings and decodings that run at the same time. */
+    /** The largest number of encodings and decodings that run at the same time, 1 to 1000. */
     private int maxConcurrentOperations = BarcodeService.Settings.DEFAULT_MAX_CONCURRENT_OPERATIONS;
 
     /**

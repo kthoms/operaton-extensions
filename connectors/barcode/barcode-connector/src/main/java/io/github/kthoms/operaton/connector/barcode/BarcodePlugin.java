@@ -122,7 +122,7 @@ public class BarcodePlugin extends AbstractProcessEnginePlugin implements AutoCl
         this.operationTimeoutMillis = operationTimeoutMillis;
     }
 
-    /** The largest number of operations that run at the same time in this engine; default 4. */
+    /** The largest number of operations that run at the same time in this engine, 1 to 1000; default 4. */
     public synchronized void setMaxConcurrentOperations(int maxConcurrentOperations) {
         checkNotFrozen();
         this.maxConcurrentOperations = maxConcurrentOperations;

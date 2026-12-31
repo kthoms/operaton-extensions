@@ -87,7 +87,12 @@ class BarcodeAutoConfigurationTest {
             {"max-image-pixels=100000001", "maxImagePixels must be between 1 and 100000000, got 100000001"},
             {"operation-timeout=0s", "operation-timeout must be at least 1 ms, got PT0S"},
             {"operation-timeout=500us", "operation-timeout must be at least 1 ms"},
-            {"max-concurrent-operations=0", "maxConcurrentOperations must be between 1 and 2147483647, got 0"},
+            {"max-concurrent-operations=0", "maxConcurrentOperations must be between 1 and 1000, got 0"},
+            {"max-concurrent-operations=1001", "maxConcurrentOperations must be between 1 and 1000, got 1001"},
+            {
+                "max-concurrent-operations=2147483647",
+                "maxConcurrentOperations must be between 1 and 1000, got 2147483647"
+            },
             {"string-variable-limit=0", "string-variable-limit must be between 1 and 4000, was 0"},
             {"string-variable-limit=4001", "string-variable-limit must be between 1 and 4000, was 4001"}
         };
@@ -99,6 +104,14 @@ class BarcodeAutoConfigurationTest {
                             .getFailure()
                             .hasStackTraceContaining(property[1]));
         }
+    }
+
+    @Test
+    void oneThousandConcurrentOperationsAreTheLargestAccepted() {
+        runner.withPropertyValues(PREFIX + "max-concurrent-operations=1000")
+                .run(context -> assertThat(
+                                context.getBean(BarcodeService.class).settings().maxConcurrentOperations())
+                        .isEqualTo(1000));
     }
 
     @Test

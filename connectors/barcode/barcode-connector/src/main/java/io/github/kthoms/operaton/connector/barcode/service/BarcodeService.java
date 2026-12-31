@@ -79,7 +79,8 @@ public final class BarcodeService implements AutoCloseable {
      * @param maxImagePixels the most pixels (width times height, as the image's header declares them) of an image
      *     accepted for decoding, 1 to {@value #MAX_IMAGE_PIXELS_LIMIT}
      * @param operationTimeoutMillis the longest an operation may take, waiting for a slot included, in milliseconds
-     * @param maxConcurrentOperations the most operations that run at the same time
+     * @param maxConcurrentOperations the most operations that run at the same time, 1 to
+     *     {@value #MAX_CONCURRENT_OPERATIONS_LIMIT}
      */
     public record Settings(
             ImageFormat defaultImageFormat,
@@ -113,6 +114,16 @@ public final class BarcodeService implements AutoCloseable {
         /** Default of {@code maxConcurrentOperations}. */
         public static final int DEFAULT_MAX_CONCURRENT_OPERATIONS = 4;
 
+        /**
+         * Largest {@code maxConcurrentOperations}: each running operation holds a thread and up to about 5 bytes per
+         * pixel of its image, and {@link BarcodeService#close()} wakes the waiting callers by releasing
+         * {@value #CLOSE_WAKE_PERMITS} permits on top of the configured ones, which must fit into an {@code int}.
+         */
+        public static final int MAX_CONCURRENT_OPERATIONS_LIMIT = 1000;
+
+        /** Permits that {@link BarcodeService#close()} releases to wake every caller waiting for a slot. */
+        static final int CLOSE_WAKE_PERMITS = 1_000_000;
+
         /** Largest {@code maxImageWidth} and {@code maxImageHeight}. */
         public static final int MAX_IMAGE_DIMENSION_LIMIT = 10_000;
 
@@ -136,7 +147,7 @@ public final class BarcodeService implements AutoCloseable {
             requireBetween("maxImageBytes", maxImageBytes, MAX_IMAGE_BYTES_LIMIT);
             requireBetween("maxImagePixels", maxImagePixels, MAX_IMAGE_PIXELS_LIMIT);
             requireBetween("operationTimeoutMillis", operationTimeoutMillis, Long.MAX_VALUE);
-            requireBetween("maxConcurrentOperations", maxConcurrentOperations, Integer.MAX_VALUE);
+            requireBetween("maxConcurrentOperations", maxConcurrentOperations, MAX_CONCURRENT_OPERATIONS_LIMIT);
         }
 
         /** The documented defaults. */
@@ -378,7 +389,7 @@ public final class BarcodeService implements AutoCloseable {
         closed = true;
         executor.shutdownNow();
         // wakes the callers that wait for a slot: they acquire a permit, see the closed flag and fail at once
-        permits.release(1_000_000);
+        permits.release(Settings.CLOSE_WAKE_PERMITS);
     }
 
     // ---- input checks

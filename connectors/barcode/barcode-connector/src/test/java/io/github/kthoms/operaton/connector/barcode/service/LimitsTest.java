@@ -200,7 +200,7 @@ class LimitsTest {
             },
             {
                 new Object[] {ImageFormat.PNG, 300, 300, 4096, 4096, 1L, 1L, 1L, 0},
-                "maxConcurrentOperations must be between 1 and 2147483647, got 0"
+                "maxConcurrentOperations must be between 1 and 1000, got 0"
             }
         };
         for (Object[] row : invalid) {
@@ -230,5 +230,34 @@ class LimitsTest {
                 Long.MAX_VALUE,
                 1);
         assertThat(List.of(BarcodeService.Settings.defaults().maxImagePixels())).containsExactly(16_777_216L);
+    }
+
+    private static BarcodeService.Settings slots(int maxConcurrentOperations) {
+        return new BarcodeService.Settings(
+                ImageFormat.PNG, 300, 300, 4096, 4096, 1024, 1024, 10_000, maxConcurrentOperations);
+    }
+
+    @Test
+    void oneThousandConcurrentOperationsAreAcceptedAndCloseCompletes() {
+        BarcodeService service = new BarcodeService(slots(1000));
+        assertThat(service.availableSlots()).isEqualTo(1000);
+        assertThat(service.encode(BarcodeService.EncodeRequest.of(BarcodeType.QR_CODE, "1"))
+                        .bytes())
+                .isNotEmpty();
+        // close() releases its wake-up permits on top of the 1000: they must fit into the semaphore's int
+        service.close();
+        service.close();
+        assertThatThrownBy(() -> service.encode(BarcodeService.EncodeRequest.of(BarcodeType.QR_CODE, "1")))
+                .hasMessage("The barcode service is closed");
+        BarcodeService one = new BarcodeService(slots(1));
+        one.close();
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1001, Integer.MAX_VALUE, 0, -1})
+    void moreThanOneThousandConcurrentOperationsAreRefused(int value) {
+        assertThatThrownBy(() -> slots(value))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("maxConcurrentOperations must be between 1 and 1000, got " + value);
     }
 }
