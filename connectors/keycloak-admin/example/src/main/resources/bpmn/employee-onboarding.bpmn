@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_employee_onboarding" targetNamespace="http://operaton.org/extensions/connector/keycloak-admin/example">
+
+  <bpmn:error id="Error_conflict" name="Username or email taken" errorCode="KEYCLOAK_CONFLICT"/>
+  <bpmn:process id="employee-onboarding" name="Employee onboarding" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="hired" name="Employee hired">
+      <bpmn:outgoing>f_hired</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findAccount" name="Look up account by email" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT10S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">${email}</operaton:inputParameter>
+            <operaton:outputParameter name="accountExists">${found}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-find</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f_hired</bpmn:incoming>
+      <bpmn:outgoing>f_lookup</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="accountExists" name="Account exists?" default="notFound">
+      <bpmn:incoming>f_lookup</bpmn:incoming>
+      <bpmn:outgoing>found</bpmn:outgoing>
+      <bpmn:outgoing>notFound</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="alreadyProvisioned" name="Already provisioned">
+      <bpmn:incoming>found</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="createUser" name="Create user" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT10S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="username">${username}</operaton:inputParameter>
+            <operaton:inputParameter name="email">${email}</operaton:inputParameter>
+            <operaton:inputParameter name="firstName">${firstName}</operaton:inputParameter>
+            <operaton:inputParameter name="lastName">${lastName}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">
+              <operaton:map>
+                <operaton:entry key="department">${department}</operaton:entry>
+                <operaton:entry key="employeeNumber">${employeeNumber}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">CONFLICT</operaton:inputParameter>
+            <operaton:outputParameter name="userId">${userId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>notFound</bpmn:incoming>
+      <bpmn:incoming>f_retry</bpmn:incoming>
+      <bpmn:outgoing>f_created</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="usernameTaken" name="Username taken" attachedToRef="createUser">
+      <bpmn:outgoing>f_taken</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_conflict" operaton:errorMessageVariable="conflictMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="chooseUsername" name="Choose another username" operaton:assignee="demo">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="username" label="New username" type="string" defaultValue="${username}">
+            <operaton:validation>
+              <operaton:constraint name="required"/>
+            </operaton:validation>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f_taken</bpmn:incoming>
+      <bpmn:outgoing>f_retry</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="addToDepartment" name="Add to department group" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT10S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="groups">/departments/${department}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-groups-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f_created</bpmn:incoming>
+      <bpmn:outgoing>f_group</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="grantEmployeeRole" name="Grant employee role" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT10S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="roles">employee</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-realm-roles-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f_group</bpmn:incoming>
+      <bpmn:outgoing>f_role</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="grantIntranetAccess" name="Grant intranet access" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT10S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="client">intranet</operaton:inputParameter>
+            <operaton:inputParameter name="roles">reader</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-client-roles-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f_role</bpmn:incoming>
+      <bpmn:outgoing>f_intranet</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendWelcomeEmail" name="Send welcome email" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT10S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
+            <operaton:inputParameter name="actions">VERIFY_EMAIL,UPDATE_PASSWORD</operaton:inputParameter>
+            <operaton:inputParameter name="lifespan">${259200}</operaton:inputParameter>
+            <operaton:inputParameter name="client">intranet</operaton:inputParameter>
+            <operaton:inputParameter name="redirectUri">http://localhost:8080/</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>keycloak-admin-user-execute-actions-email</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f_intranet</bpmn:incoming>
+      <bpmn:outgoing>f_mail</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="accountReady" name="Account ready">
+      <bpmn:incoming>f_mail</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f_hired" sourceRef="hired" targetRef="findAccount"/>
+    <bpmn:sequenceFlow id="f_lookup" sourceRef="findAccount" targetRef="accountExists"/>
+    <bpmn:sequenceFlow id="found" name="yes" sourceRef="accountExists" targetRef="alreadyProvisioned">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${accountExists}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="notFound" name="no" sourceRef="accountExists" targetRef="createUser"/>
+    <bpmn:sequenceFlow id="f_taken" sourceRef="usernameTaken" targetRef="chooseUsername"/>
+    <bpmn:sequenceFlow id="f_retry" sourceRef="chooseUsername" targetRef="createUser"/>
+    <bpmn:sequenceFlow id="f_created" sourceRef="createUser" targetRef="addToDepartment"/>
+    <bpmn:sequenceFlow id="f_group" sourceRef="addToDepartment" targetRef="grantEmployeeRole"/>
+    <bpmn:sequenceFlow id="f_role" sourceRef="grantEmployeeRole" targetRef="grantIntranetAccess"/>
+    <bpmn:sequenceFlow id="f_intranet" sourceRef="grantIntranetAccess" targetRef="sendWelcomeEmail"/>
+    <bpmn:sequenceFlow id="f_mail" sourceRef="sendWelcomeEmail" targetRef="accountReady"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_employee-onboarding">
+    <bpmndi:BPMNPlane id="Plane_employee-onboarding" bpmnElement="employee-onboarding">
+      <bpmndi:BPMNShape id="hired_di" bpmnElement="hired">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="125" y="143" width="90" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findAccount_di" bpmnElement="findAccount">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="accountExists_di" bpmnElement="accountExists" isMarkerVisible="true">
+        <dc:Bounds x="395" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="375" y="73" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="alreadyProvisioned_di" bpmnElement="alreadyProvisioned">
+        <dc:Bounds x="402" y="252" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="375" y="293" width="90" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createUser_di" bpmnElement="createUser">
+        <dc:Bounds x="500" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="usernameTaken_di" bpmnElement="usernameTaken">
+        <dc:Bounds x="512" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="427" y="164" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chooseUsername_di" bpmnElement="chooseUsername">
+        <dc:Bounds x="500" y="250" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="addToDepartment_di" bpmnElement="addToDepartment">
+        <dc:Bounds x="680" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="grantEmployeeRole_di" bpmnElement="grantEmployeeRole">
+        <dc:Bounds x="830" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="grantIntranetAccess_di" bpmnElement="grantIntranetAccess">
+        <dc:Bounds x="980" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendWelcomeEmail_di" bpmnElement="sendWelcomeEmail">
+        <dc:Bounds x="1130" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="accountReady_di" bpmnElement="accountReady">
+        <dc:Bounds x="1282" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1255" y="143" width="90" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_hired_di" bpmnElement="f_hired">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_lookup_di" bpmnElement="f_lookup">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="395" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="found_di" bpmnElement="found">
+        <di:waypoint x="420" y="145"/>
+        <di:waypoint x="420" y="252"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="190" width="30" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="notFound_di" bpmnElement="notFound">
+        <di:waypoint x="445" y="120"/>
+        <di:waypoint x="500" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="460" y="100" width="30" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_taken_di" bpmnElement="f_taken">
+        <di:waypoint x="530" y="178"/>
+        <di:waypoint x="530" y="250"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_retry_di" bpmnElement="f_retry">
+        <di:waypoint x="600" y="290"/>
+        <di:waypoint x="630" y="290"/>
+        <di:waypoint x="630" y="200"/>
+        <di:waypoint x="580" y="200"/>
+        <di:waypoint x="580" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_created_di" bpmnElement="f_created">
+        <di:waypoint x="600" y="120"/>
+        <di:waypoint x="680" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_group_di" bpmnElement="f_group">
+        <di:waypoint x="780" y="120"/>
+        <di:waypoint x="830" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_role_di" bpmnElement="f_role">
+        <di:waypoint x="930" y="120"/>
+        <di:waypoint x="980" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_intranet_di" bpmnElement="f_intranet">
+        <di:waypoint x="1080" y="120"/>
+        <di:waypoint x="1130" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_mail_di" bpmnElement="f_mail">
+        <di:waypoint x="1230" y="120"/>
+        <di:waypoint x="1282" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

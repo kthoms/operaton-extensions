@@ -1,0 +1,72 @@
+{
+  "realm": "operaton-test",
+  "enabled": true,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "keycloak@example.org",
+    "fromDisplayName": "Operaton test realm"
+  },
+  "roles": {
+    "realm": [
+      { "name": "employee" },
+      { "name": "auditor" }
+    ],
+    "client": {
+      "hr-portal": [
+        { "name": "viewer" },
+        { "name": "editor" }
+      ]
+    }
+  },
+  "groups": [
+    { "name": "employees", "subGroups": [ { "name": "engineering" } ] },
+    { "name": "contractors" }
+  ],
+  "clients": [
+    {
+      "clientId": "operaton-provisioning",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "provisioning-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "operaton-readonly",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "readonly-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "hr-portal",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:8080/*"]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-operaton-provisioning",
+      "enabled": true,
+      "serviceAccountClientId": "operaton-provisioning",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users", "query-users", "query-groups", "view-realm", "view-clients", "query-clients"]
+      }
+    },
+    {
+      "username": "service-account-operaton-readonly",
+      "enabled": true,
+      "serviceAccountClientId": "operaton-readonly",
+      "clientRoles": {
+        "realm-management": ["view-users", "query-users"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.jwt.connector.JwtConnectorProviders$Sign
+io.github.kthoms.operaton.connector.jwt.connector.JwtConnectorProviders$Verify
+io.github.kthoms.operaton.connector.jwt.connector.JwtConnectorProviders$Encrypt
+io.github.kthoms.operaton.connector.jwt.connector.JwtConnectorProviders$Decrypt
+io.github.kthoms.operaton.connector.jwt.connector.JwtConnectorProviders$Decode

@@ -1,0 +1,9 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.couchdb.connect.CouchDbConnectorProviders$Get
+io.github.kthoms.operaton.connector.couchdb.connect.CouchDbConnectorProviders$Put
+io.github.kthoms.operaton.connector.couchdb.connect.CouchDbConnectorProviders$Delete
+io.github.kthoms.operaton.connector.couchdb.connect.CouchDbConnectorProviders$Bulk
+io.github.kthoms.operaton.connector.couchdb.connect.CouchDbConnectorProviders$Find
+io.github.kthoms.operaton.connector.couchdb.connect.CouchDbConnectorProviders$View

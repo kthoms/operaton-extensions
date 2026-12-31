@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_starter" targetNamespace="http://operaton.org/extensions/vault-starter-test">
+  <bpmn:process id="starter-round-trip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="encrypt"/>
+    <bpmn:serviceTask id="encrypt" name="Encrypt document number">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vault-encrypt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">kyc</operaton:inputParameter>
+            <operaton:inputParameter name="plaintext">${documentNumber}</operaton:inputParameter>
+            <operaton:outputParameter name="documentCiphertext">${ciphertext}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="encrypt" targetRef="wait"/>
+    <bpmn:userTask id="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="decrypt"/>
+    <bpmn:serviceTask id="decrypt" name="Decrypt document number">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vault-decrypt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="key">kyc</operaton:inputParameter>
+            <operaton:inputParameter name="ciphertext">${documentCiphertext}</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">decrypted</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="decrypt" targetRef="compare"/>
+    <bpmn:serviceTask id="compare" operaton:expression="${execution.setVariable('matches', decrypted == 'L01X00T47')}"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="compare" targetRef="done"/>
+    <bpmn:userTask id="done"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="done" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

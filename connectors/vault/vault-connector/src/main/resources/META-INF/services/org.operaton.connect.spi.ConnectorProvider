@@ -1,0 +1,12 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$Encrypt
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$Decrypt
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$Rewrap
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$Sign
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$Verify
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$Hmac
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$KvRead
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$KvWrite
+io.github.kthoms.operaton.connector.vault.connect.VaultConnectorProviders$KvDelete
