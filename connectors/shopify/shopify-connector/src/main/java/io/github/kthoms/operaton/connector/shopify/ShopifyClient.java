@@ -790,10 +790,6 @@ public final class ShopifyClient {
 
     // --- helpers ----------------------------------------------------------------------------------
 
-    /**
-     * A global id {@code gid://shopify/<type>/<number>} from the parameter; a plain number (the {@code id} of
-     * a webhook payload or the REST API) becomes the global id of {@code type}.
-     */
     /** An absolute https URI with a host and no user info; http only for a loopback host. */
     static boolean isTrackingUrl(String value) {
         try {
@@ -811,6 +807,10 @@ public final class ShopifyClient {
         }
     }
 
+    /**
+     * A global id {@code gid://shopify/<type>/<number>} from the parameter; a plain number (the {@code id} of
+     * a webhook payload or the REST API) becomes the global id of {@code type}.
+     */
     private static String gid(Params params, String parameter, String type) {
         Object raw = params.raw(parameter);
         String value = raw instanceof Number number && !(raw instanceof BigDecimal) ? number.toString() : null;

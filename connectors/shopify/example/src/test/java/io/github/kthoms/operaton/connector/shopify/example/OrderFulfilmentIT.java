@@ -31,6 +31,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.ManagementService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.TaskService;
 import org.operaton.bpm.engine.history.HistoricActivityInstance;
@@ -100,10 +101,21 @@ class OrderFulfilmentIT {
     @Autowired
     HistoryService historyService;
 
+    @Autowired
+    ManagementService managementService;
+
     WireMock stub;
 
     @BeforeEach
     void reset() throws Exception {
+        // an earlier test may leave a job running (it started an instance and asserted on the answer only): its
+        // Shopify calls must not land in this test's request journal
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(managementService
+                                .createJobQuery()
+                                .withRetriesLeft()
+                                .count())
+                        .isZero());
         stub = new WireMock(shopify.getHost(), shopify.getMappedPort(8080));
         // the stubs of wiremock/mappings, as compose.yaml serves them, with their scenarios at the start
         stub.resetToDefaultMappings();
@@ -318,6 +330,23 @@ class OrderFulfilmentIT {
                         .withRequestBody(matchingJsonPath(
                                 "$.variables.fulfillment.lineItemsByFulfillmentOrder[0].fulfillmentOrderId",
                                 equalTo("gid://shopify/FulfillmentOrder/8810010"))));
+    }
+
+    @Test
+    void anOpenFulfillmentOrderWithNothingRemainingEndsAtNothingToFulfilEvenWhenAClosedOneHasQuantityLeft()
+            throws Exception {
+        // the open order (8810011) has nothing remaining, a closed one (8810012) a quantity: the gate checks the
+        // fulfillment order that would be fulfilled, not any line of any fulfillment order
+        byte[] webhook = new String(webhook("orders-create-already-fulfilled.json"), StandardCharsets.UTF_8)
+                .replace("5550009", "5550011")
+                .getBytes(StandardCharsets.UTF_8);
+
+        deliver(webhook, sign(SECRET, webhook), "wh-9");
+
+        String id = awaitFinishedInstance(key(5550011));
+        assertThat(endedActivities(id)).contains("nothingToFulfil").doesNotContain("tagOrder", "orderFulfilled");
+        stub.verifyThat(0, graphql("mutation AddTags("));
+        stub.verifyThat(0, graphql("mutation CreateFulfillment("));
     }
 
     /** The business key the controller derives from the signed body. */

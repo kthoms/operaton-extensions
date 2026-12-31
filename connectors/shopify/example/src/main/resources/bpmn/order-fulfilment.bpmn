@@ -95,7 +95,7 @@
     <bpmn:sequenceFlow id="toReadOrder" sourceRef="orderCreated" targetRef="readOrder" />
     <bpmn:sequenceFlow id="toGate" sourceRef="readOrder" targetRef="anythingToFulfil" />
     <bpmn:sequenceFlow id="toTag" name="Open fulfillment order with quantity left" sourceRef="anythingToFulfil" targetRef="tagOrder">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${not order.jsonPath("$.fulfillmentOrders.nodes[?(@.status in ['OPEN','IN_PROGRESS'])].id").elementList().isEmpty() and not order.jsonPath("$.fulfillmentOrders.nodes[*].lineItems.nodes[?(@.remainingQuantity > 0)]").elementList().isEmpty()}</bpmn:conditionExpression>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${not order.jsonPath("$.fulfillmentOrders.nodes[?(@.status in ['OPEN','IN_PROGRESS'])]").elementList().isEmpty() and not order.jsonPath("$.fulfillmentOrders.nodes[?(@.status in ['OPEN','IN_PROGRESS'])]").elementList().get(0).jsonPath("$.lineItems.nodes[?(@.remainingQuantity > 0)]").elementList().isEmpty()}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="toNothing" name="No open fulfillment order, or nothing left" sourceRef="anythingToFulfil" targetRef="nothingToFulfil" />
     <bpmn:sequenceFlow id="toPack" sourceRef="tagOrder" targetRef="packParcel" />
