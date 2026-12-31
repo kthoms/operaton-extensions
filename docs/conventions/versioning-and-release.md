@@ -46,6 +46,11 @@ release a pending patch first.
   published after the release by the `Publish npm` workflow, started by a maintainer with a
   one-time code from the npm account. Secrets and details:
   [repository-design.md](repository-design.md#release).
+- **SBOM**: every release attaches a CycloneDX SBOM (`<kinds>-<name>-<version>.cdx.json`, without
+  test and development dependencies, checked and schema-validated) to its GitHub release, for
+  OWASP Dependency-Track; Java modules also deploy `<artifactId>-<version>-cyclonedx.json` to Maven
+  Central. Made at release time only; patch releases need the SBOM tooling on `release`
+  ([repository-design.md](repository-design.md#sbom-cyclonedx)).
 - **Patch**: the `Release` workflow run from `release` releases the given extension (refused without
   a tag of its line or without changes since that tag), or every released extension on `release` with
   changes when none is given; "Patch Release All" (from `main`) does the same, and the monthly

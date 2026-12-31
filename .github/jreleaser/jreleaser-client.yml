@@ -41,5 +41,11 @@ release:
     changelog:
       external: 'target/jreleaser/release-notes.md'
 
+# The CycloneDX SBOM of the release, written by .github/scripts/sbom.sh (release-extension.yml);
+# a missing file fails the release
+files:
+  artifacts:
+    - path: 'target/sbom/__SBOM_PREFIX__-{{projectVersion}}.cdx.json'
+
 signing:
   active: NEVER

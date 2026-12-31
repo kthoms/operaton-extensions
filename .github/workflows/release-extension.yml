@@ -3,7 +3,8 @@
 # See docs/conventions/repository-design.md#release and .github/workflows/README.md.
 #
 #   release        plan, set the release version, build + test (+ stage the Maven artifacts),
-#                  write the changelog, commit on a detached HEAD, tag, push the tag;
+#                  write the changelog, commit on a detached HEAD, tag, make and check the CycloneDX
+#                  SBOM (.github/scripts/sbom.sh), push the tag;
 #                  Java: JReleaser full-release (GitHub release + Maven Central, signed)
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
 #                  publishing), crates.io, NuGet (trusted publishing); Go: tag only
@@ -247,6 +248,24 @@ jobs:
           TAG: ${{ steps.plan.outputs.tag }}
         run: .github/scripts/release-git.sh commit-tag "$EXT" "$VERSION" "$TAG"
 
+      # The CycloneDX SBOM of the release (as operaton/operaton makes its own), after the build (the
+      # dependencies are resolved, Maven's artifacts staged) and the tag (a Go module's version):
+      # target/sbom/<kinds>-<name>-<version>.cdx.json, attached to the GitHub release by JReleaser.
+      # Test and dev dependencies are left out and checked to be absent; the version, the schema
+      # (CycloneDX CLI) and the absence of a vulnerabilities section are checked too. Any failure
+      # fails the release, before the tag is pushed. Maven modules also deploy their own SBOM to
+      # Central (release profile). The script comes from the checked-out tree: a patch release
+      # checks out `release`, which has it only once its shared tree has it (repository-design.md#sbom-cyclonedx).
+      - name: Make and check the SBOM
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          if [ ! -x .github/scripts/sbom.sh ]; then
+            echo "::error::$REF_NAME has no .github/scripts/sbom.sh: its shared tree predates the SBOM; bring the SBOM tooling to $REF_NAME first (docs/conventions/repository-design.md#sbom-cyclonedx)"
+            exit 1
+          fi
+          .github/scripts/sbom.sh "$EXT" "$VERSION" target/sbom
+
       - name: Collect the client release files
         if: steps.plan.outputs.build != 'maven'
         env:
@@ -254,6 +273,8 @@ jobs:
         run: |
           mkdir -p target/release
           cp target/jreleaser/release-notes.md target/release/
+          mkdir -p target/release/sbom
+          cp target/sbom/*.cdx.json target/release/sbom/
           # the release commit's sources of the extension (cargo publish, npm build)
           git archive --format=tar.gz -o target/release/source.tar.gz HEAD -- "$EXT"
           case "$BUILD" in
@@ -355,6 +376,7 @@ jobs:
           path: |
             out/jreleaser/
             target/staging-deploy/
+            target/sbom/
           retention-days: 10
           if-no-files-found: ignore
 
@@ -537,8 +559,9 @@ jobs:
         env:
           EXT: ${{ inputs.extension }}
         run: |
-          mkdir -p target/jreleaser
+          mkdir -p target/jreleaser target/sbom
           cp target/release/release-notes.md target/jreleaser/release-notes.md
+          cp target/release/sbom/*.cdx.json target/sbom/
           .github/scripts/jreleaser-config.sh .github/jreleaser/jreleaser-client.yml "$EXT" target/jreleaser/jreleaser.yml
       - name: Create the GitHub release with JReleaser
         uses: jreleaser/release-action@90ac653bb9c79d11179e65d81499f3f34527dcd5 # 2.5.0

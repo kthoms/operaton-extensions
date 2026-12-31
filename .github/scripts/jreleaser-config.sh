@@ -15,6 +15,7 @@
 #   __PROJECT_LONG_DESCRIPTION__  extension.yml title
 #   __PROJECT_TAG__               the kind of client (jreleaser-client.yml)
 #   __EXTENSION_PATH__            <kinds>/<name> (inserted as is, for use inside quoted URLs)
+#   __SBOM_PREFIX__               <kinds>-<name>, the SBOM's file name before -<version>.cdx.json (sbom.sh)
 # The other values are written as JSON strings, which are valid YAML double-quoted scalars.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -44,6 +45,7 @@ for placeholder, key in (("__PROJECT_NAME__", "NAME"), ("__PROJECT_DESCRIPTION__
 # the path is validated (<kinds>/<name>, lower-case kebab-case) and used inside quoted URLs
 text = text.replace("__EXTENSION_PATH__", os.environ["EXT"])
 text = text.replace("__GROUP_ID__", os.environ["GROUP_ID"])
+text = text.replace("__SBOM_PREFIX__", os.environ["EXT"].replace("/", "-"))
 open(sys.argv[2], "w", encoding="utf-8").write(text)
 PY
 echo "rendered $TEMPLATE for $EXT into $OUT" >&2

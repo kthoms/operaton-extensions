@@ -198,13 +198,14 @@ to `main`).
   - `release`: plan, dry-run decision, set the release version and write the changelog
     (`release-git.sh prepare`, `changelog.sh`), build and test (Java: `-Prelease deploy` into
     `<ext>/target/staging-deploy`; clients: `client-build.sh`), commit on a detached HEAD and tag
-    (`release-git.sh commit-tag`), push the tag. Java: JReleaser `full-release` (GitHub release +
-    Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
+    (`release-git.sh commit-tag`), make and check the CycloneDX SBOM (`sbom.sh` into `target/sbom/`;
+    clients: also into the release files), push the tag. Java: JReleaser `full-release` (GitHub
+    release with the SBOM + Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
   - `publish-npm` (dry run only: `npm publish --dry-run`; the real publish is `publish-npm.yml`),
     `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `pack-nuget` (`dotnet pack`, without `id-token`, also in dry runs) and `publish-nuget` (real releases only: `dotnet nuget push` with a short-lived key from NuGet trusted publishing, `NUGET_USER`); Go and Bash
     needs only the tag.
   - `github-release` (clients): JReleaser `release` with
-    [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
+    [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml), the SBOM attached.
   - `released` (**Released `<ext>`**, real releases only): marks the release as finished, which
     `publish-npm.yml` checks; for npm it names the values for Publish npm. It pushes nothing.
   - `release` is updated by `release.yml`'s job "Update release", not here. A dry run (and the
