@@ -641,7 +641,9 @@ class CouchDbOperationsIT {
         assertThatThrownBy(() -> run(CouchDbOperation.GET, in("id", "_design/inspections")))
                 .hasMessageContaining("'id' must not start with '_'");
         assertThatThrownBy(() -> run(CouchDbOperation.GET, in("id", "..")))
-                .hasMessageContaining("must not be '.' or '..'");
+                .hasMessageContaining("must not contain a '.' or '..' segment");
+        assertThatThrownBy(() -> run(CouchDbOperation.GET, in("id", "a\nb")))
+                .hasMessageContaining("must not contain control characters");
         assertThatThrownBy(() -> run(CouchDbOperation.GET, in("id", "x".repeat(513))))
                 .hasMessageContaining("must not be longer than 512 bytes");
         assertThatThrownBy(() -> run(CouchDbOperation.GET, in("database", "Upper", "id", "x")))

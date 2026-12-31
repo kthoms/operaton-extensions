@@ -61,8 +61,8 @@ Start the process `field-inspection` in Tasklist ("Start process") with the stri
 - Start a second inspection `insp-2`, and before completing its task change the document in Fauxton (add a field
   `note`). Completing *Record findings* now ends in the conflict: the process shows *Review the concurrent change*
   with the variables `conflictMessage`, `currentNote` and the reloaded `inspectionRev`. Complete it, and the inspection
-  is closed with the current revision. The closing write replaces the whole document, so the office's `note` is not in
-  the closed revision: the review step is where the inspector sees it.
+  is closed with the current revision. The closing write replaces the whole document, so it carries the reloaded `note`
+  forward (`currentNote`): the closed revision keeps the office's change, and a first close writes `"note": null`.
 - Start two inspections for the same site and close one: it ends in "Site still has open inspections".
 
 ## Retry safety

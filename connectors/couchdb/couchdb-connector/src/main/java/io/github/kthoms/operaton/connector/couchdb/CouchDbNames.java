@@ -37,9 +37,10 @@ final class CouchDbNames {
 
     /** A valid database name, or an exception naming the rule. */
     static String database(String name) {
-        if (name.length() > MAX_DATABASE_LENGTH || !DATABASE.matcher(name).matches()) {
+        if (name.length() > MAX_DATABASE_LENGTH || !DATABASE.matcher(name).matches() || name.contains("/_")) {
             throw new CouchDbConnectorException("Database name '" + name + "' is not valid: it must start with a"
-                    + " lower-case letter and contain only a-z, 0-9 and _$()+-/, at most " + MAX_DATABASE_LENGTH
+                    + " lower-case letter and contain only a-z, 0-9 and _$()+-/ (no '_' right after a '/'), at most "
+                    + MAX_DATABASE_LENGTH
                     + " characters (system databases such as _users cannot be used)");
         }
         return name;
@@ -47,8 +48,8 @@ final class CouchDbNames {
 
     /**
      * A valid document id: not blank, at most {@value #MAX_ID_BYTES} bytes, not starting with an underscore (design
-     * documents and local documents are managed by deployment tooling, not by processes) and not {@code .} or
-     * {@code ..}.
+     * documents and local documents are managed by deployment tooling, not by processes), without a {@code .},
+     * {@code ..} or underscore-led segment between {@code /} and without control characters.
      */
     static String documentId(String what, String id) {
         if (id.isBlank()) {
@@ -59,15 +60,27 @@ final class CouchDbNames {
                     + " documents (_design/..., _local/...) are not written or read by this connector");
         }
         checkLength(what, id);
-        if (id.equals(".") || id.equals("..")) {
-            throw new CouchDbConnectorException(
-                    "'" + what + "' must not be '.' or '..' (it would change the request path)");
+        for (String segment : id.split("/", -1)) {
+            if (segment.equals(".") || segment.equals("..")) {
+                throw new CouchDbConnectorException("'" + what + "' must not contain a '.' or '..' segment between"
+                        + " '/' (a reverse proxy that decodes %2F would resolve it and leave the database)");
+            }
+            if (segment.startsWith("_")) {
+                throw new CouchDbConnectorException("'" + what + "' must not contain a segment starting with '_'"
+                        + " after a '/' (_design/... and _local/... are not written or read by this connector)");
+            }
+        }
+        if (id.codePoints().anyMatch(Character::isISOControl)) {
+            throw new CouchDbConnectorException("'" + what + "' must not contain control characters");
         }
         return id;
     }
 
     /** A design document name (with or without the {@code _design/} prefix) or a view name. */
     static String segment(String what, String name) {
+        if (name.codePoints().anyMatch(Character::isISOControl)) {
+            throw new CouchDbConnectorException("'" + what + "' must not contain control characters");
+        }
         String plain = name.trim();
         if (what.equals(CouchDbParameters.DESIGN_DOC) && plain.startsWith("_design/")) {
             plain = plain.substring("_design/".length());

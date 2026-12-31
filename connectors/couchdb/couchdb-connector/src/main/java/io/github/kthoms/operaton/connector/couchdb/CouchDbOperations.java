@@ -392,6 +392,7 @@ public final class CouchDbOperations {
             }
             throw e;
         }
+        requireStored(response, "couchdb-put", id, database);
         Map<String, Object> out = new LinkedHashMap<>();
         // the write is confirmed: from here on nothing fails the call (ERR-9), an unreadable confirmation is logged
         String confirmedId = confirmedId(response.body(), id, "couchdb-put", database);
@@ -432,10 +433,27 @@ public final class CouchDbOperations {
             out.put(REV, null);
             return out;
         }
+        requireStored(response, "couchdb-delete", id, database);
         out.put(DELETED, true);
         out.put(ID, id);
         out.put(REV, confirmedRevision(response.body(), id, "couchdb-delete", database));
         return out;
+    }
+
+    /**
+     * CouchDB answers 202 when it accepted a write that is not (yet) stored on disk, on a cluster when the write quorum
+     * was not met. The call fails instead of reporting a revision that may not exist; the write may still be applied.
+     */
+    private static void requireStored(RestClient.Response response, String what, String id, String database) {
+        if (response.status() == 202) {
+            throw new CouchDbConnectorException(
+                    what + (id == null ? "" : " of document '" + id + "'") + " on database '" + database
+                            + "': CouchDB answered 202 Accepted, so the write is not confirmed as stored (a cluster"
+                            + " that missed its write quorum); it may still be applied: read the document before"
+                            + " retrying",
+                    202,
+                    null);
+        }
     }
 
     /** A revision conflict: the BPMN error the call asked for, otherwise a failure with status 409. */
@@ -495,6 +513,7 @@ public final class CouchDbOperations {
         RestClient.Response response =
                 c.rest().execute("POST", "/" + database + "/_bulk_docs", request.toString(), Set.of());
 
+        requireStored(response, "couchdb-bulk", null, database);
         Map<String, Object> out = new LinkedHashMap<>();
         JsonNode items = response.body();
         if (!items.isArray() || items.size() != documents.size()) {
@@ -705,6 +724,13 @@ public final class CouchDbOperations {
         String view = CouchDbNames.segment(VIEW, required(in, VIEW));
         boolean json = resultAsJson(in);
         int limit = limit(c, integer(LIMIT, in.get(LIMIT)));
+        for (String name : List.of(KEY, KEYS, START_KEY, END_KEY)) {
+            if (in.containsKey(name) && in.get(name) == null) {
+                // an unset process variable must not turn a keyed lookup into a read of every row
+                throw new CouchDbConnectorException("Input '" + name + "' is null: omit it to read without a key, or"
+                        + " use {\"$param\": \"<name>\"} for a JSON null key");
+            }
+        }
         JsonNode key = jsonValue(KEY, in, ph);
         JsonNode keys = jsonValue(KEYS, in, ph);
         JsonNode startKey = jsonValue(START_KEY, in, ph);
@@ -767,6 +793,9 @@ public final class CouchDbOperations {
 
     private static JsonNode jsonValue(String name, Map<String, Object> in, Map<String, Object> ph) {
         JsonNode node = JsonValues.toNode(name, in.get(name));
+        if (node != null && node.isMissingNode()) {
+            throw new CouchDbConnectorException("Input '" + name + "' is blank: omit it, or give a JSON value");
+        }
         return node == null ? null : JsonValues.fill(name, node, ph);
     }
 

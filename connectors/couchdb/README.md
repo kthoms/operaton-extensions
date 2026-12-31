@@ -21,7 +21,7 @@ a conflict, a `couchdb-put` without `id` stores a second document, and the reads
 Connector ids: `couchdb-get`, `couchdb-put`, `couchdb-delete`, `couchdb-bulk`, `couchdb-find`, `couchdb-view`.
 
 Do not use it for bulk data movement, replication or exports (results become process variables; one query returns at
-most `max-limit` documents, default 10 000, 25 by default), for managing databases, design documents, indexes, users or
+most `max-limit` documents (default 10 000; `default-limit` is 25)), for managing databases, design documents, indexes, users or
 security objects (create them with your deployment tooling; ids starting with `_` are refused), for attachments, for the
 `_changes` feed or as an inbound trigger (it only runs operations a process step asks for), or for PouchDB or IBM
 Cloudant specifics (not tested, see Compatibility).
@@ -50,6 +50,9 @@ CouchDB writes are **not part of the engine transaction**. Each call writes and 
 - A call that fails is never reported as an empty success: it throws `CouchDbConnectorException` (an incident, unless a
   retry handles it), or the BPMN error of `conflictErrorCode` for a revision conflict. The message carries the HTTP
   status and CouchDB's `error` and `reason`.
+- A write that CouchDB answers with **202 Accepted** (on a cluster: the write quorum was not met, the revision is not
+  confirmed as stored) fails the call with status 202 instead of reporting a revision; the write may still be applied,
+  so read the document before the retry.
 - The connector does not retry a failed request itself (a write may have been applied). Use the job's retry
   configuration.
 - After CouchDB confirmed a write, an answer the connector cannot read (no `rev` in it, for example) is logged as a
@@ -90,7 +93,8 @@ configuration.getProcessEnginePlugins().add(plugin);
 
 Call `plugin.close()` after closing the engine.
 
-**Spring Boot**: add the starter and configure the connections in `application.yaml` (see
+**Spring Boot**: add the starter (the Operaton Connect plugin, `operaton-engine-plugin-connect`, must be on the
+classpath as well; the example module adds it) and configure the connections in `application.yaml` (see
 [Configuration](#configuration)); the plugin is registered for you. Set
 `operaton.extensions.connector.couchdb.enabled=false` to switch it off.
 
@@ -204,8 +208,8 @@ A revision conflict (HTTP 409: the document changed since the revision was read,
 
 - with `conflictErrorCode` set (on `couchdb-put` and `couchdb-delete`): a `BpmnError` with that code and a message that
   names the document, the database and the revision. An error boundary event or an error event subprocess with that
-  code catches it; `operaton:errorMessageVariable` receives the message. **Model a catching event for the code:** a BPMN
-  error that nothing catches ends the process instance's path without an incident.
+  code catches it; `operaton:errorMessageVariable` receives the message. **Model a catching event for the code:** the
+  engine decides what a BPMN error that nothing catches does (no incident is raised for it by the connector).
 - without `conflictErrorCode`: a `CouchDbConnectorException` with status 409, like every other failure.
 
 `couchdb-bulk` reports conflicts as data instead (see below), since one request can mix written and conflicting
@@ -264,6 +268,14 @@ than one match always fails.
 `key`, `keys` (a JSON array), or a range with `startKey` and `endKey`. `designDoc` is the name with or without
 `_design/`.
 
+- A key input that is `null` (an unset process variable) fails the call: it must not turn a keyed lookup into a read of
+  every row. Omit the input to read without a key, or use a `$param` placeholder with a null value for a JSON `null` key.
+- Text for a key is parsed as JSON, so the string `10042` is the **number** 10042 and matches a numeric key only. To
+  pass a string key whatever it looks like, use `{"$param": "orderNo"}`.
+- The first call on a large database makes CouchDB build the view index inside that request; it can run into
+  `request-timeout` (a client-side failure, the job retries and the index keeps building). Warm the view up with a first
+  call, or raise `request-timeout`.
+
 ### `$param` placeholders
 
 JSON inputs (`document`, `documents`, `selector`, `sort`, `key`, `keys`, `startKey`, `endKey`) may contain
@@ -279,7 +291,11 @@ taken from outside); with it, such a value can select any document of the databa
 Every input that is not a connector input (here `site`) is a placeholder value
 and must be named by a `$param` of the call: an input that no operation reads and no `$param` refers to (`alowMissing`)
 is a misspelt input and fails the call, and so does a connector input that this operation does not read (`limit` on
-`couchdb-get`). The optional `parameters` map adds placeholder values that need no reference.
+`couchdb-get`). The optional `parameters` map adds placeholder values that need no reference. **The names of connector inputs
+(`id`, `rev`, `key`, `limit`, `view`, `database`, …) cannot be placeholder names**: give such a value in the `parameters`
+map. A text value is always a JSON string as a placeholder value; a `$`-prefixed key in a map, list or Spin value is
+refused on `couchdb-put` and `couchdb-bulk` as well, unless `allowOperatorsInValues: true`. Values of other types (such
+as a `java.util.Date`) are refused: pass ISO-8601 text.
 
 JSON text must be one complete JSON value: trailing text and duplicate keys fail the call. Do not build JSON by pasting
 process data into the text (`{"site": "${site}"}`): the connector cannot tell an expression result from a literal, so
@@ -289,6 +305,9 @@ use placeholders for anything that comes from outside the model.
 
 `resultAs: json` returns `result` of `couchdb-get`, `couchdb-find` and `couchdb-view` as a Spin JSON value instead of
 maps and lists, for `S(result).prop(..)` and JSON path expressions.
+
+Decimal numbers with more than about 15 significant digits are read as `double`, so a get, change and put round trip
+can round them: store such values as text.
 
 ### Parameters
 
@@ -330,8 +349,10 @@ Any other input is a placeholder value and must be named by a `$param` of the ca
 
 A database name must be a valid CouchDB name (`[a-z][a-z0-9_$()+/-]*`, at most 238 characters); system databases
 (`_users`, `_replicator`) are refused. A document id must not start with `_` (design and local documents are managed by
-deployment tooling), must not be `.` or `..`, and may be at most 512 bytes (UTF-8); it is sent as one encoded path
-segment, so `/`, `?` and spaces in an id are part of the id. A revision must look like one (`3-abc…`).
+deployment tooling), must not contain a `.` or `..` segment or a segment starting with `_` between `/`, nor control characters, and may be
+at most 512 bytes (UTF-8); it is sent as one encoded path segment, so `/`, `?` and spaces in an id are part of the id.
+A database name follows the same rule (no `_` right after a `/`). A reverse proxy in front of CouchDB must pass `%2F` through undecoded (nginx: `proxy_pass` without a URI part, no
+`rewrite`), or an id with `/` is routed to another path. A revision must look like one (`3-abc…`).
 
 ### Outputs
 
@@ -459,8 +480,8 @@ Design notes and best-guess decisions:
   the one static, thread-safe holder, keyed by engine name, filled by `CouchDbConnectorPlugin`.
 - No delegates (as in the OpenSearch connector): the connector ids cover the use, and a delegate can be written in a few
   lines over `CouchDbOperations` when a model needs one.
-- A conflict becomes a BPMN error only when the model asks for it with `conflictErrorCode`: a BPMN error that nothing
-  catches does not raise an incident, so the default is a failure with status 409. Bulk conflicts are data
+- A conflict becomes a BPMN error only when the model asks for it with `conflictErrorCode`: the connector raises no
+  incident for a BPMN error that nothing catches, so the default is a failure with status 409. Bulk conflicts are data
   (`failOnError: false`) or a failure, never a BPMN error, since one request can mix written and conflicting documents.
 - One `url` per connection, no failover between nodes: a CouchDB cluster is normally reached through one load balancer.
 - Ids starting with `_` are refused, so that a process cannot write design documents (code that CouchDB runs) or local

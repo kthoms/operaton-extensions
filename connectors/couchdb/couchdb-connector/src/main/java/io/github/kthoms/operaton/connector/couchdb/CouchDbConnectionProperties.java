@@ -241,7 +241,7 @@ public class CouchDbConnectionProperties {
     /** The settings without the passwords. */
     @Override
     public String toString() {
-        return "CouchDbConnectionProperties[url=" + url + ", username=" + username + ", password="
-                + (password == null ? "null" : "****") + ", defaultDatabase=" + defaultDatabase + "]";
+        return "CouchDbConnectionProperties[url=" + (url == null ? "null" : "<set>") + ", username=" + username
+                + ", password=" + (password == null ? "null" : "****") + ", defaultDatabase=" + defaultDatabase + "]";
     }
 }

@@ -37,11 +37,12 @@
           <operaton:inputOutput>
             <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
             <operaton:inputParameter name="rev">${inspectionRev}</operaton:inputParameter>
-            <operaton:inputParameter name="document">{"type": "inspection", "site": {"$param": "site"}, "inspector": {"$param": "inspector"}, "status": "CLOSED", "findings": {"$param": "findings"}, "passed": {"$param": "passed"}}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"type": "inspection", "site": {"$param": "site"}, "inspector": {"$param": "inspector"}, "status": "CLOSED", "findings": {"$param": "findings"}, "passed": {"$param": "passed"}, "note": {"$param": "note"}}</operaton:inputParameter>
             <operaton:inputParameter name="site">${site}</operaton:inputParameter>
             <operaton:inputParameter name="inspector">${inspector}</operaton:inputParameter>
             <operaton:inputParameter name="findings">${findings}</operaton:inputParameter>
             <operaton:inputParameter name="passed">${passed}</operaton:inputParameter>
+            <operaton:inputParameter name="note">${execution.getVariable('currentNote')}</operaton:inputParameter>
             <operaton:inputParameter name="conflictErrorCode">INSPECTION_CHANGED</operaton:inputParameter>
             <operaton:outputParameter name="inspectionRev">${rev}</operaton:outputParameter>
           </operaton:inputOutput>

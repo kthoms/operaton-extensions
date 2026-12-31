@@ -111,7 +111,8 @@ public final class JsonValues {
                 }
                 if (!placeholders.containsKey(name.asText())) {
                     throw new CouchDbConnectorException("In '" + what + "': placeholder {\"$param\": \"" + name.asText()
-                            + "\"} has no value in the inputs");
+                            + "\"} has no value: give it as an input or in the 'parameters' map (names of connector inputs such as"
+                            + " id, rev, key, limit or view cannot be placeholders: use the 'parameters' map)");
                 }
                 return placeholderValue("parameter '" + name.asText() + "'", placeholders.get(name.asText()));
             }

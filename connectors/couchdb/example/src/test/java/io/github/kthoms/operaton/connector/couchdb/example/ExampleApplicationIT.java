@@ -200,6 +200,7 @@ class ExampleApplicationIT {
         JsonNode closed = inspection("insp-1");
         assertThat(closed.path("status").asText()).isEqualTo("CLOSED");
         assertThat(closed.path("_rev").asText()).startsWith("3-");
+        assertThat(closed.path("note").asText()).isEqualTo("gate code changed");
         assertThat(endEvent(instance)).isEqualTo("siteCleared");
     }
 }
