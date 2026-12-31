@@ -1,0 +1,26 @@
+{
+  "mappings": [
+    {
+      "priority": 5,
+      "request": { "method": "GET", "url": "/notices/feed.xml" },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/rss+xml; charset=utf-8",
+          "ETag": "\"notices-v1\"",
+          "Last-Modified": "Tue, 03 Mar 2026 09:00:00 GMT"
+        },
+        "bodyFileName": "notices-v1.xml"
+      }
+    },
+    {
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "url": "/notices/feed.xml",
+        "headers": { "If-None-Match": { "equalTo": "\"notices-v1\"" } }
+      },
+      "response": { "status": 304, "headers": { "ETag": "\"notices-v1\"" } }
+    }
+  ]
+}

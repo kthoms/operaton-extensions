@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="starter-fetch" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="connector"/>
+    <serviceTask id="connector" name="Read the feed with the connector">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="url">${feedUrl}</operaton:inputParameter>
+            <operaton:outputParameter name="entries">${entries}</operaton:outputParameter>
+            <operaton:outputParameter name="lastId">${nextSinceId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>rss-fetch</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="connector" targetRef="delegate"/>
+    <serviceTask id="delegate" name="Read the feed with the delegate" operaton:delegateExpression="${rss}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="url">${feedUrl}</operaton:inputParameter>
+          <operaton:inputParameter name="sinceId">${lastId}</operaton:inputParameter>
+          <operaton:outputParameter name="newerCount">${rssEntryCount}</operaton:outputParameter>
+          <operaton:outputParameter name="markerFound">${rssMarkerFound}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="delegate" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f4" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>
