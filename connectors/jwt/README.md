@@ -32,7 +32,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.jwt</groupId>
   <artifactId>jwt-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -72,7 +72,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.jwt</groupId>
   <artifactId>jwt-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -101,7 +101,7 @@ operaton:
 
 The starter registers the plugin and the delegate beans `jwtSignDelegate`, `jwtVerifyDelegate`, `jwtEncryptDelegate`, `jwtDecryptDelegate` and `jwtDecodeDelegate`.
 
-**Shared engine / distribution**: put `jwt-connector-VERSION.jar` and `nimbus-jose-jwt-<version>.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a map of `JwtKeyConfig`, so register a small subclass of `JwtPlugin` whose constructor sets the keys, reading the key material from the environment:
+**Shared engine / distribution**: put `jwt-connector-0.1.0.jar` and `nimbus-jose-jwt-<version>.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a map of `JwtKeyConfig`, so register a small subclass of `JwtPlugin` whose constructor sets the keys, reading the key material from the environment:
 
 ```java
 public class EnvJwtPlugin extends JwtPlugin {

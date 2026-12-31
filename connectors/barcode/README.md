@@ -40,7 +40,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.barcode</groupId>
   <artifactId>barcode-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -80,7 +80,7 @@ The plugin registers the connectors `barcode-encode` and `barcode-decode` and th
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.barcode</groupId>
   <artifactId>barcode-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
