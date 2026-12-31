@@ -859,11 +859,18 @@ public final class JwtOperations {
             throw invalid(
                     JwtErrors.ISSUER_MISMATCH, "the token's iss is not the expected issuer '" + expectedIssuer + "'");
         }
+        List<String> aud = claims.getAudience();
         if (!accepted.isEmpty()) {
-            List<String> aud = claims.getAudience();
             if (aud == null || Collections.disjoint(aud, accepted)) {
                 throw invalid(JwtErrors.AUDIENCE_MISMATCH, "the token's aud contains none of " + accepted);
             }
+        } else if (!key.allowAnyAudience() && aud != null && !aud.isEmpty()) {
+            // RFC 7519 4.1.3: a token naming an audience is for those recipients; without a configured identity
+            // this key cannot show it is one of them, so the safe answer is to refuse (allow-any-audience opts out)
+            throw invalid(
+                    JwtErrors.AUDIENCE_MISMATCH,
+                    "the token names an audience (aud) but key '" + key.name()
+                            + "' has no audience configured, so it cannot be one of its recipients");
         }
     }
 

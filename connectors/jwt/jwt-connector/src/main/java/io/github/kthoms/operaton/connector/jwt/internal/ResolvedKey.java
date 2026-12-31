@@ -41,6 +41,7 @@ public final class ResolvedKey {
     private final Set<EncryptionMethod> encryptionMethods;
     private final String issuer;
     private final Set<String> audience;
+    private final boolean allowAnyAudience;
     private final Set<String> allowedTypes;
     private final boolean requireExpiration;
     private final Duration clockSkew;
@@ -57,6 +58,7 @@ public final class ResolvedKey {
         this.encryptionMethods = Collections.unmodifiableSet(algs.enc);
         this.issuer = config.getIssuer();
         this.audience = Collections.unmodifiableSet(new LinkedHashSet<>(trimmed(config.getAudience())));
+        this.allowAnyAudience = config.isAllowAnyAudience();
         this.allowedTypes = Collections.unmodifiableSet(new LinkedHashSet<>(trimmed(config.getAllowedTypes())));
         this.requireExpiration = config.isRequireExpiration();
         this.clockSkew = config.getClockSkew();
@@ -126,6 +128,12 @@ public final class ResolvedKey {
             return new ResolvedKey(name, config, null, source, algs);
         }
 
+        if (config.isAllowAnyAudience() && !trimmed(config.getAudience()).isEmpty()) {
+            throw new JwtConnectorException(at + "allow-any-audience is set together with " + at + "audience");
+        }
+        if (config.isAllowAnyAudience()) {
+            LOG.warn("{}allow-any-audience is set: key '{}' accepts a token for any audience", PREFIX, name);
+        }
         KeyMaterial material;
         try {
             material = config.getJwk() != null
@@ -262,6 +270,10 @@ public final class ResolvedKey {
 
     Set<String> audience() {
         return audience;
+    }
+
+    boolean allowAnyAudience() {
+        return allowAnyAudience;
     }
 
     Set<String> allowedTypes() {

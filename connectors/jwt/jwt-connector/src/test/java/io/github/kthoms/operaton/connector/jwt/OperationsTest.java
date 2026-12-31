@@ -631,6 +631,71 @@ class OperationsTest {
     }
 
     @Test
+    void aStaticKeyWithoutAudienceRefusesATokenThatNamesAnAudience() {
+        String named = sign("hmac", Map.of("aud", "someone-else"));
+        assertRejected(
+                () -> run("verify", "key", "hmac", "jwt", named), "audience-mismatch", "has no audience configured");
+        // a token without aud has no recipients to confuse; the call may still name the audience it accepts
+        assertThat(run("verify", "key", "hmac", "jwt", sign("hmac", Map.of("sub", "s")))
+                        .get("verified"))
+                .isEqualTo(true);
+        assertThat(run("verify", "key", "hmac", "jwt", named, "audience", "someone-else")
+                        .get("verified"))
+                .isEqualTo(true);
+        JwtKeyConfig any = config("HS256");
+        any.setSecret(TestKeys.SECRET);
+        any.setRequireExpiration(false);
+        any.setAllowAnyAudience(true);
+        JwtKeyRegistry anyAudience = new JwtKeyRegistry(Map.of("any", any), "any", 2000, clock);
+        assertThat(anyAudience.execute("verify", Map.of("jwt", named), true).get("verified"))
+                .isEqualTo(true);
+        // the same rule for decrypt of a non-nested token
+        JwtKeyConfig dir = config("dir");
+        dir.setEncryptionMethods(List.of("A256GCM"));
+        dir.setSecret(TestKeys.AES_256);
+        JwtKeyRegistry encrypting = new JwtKeyRegistry(Map.of("dir", dir), "dir", 2000, clock);
+        String token = (String) encrypting
+                .execute("encrypt", Map.of("claims", Map.of("aud", "x", "exp", NOW.getEpochSecond() + 60)), true)
+                .get("token");
+        assertThatThrownBy(() -> encrypting.execute("decrypt", Map.of("jwt", token), true))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getMessage()).startsWith("audience-mismatch: "));
+    }
+
+    @Test
+    void aTamperedOrMalformedJweIsRejectedWithoutLeakingTheToken() {
+        for (String key : List.of("enc", "dir")) {
+            String encryptKey = key.equals("enc") ? "enc-public" : "dir";
+            String token = (String) run("encrypt", "key", encryptKey, "claims", Map.of("sub", "s"))
+                    .get("token");
+            String[] parts = token.split("\\.");
+            assertThat(parts).hasSize(5);
+            for (int part : new int[] {1, 2, 3, 4}) {
+                if (parts[part].isEmpty()) {
+                    continue; // "dir" has no encrypted key
+                }
+                String[] copy = parts.clone();
+                char first = copy[part].charAt(0);
+                copy[part] = (first == 'A' ? 'B' : 'A') + copy[part].substring(1);
+                String tampered = String.join(".", copy);
+                assertThatThrownBy(() -> run("decrypt", "key", key, "jwt", tampered))
+                        .isInstanceOfSatisfying(
+                                BpmnError.class,
+                                e -> assertThat(e.getMessage())
+                                        .startsWith("decryption-failed: ")
+                                        .doesNotContain(tampered));
+            }
+            String sixParts = token + ".AAAA";
+            assertThatThrownBy(() -> run("decrypt", "key", key, "jwt", sixParts))
+                    .isInstanceOfSatisfying(
+                            BpmnError.class,
+                            e -> assertThat(e.getMessage())
+                                    .startsWith("malformed: ")
+                                    .doesNotContain(sixParts));
+        }
+    }
+
+    @Test
     void decryptedClaimsAreCheckedLikeVerifiedOnes() {
         String token = (String) run("encrypt", "key", "enc-public", "claims", Map.of("sub", "s"))
                 .get("token");

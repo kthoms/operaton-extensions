@@ -70,6 +70,7 @@ class JwksTest {
     volatile String location;
     volatile Duration stall = Duration.ZERO;
     volatile long announcedLength = -1;
+    volatile boolean chunked;
     volatile Duration delay = Duration.ZERO;
 
     HttpServer server;
@@ -93,7 +94,7 @@ class JwksTest {
                 exchange.getResponseHeaders().add("Location", location);
             }
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            long length = announcedLength >= 0 ? announcedLength : bytes.length == 0 ? -1 : bytes.length;
+            long length = chunked ? 0 : announcedLength >= 0 ? announcedLength : bytes.length == 0 ? -1 : bytes.length;
             exchange.sendResponseHeaders(status, length);
             try (OutputStream out = exchange.getResponseBody()) {
                 if (!stall.isZero()) {
@@ -415,6 +416,24 @@ class JwksTest {
         String padded = set.substring(0, set.length() - 3) + ",\"pad\":\"\"}]}";
         body = set.substring(0, set.length() - 3) + ",\"pad\":\"" + "x".repeat(262_144 - padded.length()) + "\"}]}";
         assertThat(body.getBytes(StandardCharsets.UTF_8)).hasSize(262_144);
+        assertThat(verify(token).get("verified")).isEqualTo(true);
+    }
+
+    @Test
+    void aChunkedAnswerOverTheCapWithoutContentLengthIsRefusedAndTheKeyLimitIsInclusive() throws Exception {
+        String token = token(JWSAlgorithm.RS256, "rsa-1", new RSASSASigner(RSA.getPrivate()));
+        String set = new JWKSet(TestKeys.rsaJwk(RSA, "rsa-1", false)).toString();
+        chunked = true;
+        body = set.substring(0, set.length() - 3) + ",\"pad\":\"" + "x".repeat(262_144) + "\"}]}";
+        assertThatThrownBy(() -> verify(token)).hasMessage("JWKS of key 'partner' is larger than 262144 bytes");
+        clock.advance(FAILURE_CACHE);
+        // exactly 100 keys are accepted (101 is refused above); the unsupported ones are skipped
+        List<JWK> hundred = new ArrayList<>();
+        hundred.add(TestKeys.rsaJwk(RSA, "rsa-1", false));
+        for (int i = 1; i < 100; i++) {
+            hundred.add(TestKeys.octJwk(TestKeys.SECRET, "k" + i));
+        }
+        body = new JWKSet(hundred).toString(false);
         assertThat(verify(token).get("verified")).isEqualTo(true);
     }
 
