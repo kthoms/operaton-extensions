@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_shopify-connector" targetNamespace="http://operaton.org/extensions/shopify/test">
+  <bpmn:process id="sh-get-order" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-get-order"/>
+    <bpmn:serviceTask id="task-sh-get-order" name="Read order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+            <operaton:inputParameter name="orderId">${orderId}</operaton:inputParameter>
+            <operaton:outputParameter name="orderGid">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="orderName">${name}</operaton:outputParameter>
+            <operaton:outputParameter name="financialStatus">${order.displayFinancialStatus}</operaton:outputParameter>
+            <operaton:outputParameter name="orderJson">${S(orderJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-get-order"/>
+    <bpmn:sequenceFlow id="f1-sh-get-order" sourceRef="start-sh-get-order" targetRef="task-sh-get-order"/>
+    <bpmn:sequenceFlow id="f2-sh-get-order" sourceRef="task-sh-get-order" targetRef="end-sh-get-order"/>
+  </bpmn:process>
+  <bpmn:process id="sh-get-missing" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-get-missing"/>
+    <bpmn:serviceTask id="task-sh-get-missing" name="Read order (not found is an outcome)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+            <operaton:inputParameter name="orderId">${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">NOT_FOUND</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-get-missing"/>
+    <bpmn:sequenceFlow id="f1-sh-get-missing" sourceRef="start-sh-get-missing" targetRef="task-sh-get-missing"/>
+    <bpmn:sequenceFlow id="f2-sh-get-missing" sourceRef="task-sh-get-missing" targetRef="end-sh-get-missing"/>
+    <bpmn:boundaryEvent id="error-sh-get-missing" attachedToRef="task-sh-get-missing">
+      <bpmn:errorEventDefinition errorRef="Error_notfound"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endError-sh-get-missing"/>
+    <bpmn:sequenceFlow id="f3-sh-get-missing" sourceRef="error-sh-get-missing" targetRef="endError-sh-get-missing"/>
+  </bpmn:process>
+  <bpmn:process id="sh-add-tags" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-add-tags"/>
+    <bpmn:serviceTask id="task-sh-add-tags" name="Tag order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">addTags</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderGid}</operaton:inputParameter>
+            <operaton:inputParameter name="tags"><operaton:list><operaton:value>picked</operaton:value><operaton:value>${channel}</operaton:value></operaton:list></operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">USER_ERROR</operaton:inputParameter>
+            <operaton:outputParameter name="taggedId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-add-tags"/>
+    <bpmn:sequenceFlow id="f1-sh-add-tags" sourceRef="start-sh-add-tags" targetRef="task-sh-add-tags"/>
+    <bpmn:sequenceFlow id="f2-sh-add-tags" sourceRef="task-sh-add-tags" targetRef="end-sh-add-tags"/>
+    <bpmn:boundaryEvent id="error-sh-add-tags" attachedToRef="task-sh-add-tags">
+      <bpmn:errorEventDefinition errorRef="Error_user"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endError-sh-add-tags"/>
+    <bpmn:sequenceFlow id="f3-sh-add-tags" sourceRef="error-sh-add-tags" targetRef="endError-sh-add-tags"/>
+  </bpmn:process>
+  <bpmn:process id="sh-search" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-search"/>
+    <bpmn:serviceTask id="task-sh-search" name="Find paid orders">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">searchOrders</operaton:inputParameter>
+            <operaton:inputParameter name="query">financial_status:paid</operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">10</operaton:inputParameter>
+            <operaton:outputParameter name="found">${orderCount}</operaton:outputParameter>
+            <operaton:outputParameter name="foundJson">${S(ordersJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-search"/>
+    <bpmn:sequenceFlow id="f1-sh-search" sourceRef="start-sh-search" targetRef="task-sh-search"/>
+    <bpmn:sequenceFlow id="f2-sh-search" sourceRef="task-sh-search" targetRef="end-sh-search"/>
+  </bpmn:process>
+  <bpmn:process id="sh-adjust" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-adjust"/>
+    <bpmn:serviceTask id="task-sh-adjust" name="Adjust inventory">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">adjustInventory</operaton:inputParameter>
+            <operaton:inputParameter name="inventoryItemId">${itemId}</operaton:inputParameter>
+            <operaton:inputParameter name="locationId">${locationId}</operaton:inputParameter>
+            <operaton:inputParameter name="delta">${delta}</operaton:inputParameter>
+            <operaton:inputParameter name="changeFromQuantity">${expected}</operaton:inputParameter>
+            <operaton:inputParameter name="idempotencyKey">${key}</operaton:inputParameter>
+            <operaton:outputParameter name="adjustmentId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-adjust"/>
+    <bpmn:sequenceFlow id="f1-sh-adjust" sourceRef="start-sh-adjust" targetRef="task-sh-adjust"/>
+    <bpmn:sequenceFlow id="f2-sh-adjust" sourceRef="task-sh-adjust" targetRef="end-sh-adjust"/>
+  </bpmn:process>
+  <bpmn:process id="sh-fulfil" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-fulfil"/>
+    <bpmn:serviceTask id="task-sh-fulfil" name="Create fulfillment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">createFulfillment</operaton:inputParameter>
+            <operaton:inputParameter name="fulfillmentOrderId">${fulfillmentOrderId}</operaton:inputParameter>
+            <operaton:inputParameter name="lineItems"><operaton:list><operaton:map><operaton:entry key="id">${lineItemId}</operaton:entry><operaton:entry key="quantity">${quantity}</operaton:entry></operaton:map></operaton:list></operaton:inputParameter>
+            <operaton:inputParameter name="trackingNumber">${tracking}</operaton:inputParameter>
+            <operaton:outputParameter name="fulfillmentId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="fulfillmentStatus">${fulfillmentStatus}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-fulfil"/>
+    <bpmn:sequenceFlow id="f1-sh-fulfil" sourceRef="start-sh-fulfil" targetRef="task-sh-fulfil"/>
+    <bpmn:sequenceFlow id="f2-sh-fulfil" sourceRef="task-sh-fulfil" targetRef="end-sh-fulfil"/>
+  </bpmn:process>
+  <bpmn:process id="sh-verify" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-verify"/>
+    <bpmn:serviceTask id="task-sh-verify" name="Verify webhook">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">verifyWebhook</operaton:inputParameter>
+            <operaton:inputParameter name="body">${body}</operaton:inputParameter>
+            <operaton:inputParameter name="hmac">${hmac}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">INVALID_WEBHOOK</operaton:inputParameter>
+            <operaton:outputParameter name="webhookValid">${valid}</operaton:outputParameter>
+            <operaton:outputParameter name="webhookOrder">${resourceId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-verify"/>
+    <bpmn:sequenceFlow id="f1-sh-verify" sourceRef="start-sh-verify" targetRef="task-sh-verify"/>
+    <bpmn:sequenceFlow id="f2-sh-verify" sourceRef="task-sh-verify" targetRef="end-sh-verify"/>
+    <bpmn:boundaryEvent id="error-sh-verify" attachedToRef="task-sh-verify">
+      <bpmn:errorEventDefinition errorRef="Error_webhook"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endError-sh-verify"/>
+    <bpmn:sequenceFlow id="f3-sh-verify" sourceRef="error-sh-verify" targetRef="endError-sh-verify"/>
+  </bpmn:process>
+  <bpmn:process id="sh-get-wide" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sh-get-wide"/>
+    <bpmn:serviceTask id="task-sh-get-wide" name="Read order on the second shop">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">getOrder</operaton:inputParameter>
+            <operaton:inputParameter name="orderId">${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="shop">wide</operaton:inputParameter>
+            <operaton:outputParameter name="wideId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>shopify</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sh-get-wide"/>
+    <bpmn:sequenceFlow id="f1-sh-get-wide" sourceRef="start-sh-get-wide" targetRef="task-sh-get-wide"/>
+    <bpmn:sequenceFlow id="f2-sh-get-wide" sourceRef="task-sh-get-wide" targetRef="end-sh-get-wide"/>
+  </bpmn:process>
+  <bpmn:error id="Error_notfound" name="notfound" errorCode="NOT_FOUND"/>
+  <bpmn:error id="Error_user" name="user" errorCode="USER_ERROR"/>
+  <bpmn:error id="Error_webhook" name="webhook" errorCode="INVALID_WEBHOOK"/>
+</bpmn:definitions>
