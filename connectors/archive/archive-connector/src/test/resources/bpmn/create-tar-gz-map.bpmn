@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/archive/test">
+  <process id="createTarGzMap" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="createTgz" />
+    <serviceTask id="createTgz" name="Create tar.gz">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="format">TAR_GZ</operaton:inputParameter>
+            <operaton:inputParameter name="files">
+              <operaton:map>
+                <operaton:entry key="report/summary.txt">${summary}</operaton:entry>
+                <operaton:entry key="report/data.csv">${data}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fileName">report.tar.gz</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">report</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>archive-create</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="createTgz" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/archive/test">
+  <process id="roundTrip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="createZip" />
+    <serviceTask id="createZip" name="Create ZIP">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="format">ZIP</operaton:inputParameter>
+            <operaton:inputParameter name="fileVariables">invoice, terms</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">bundle</operaton:inputParameter>
+            <operaton:outputParameter name="createdEntries">${entryCount}</operaton:outputParameter>
+            <operaton:outputParameter name="createdSize">${size}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>archive-create</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="createZip" targetRef="listBundle" />
+    <serviceTask id="listBundle" name="List bundle">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="archiveVariable">bundle</operaton:inputParameter>
+            <operaton:inputParameter name="entriesVariable">bundleEntries</operaton:inputParameter>
+            <operaton:outputParameter name="listedFormat">${format}</operaton:outputParameter>
+            <operaton:outputParameter name="listedEntries">${entryCount}</operaton:outputParameter>
+            <operaton:outputParameter name="listedTotal">${totalSize}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>archive-list</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="listBundle" targetRef="extractBundle" />
+    <serviceTask id="extractBundle" name="Extract bundle">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="archiveVariable">bundle</operaton:inputParameter>
+            <operaton:inputParameter name="format">zip</operaton:inputParameter>
+            <operaton:inputParameter name="variablePrefix">doc</operaton:inputParameter>
+            <operaton:inputParameter name="entriesVariable">extractedEntries</operaton:inputParameter>
+            <operaton:outputParameter name="extractedFiles">${fileCount}</operaton:outputParameter>
+            <operaton:outputParameter name="firstFile">${files[0]}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>archive-extract</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f4" sourceRef="extractBundle" targetRef="wait" />
+    <userTask id="wait" />
+    <sequenceFlow id="f5" sourceRef="wait" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>
