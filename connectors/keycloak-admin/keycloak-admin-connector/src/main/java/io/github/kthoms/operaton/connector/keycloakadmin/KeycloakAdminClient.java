@@ -122,6 +122,21 @@ public final class KeycloakAdminClient {
             return config.getRealm();
         }
 
+        /** The connection's {@code allowed-roles}; empty allows every role. */
+        public List<String> allowedRoles() {
+            return config.getAllowedRoles();
+        }
+
+        /** The connection's {@code allowed-group-paths}; empty allows every group. */
+        public List<String> allowedGroupPaths() {
+            return config.getAllowedGroupPaths();
+        }
+
+        /** The connection's {@code allow-email-verified}. */
+        public boolean allowEmailVerified() {
+            return config.isAllowEmailVerified();
+        }
+
         /**
          * GET {@code path} with query parameters (encoded here).
          *

@@ -4,8 +4,10 @@
  */
 package io.github.kthoms.operaton.connector.keycloakadmin;
 
+import io.github.kthoms.operaton.connector.keycloakadmin.internal.Uris;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,6 +45,9 @@ public class KeycloakAdminConnectionConfig {
     private Duration retryDelay = Duration.ofMillis(500);
     private Duration maxRetryWait = Duration.ofSeconds(5);
     private Duration maxCallDuration = Duration.ofMinutes(2);
+    private List<String> allowedRoles = List.of();
+    private List<String> allowedGroupPaths = List.of();
+    private boolean allowEmailVerified;
 
     /**
      * The Keycloak base URL, for example {@code https://sso.example.com} (with the context path, such as
@@ -167,6 +172,47 @@ public class KeycloakAdminConnectionConfig {
         this.maxCallDuration = maxCallDuration;
     }
 
+    /**
+     * The role names (realm roles and client roles) that processes may add to or remove from users through
+     * this connection; empty (the default) allows every role. A name outside the list fails the call before
+     * any request. Names are compared exactly. An entry cannot hold a comma when it is set from a property
+     * text; set the list in code then.
+     */
+    public List<String> getAllowedRoles() {
+        return allowedRoles;
+    }
+
+    public void setAllowedRoles(List<String> allowedRoles) {
+        this.allowedRoles = allowedRoles == null ? List.of() : List.copyOf(allowedRoles);
+    }
+
+    /**
+     * The group paths (for example {@code /departments/engineering}) that processes may add users to or remove
+     * them from through this connection; empty (the default) allows every group. Compared exactly. While the
+     * list is set, groups given by id are refused, because an id cannot be checked against a path without a
+     * request.
+     */
+    public List<String> getAllowedGroupPaths() {
+        return allowedGroupPaths;
+    }
+
+    public void setAllowedGroupPaths(List<String> allowedGroupPaths) {
+        this.allowedGroupPaths = allowedGroupPaths == null ? List.of() : List.copyOf(allowedGroupPaths);
+    }
+
+    /**
+     * Whether a process may set {@code emailVerified=true} on create and update; default {@code false}. A
+     * verified email is what other systems trust to link or sign in an account, so a value from process data
+     * must not set it unless the model's author is trusted with that.
+     */
+    public boolean isAllowEmailVerified() {
+        return allowEmailVerified;
+    }
+
+    public void setAllowEmailVerified(boolean allowEmailVerified) {
+        this.allowEmailVerified = allowEmailVerified;
+    }
+
     /** The realm of the client: {@code auth-realm}, else {@code realm}. */
     String effectiveAuthRealm() {
         return authRealm != null ? authRealm : realm;
@@ -190,6 +236,9 @@ public class KeycloakAdminConnectionConfig {
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
         copy.maxCallDuration = maxCallDuration;
+        copy.allowedRoles = allowedRoles;
+        copy.allowedGroupPaths = allowedGroupPaths;
+        copy.allowEmailVerified = allowEmailVerified;
         return copy;
     }
 
@@ -216,6 +265,8 @@ public class KeycloakAdminConnectionConfig {
             throw new KeycloakAdminException(where + "client-secret must consist of visible ASCII characters only"
                     + " (no spaces, control or non-ASCII characters)");
         }
+        checkAllowedRoles(where);
+        checkAllowedGroupPaths(where);
         checkDuration(where, "connect-timeout", connectTimeout, MAX_TIMEOUT);
         checkDuration(where, "request-timeout", requestTimeout, MAX_TIMEOUT);
         if (maxRetries < 0 || maxRetries > MAX_RETRIES) {
@@ -273,11 +324,43 @@ public class KeycloakAdminConnectionConfig {
         return host != null && (host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]"));
     }
 
-    /** Realm and client names travel in URL paths and query strings: no control characters, at most 255 characters. */
+    private void checkAllowedRoles(String where) {
+        for (String role : allowedRoles) {
+            if (role == null || role.isBlank() || role.length() > 255 || hasControl(role) || Uris.isDotSegment(role)) {
+                throw new KeycloakAdminException(where + "allowed-roles must hold role names of 1 to 255 characters"
+                        + " without control characters, and not '.' or '..'");
+            }
+        }
+    }
+
+    private void checkAllowedGroupPaths(String where) {
+        for (String path : allowedGroupPaths) {
+            boolean valid = path != null && path.startsWith("/") && path.length() <= 1000 && !hasControl(path);
+            if (valid) {
+                for (String segment : path.substring(1).split("/", -1)) {
+                    valid &= !segment.isEmpty() && !Uris.isDotSegment(segment);
+                }
+            }
+            if (!valid) {
+                throw new KeycloakAdminException(where + "allowed-group-paths must hold group paths such as"
+                        + " /departments/engineering: a leading '/', no empty segment, no '.' or '..' segment,"
+                        + " no control characters");
+            }
+        }
+    }
+
+    private static boolean hasControl(String value) {
+        return value.chars().anyMatch(Character::isISOControl);
+    }
+
+    /**
+     * Realm and client names travel in URL paths and query strings: no control characters, at most 255
+     * characters, and not a dot segment.
+     */
     private static void checkName(String where, String property, String value) {
-        if (value.length() > 255 || !value.chars().noneMatch(Character::isISOControl)) {
-            throw new KeycloakAdminException(
-                    where + property + " must be a name of at most 255 characters without control characters");
+        if (value.length() > 255 || hasControl(value) || Uris.isDotSegment(value)) {
+            throw new KeycloakAdminException(where + property
+                    + " must be a name of at most 255 characters without control characters, and not '.' or '..'");
         }
     }
 

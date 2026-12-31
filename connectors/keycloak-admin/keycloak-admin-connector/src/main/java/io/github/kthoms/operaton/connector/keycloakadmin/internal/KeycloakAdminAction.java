@@ -50,7 +50,7 @@ public enum KeycloakAdminAction {
             putText(user, p, "lastName");
             Boolean enabled = p.bool("enabled");
             user.put("enabled", enabled == null || enabled);
-            Boolean verified = p.bool("emailVerified");
+            Boolean verified = verifiedEmail(call, p);
             user.put("emailVerified", verified != null && verified);
             Map<String, List<String>> attributes = p.attributes("attributes");
             if (attributes != null) {
@@ -105,12 +105,15 @@ public enum KeycloakAdminAction {
                     changed = true;
                 }
             }
-            for (String field : List.of("enabled", "emailVerified")) {
-                Boolean value = p.bool(field);
-                if (value != null) {
-                    user.put(field, value);
-                    changed = true;
-                }
+            Boolean enabled = p.bool("enabled");
+            if (enabled != null) {
+                user.put("enabled", enabled);
+                changed = true;
+            }
+            Boolean verified = verifiedEmail(call, p);
+            if (verified != null) {
+                user.put("emailVerified", verified);
+                changed = true;
             }
             Map<String, List<String>> attributes = p.attributes("attributes");
             if (attributes != null) {
@@ -243,8 +246,9 @@ public enum KeycloakAdminAction {
     USER_REALM_ROLES_ADD("keycloak-admin-user-realm-roles-add", false, "userId", "username", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
+            List<String> names = roleNames(call, p);
             String userId = resolveUser(call, p);
-            List<Map<String, Object>> roles = realmRoles(call, p);
+            List<Map<String, Object>> roles = realmRoles(call, names);
             call.post(
                     "/users/" + Uris.segment(userId) + "/role-mappings/realm",
                     roles,
@@ -258,8 +262,9 @@ public enum KeycloakAdminAction {
     USER_REALM_ROLES_REMOVE("keycloak-admin-user-realm-roles-remove", false, "userId", "username", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
+            List<String> names = roleNames(call, p);
             String userId = resolveUser(call, p);
-            List<Map<String, Object>> roles = realmRoles(call, p);
+            List<Map<String, Object>> roles = realmRoles(call, names);
             call.delete(
                     "/users/" + Uris.segment(userId) + "/role-mappings/realm",
                     roles,
@@ -273,9 +278,10 @@ public enum KeycloakAdminAction {
     USER_CLIENT_ROLES_ADD("keycloak-admin-user-client-roles-add", false, "userId", "username", "client", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
+            List<String> names = roleNames(call, p);
             String userId = resolveUser(call, p);
             String client = resolveClient(call, p);
-            List<Map<String, Object>> roles = clientRoles(call, p, client);
+            List<Map<String, Object>> roles = clientRoles(call, names, client);
             call.post(
                     "/users/" + Uris.segment(userId) + "/role-mappings/clients/" + Uris.segment(client),
                     roles,
@@ -290,9 +296,10 @@ public enum KeycloakAdminAction {
             "keycloak-admin-user-client-roles-remove", false, "userId", "username", "client", "roles") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
+            List<String> names = roleNames(call, p);
             String userId = resolveUser(call, p);
             String client = resolveClient(call, p);
-            List<Map<String, Object>> roles = clientRoles(call, p, client);
+            List<Map<String, Object>> roles = clientRoles(call, names, client);
             call.delete(
                     "/users/" + Uris.segment(userId) + "/role-mappings/clients/" + Uris.segment(client),
                     roles,
@@ -392,8 +399,8 @@ public enum KeycloakAdminAction {
     /** The failures {@code bpmnErrorOn} can select. */
     static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "NOT_FOUND", "CONFLICT");
 
-    /** The longest {@code lifespan} of the actions email: one year in seconds. */
-    static final long MAX_LIFESPAN_SECONDS = 31_536_000L;
+    /** The longest {@code lifespan} of the actions email: seven days in seconds. */
+    static final long MAX_LIFESPAN_SECONDS = 604_800L;
 
     /** An upper bound of a user id a result holds: Keycloak's own ids have 36 characters, federated ones more. */
     public static final int LONGEST_USER_ID = 255;
@@ -474,7 +481,7 @@ public enum KeycloakAdminAction {
 
     private Set<String> bpmnErrorOn(Params params) {
         Set<String> kinds = new LinkedHashSet<>();
-        for (String kind : params.strings("bpmnErrorOn")) {
+        for (String kind : params.keywords("bpmnErrorOn")) {
             String normalized = kind.toUpperCase(Locale.ROOT).replace('-', '_');
             if (!BPMN_ERROR_KINDS.contains(normalized)) {
                 throw new KeycloakAdminException(id + ": parameter 'bpmnErrorOn' has an unknown value; allowed: "
@@ -521,18 +528,30 @@ public enum KeycloakAdminAction {
                 .object(id + ": the user");
     }
 
-    /** The ids of {@code groups}: a path ({@code /staff/engineering}) is looked up, anything else is an id. */
+    /**
+     * The ids of {@code groups}: a path ({@code /staff/engineering}) is looked up, anything else is an id. Every
+     * entry is checked before the first request. Each entry is one name taken whole, never split at a comma.
+     */
     List<String> resolveGroups(KeycloakAdminClient.Call call, Params p) {
         List<String> groups = p.strings("groups");
         if (groups.isEmpty()) {
             throw new KeycloakAdminException(id + ": parameter 'groups' is required (group paths such as"
                     + " /staff/engineering, or group ids)");
         }
-        List<String> ids = new ArrayList<>();
+        List<String> allowed = call.allowedGroupPaths();
+        List<String> lookups = new ArrayList<>();
         for (String group : groups) {
             if (!group.startsWith("/")) {
-                ids.add(checkedId("groups", group));
+                if (!allowed.isEmpty()) {
+                    throw new KeycloakAdminException(id + ": the connection has allowed-group-paths, so parameter"
+                            + " 'groups' must hold group paths, not ids");
+                }
+                lookups.add(checkedId("groups", group));
                 continue;
+            }
+            if (!allowed.isEmpty() && !allowed.contains(group)) {
+                throw new KeycloakAdminException(
+                        id + ": a group in parameter 'groups' is not in the connection's allowed-group-paths");
             }
             List<String> segments = new ArrayList<>();
             for (String segment : group.substring(1).split("/", -1)) {
@@ -540,10 +559,18 @@ public enum KeycloakAdminAction {
                     throw new KeycloakAdminException(
                             id + ": parameter 'groups' has a group path with an empty segment");
                 }
+                checkedSegment("groups", segment, 255);
                 segments.add(Uris.segment(segment));
             }
-            Map<String, Object> found = call.get(
-                            "/group-by-path/" + String.join("/", segments), Map.of(), "GET /group-by-path/{path}")
+            lookups.add("/" + String.join("/", segments));
+        }
+        List<String> ids = new ArrayList<>();
+        for (String lookup : lookups) {
+            if (!lookup.startsWith("/")) {
+                ids.add(lookup);
+                continue;
+            }
+            Map<String, Object> found = call.get("/group-by-path" + lookup, Map.of(), "GET /group-by-path/{path}")
                     .object(id + ": the group");
             ids.add(checkedId("id", required(found, "id", String.class)));
         }
@@ -551,9 +578,9 @@ public enum KeycloakAdminAction {
     }
 
     /** The realm roles named by {@code roles}, as Keycloak represents them. */
-    List<Map<String, Object>> realmRoles(KeycloakAdminClient.Call call, Params p) {
+    List<Map<String, Object>> realmRoles(KeycloakAdminClient.Call call, List<String> names) {
         List<Map<String, Object>> roles = new ArrayList<>();
-        for (String role : roleNames(p)) {
+        for (String role : names) {
             roles.add(roleReference(call.get("/roles/" + Uris.segment(role), Map.of(), "GET /roles/{name}")
                     .object(id + ": the realm role")));
         }
@@ -561,9 +588,9 @@ public enum KeycloakAdminAction {
     }
 
     /** The roles named by {@code roles} of the client with the internal id {@code client}. */
-    List<Map<String, Object>> clientRoles(KeycloakAdminClient.Call call, Params p, String client) {
+    List<Map<String, Object>> clientRoles(KeycloakAdminClient.Call call, List<String> names, String client) {
         List<Map<String, Object>> roles = new ArrayList<>();
-        for (String role : roleNames(p)) {
+        for (String role : names) {
             roles.add(roleReference(call.get(
                             "/clients/" + Uris.segment(client) + "/roles/" + Uris.segment(role),
                             Map.of(),
@@ -573,10 +600,19 @@ public enum KeycloakAdminAction {
         return roles;
     }
 
-    private List<String> roleNames(Params p) {
+    /** The role names, each one taken whole and checked before the first request. */
+    List<String> roleNames(KeycloakAdminClient.Call call, Params p) {
         List<String> names = p.strings("roles");
         if (names.isEmpty()) {
             throw new KeycloakAdminException(id + ": parameter 'roles' is required");
+        }
+        List<String> allowed = call.allowedRoles();
+        for (String name : names) {
+            checkedSegment("roles", name, 255);
+            if (!allowed.isEmpty() && !allowed.contains(name)) {
+                throw new KeycloakAdminException(
+                        id + ": a role in parameter 'roles' is not in the connection's allowed-roles");
+            }
         }
         return names;
     }
@@ -592,6 +628,7 @@ public enum KeycloakAdminAction {
     /** The internal id of the client whose {@code clientId} is {@code client}. */
     String resolveClient(KeycloakAdminClient.Call call, Params p) {
         String clientId = p.required("client");
+        checkedSegment("client", clientId, 255);
         Map<String, String> query = new LinkedHashMap<>();
         query.put("clientId", clientId);
         query.put("search", "false");
@@ -610,7 +647,7 @@ public enum KeycloakAdminAction {
 
     /** Required-action aliases ({@code VERIFY_EMAIL}, {@code UPDATE_PASSWORD}, {@code webauthn-register}, ...). */
     List<String> requiredActions(Params p, String name) {
-        List<String> actions = p.strings(name);
+        List<String> actions = p.keywords(name);
         for (String action : actions) {
             if (!ACTION.matcher(action).matches()) {
                 throw new KeycloakAdminException(id + ": parameter '" + name + "' must hold required-action aliases"
@@ -620,15 +657,39 @@ public enum KeycloakAdminAction {
         return actions;
     }
 
-    /** An id that goes into a URL path: non-blank, at most 255 characters, no control characters. */
+    /** An id that goes into a URL path: see {@link #checkedSegment}. */
     String checkedId(String name, String value) {
+        return checkedSegment(name, value, LONGEST_USER_ID);
+    }
+
+    /**
+     * A value that goes into a URL path or names a resource: non-blank, at most {@code max} characters, no
+     * control characters and not {@code .} or {@code ..} (percent-encoding leaves those two unchanged, and
+     * the server resolves them as dot segments: {@code /users/../groups/x} reaches another resource). The
+     * message names the parameter, never the value.
+     */
+    String checkedSegment(String name, String value, int max) {
         if (value.isBlank()
-                || value.length() > LONGEST_USER_ID
-                || !value.chars().noneMatch(Character::isISOControl)) {
-            throw new KeycloakAdminException(id + ": '" + name + "' must be an id of 1 to " + LONGEST_USER_ID
-                    + " characters without control characters");
+                || value.length() > max
+                || !value.chars().noneMatch(Character::isISOControl)
+                || Uris.isDotSegment(value)) {
+            throw new KeycloakAdminException(id + ": '" + name + "' must be 1 to " + max
+                    + " characters without control characters, and not '.' or '..'");
         }
         return value;
+    }
+
+    /**
+     * {@code emailVerified} as given; {@code true} needs the connection's {@code allow-email-verified}: a
+     * verified email is what other systems trust, so process data must not set it by default.
+     */
+    Boolean verifiedEmail(KeycloakAdminClient.Call call, Params p) {
+        Boolean verified = p.bool("emailVerified");
+        if (Boolean.TRUE.equals(verified) && !call.allowEmailVerified()) {
+            throw new KeycloakAdminException(id + ": 'emailVerified=true' is refused: set allow-email-verified=true"
+                    + " on the connection to let processes mark an email as verified");
+        }
+        return verified;
     }
 
     /** The entries of a JSON array that must hold objects only. */

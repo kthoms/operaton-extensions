@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -47,6 +48,9 @@ class ConnectionConfigTest {
         assertThat(config.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(5));
         assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(2));
         assertThat(config.isAllowInsecureHttp()).isFalse();
+        assertThat(config.getAllowedRoles()).isEmpty();
+        assertThat(config.getAllowedGroupPaths()).isEmpty();
+        assertThat(config.isAllowEmailVerified()).isFalse();
         assertThat(client.name()).isEqualTo("hr");
         assertThat(client.realm()).isEqualTo("acme");
         assertThat(config.toString()).doesNotContain("s3cr3t-value");
@@ -74,6 +78,28 @@ class ConnectionConfigTest {
                 Arguments.of(
                         (Consumer<KeycloakAdminConnectionConfig>) c -> c.setRealm("a\nb"),
                         "realm must be a name of at most 255 characters without control characters"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setRealm(".."),
+                        "realm must be a name of at most 255 characters without control characters, and not '.' or"
+                                + " '..'"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAuthRealm("."),
+                        "auth-realm must be a name"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of("employee", "..")),
+                        "allowed-roles must hold role names"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedRoles(List.of(" ")),
+                        "allowed-roles must hold role names"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedGroupPaths(List.of("departments")),
+                        "allowed-group-paths must hold group paths"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedGroupPaths(List.of("/a/../b")),
+                        "allowed-group-paths must hold group paths"),
+                Arguments.of(
+                        (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAllowedGroupPaths(List.of("/a//b")),
+                        "allowed-group-paths must hold group paths"),
                 Arguments.of(
                         (Consumer<KeycloakAdminConnectionConfig>) c -> c.setAuthRealm("x".repeat(256)),
                         "auth-realm must be a name of at most 255 characters"),

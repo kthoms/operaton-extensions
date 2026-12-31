@@ -36,6 +36,9 @@ final class StubKeycloak implements AutoCloseable {
     private final AtomicInteger tokens = new AtomicInteger();
     final List<String> requests = new CopyOnWriteArrayList<>();
     final List<String> authorizations = new CopyOnWriteArrayList<>();
+    /** The path of every token request, for example {@code /realms/master/protocol/openid-connect/token}. */
+    final List<String> tokenPaths = new CopyOnWriteArrayList<>();
+
     volatile int tokenStatus = 200;
     volatile long expiresIn = 300;
 
@@ -69,6 +72,7 @@ final class StubKeycloak implements AutoCloseable {
 
     private void token(HttpExchange exchange) throws IOException {
         exchange.getRequestBody().readAllBytes();
+        tokenPaths.add(exchange.getRequestURI().getRawPath());
         if (tokenStatus != 200) {
             respond(
                     exchange,

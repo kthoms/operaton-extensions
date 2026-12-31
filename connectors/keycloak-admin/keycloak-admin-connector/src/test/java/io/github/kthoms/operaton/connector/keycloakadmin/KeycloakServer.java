@@ -99,6 +99,8 @@ final class KeycloakServer {
         config.setRealm(REALM);
         config.setClientId(CLIENT_ID);
         config.setClientSecret(CLIENT_SECRET);
+        // the tests set emailVerified=true; the default (refused) is tested with a connection of its own
+        config.setAllowEmailVerified(true);
         return config;
     }
 

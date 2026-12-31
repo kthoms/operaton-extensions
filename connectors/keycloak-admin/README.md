@@ -1,4 +1,4 @@
-# Keycloak Admin
+# Keycloak Admin connector
 
 Creates, updates, disables, deletes and finds Keycloak users, manages their group memberships and realm and client roles, sends required-action emails and logs out their sessions through the Keycloak Admin REST API from BPMN service tasks.
 
@@ -160,23 +160,36 @@ Every parameter, for the connectors and the delegates:
 | `userId` | text | | Keycloak's internal id of the user. Every operation except create and find takes exactly one of `userId` and `username`. |
 | `username` | text | | The user name. In create, the new user's name (required). In find, the name to match. Elsewhere, the user is looked up with an exact match, and a name that matches nobody fails with `NOT_FOUND`. |
 | `email` | text | | Create and update: the user's email. Find: the email to match (ignores case). |
-| `firstName`, `lastName` | text | | Create and update. |
+| `firstName`, `lastName` | text | | Create and update. On update, an empty or blank text clears the field and `null` (or an absent parameter) leaves it unchanged. The same holds for `email`. |
 | `enabled` | boolean | `true` on create | Create and update. |
-| `emailVerified` | boolean | `false` on create | Create and update. |
-| `attributes` | map or JSON object; values text or list of text | | Create and update. On update, the given attributes replace those of the same name, `null` or an empty list removes one, and the others stay. |
+| `emailVerified` | boolean | `false` on create | Create and update. `true` is refused unless the connection sets `allow-email-verified=true`; see [Security](#security). |
+| `attributes` | map or JSON object; values text or list of text | | Create and update. On update, the given attributes replace those of the same name, `null` or an empty list removes one, and the others stay. Free attributes can include ones that other systems use for authorization; see [Security](#security). |
 | `requiredActions` | list | | Create and update: actions the user must complete at the next login (`VERIFY_EMAIL`, `UPDATE_PASSWORD`, ...). Update replaces all. |
-| `groups` | list | | Groups add and remove: group paths (`/departments/engineering`) or group ids. |
-| `roles` | list | | Roles add and remove: role names, of the realm or of `client`. |
+| `groups` | list, or one text | | Groups add and remove: group paths (`/departments/engineering`) or group ids. A text is one group, never split at commas. |
+| `roles` | list, or one text | | Roles add and remove: role names, of the realm or of `client`. A text is one role, never split at commas. |
 | `client` | text | | The client id (such as `intranet`). Client roles: the client of the roles. Execute-actions email: the client the user returns to. |
-| `actions` | list | | Execute-actions email (required): `VERIFY_EMAIL`, `UPDATE_PASSWORD`, `CONFIGURE_TOTP`, `UPDATE_PROFILE`, ... |
-| `lifespan` | number (seconds) | Keycloak's default, 12 hours | Execute-actions email: how long the link is valid, 1 to 31536000. |
-| `redirectUri` | text | | Execute-actions email: where the user lands afterwards. Needs `client`, and must be a valid redirect URI of that client. |
+| `actions` | list or comma-separated text | | Execute-actions email (required): `VERIFY_EMAIL`, `UPDATE_PASSWORD`, `CONFIGURE_TOTP`, `UPDATE_PROFILE`, ... |
+| `lifespan` | number (seconds) | Keycloak's default, 12 hours | Execute-actions email: how long the link is valid, 1 to 604800 (seven days). |
+| `redirectUri` | text | | Execute-actions email: where the user lands afterwards. Needs `client`, and must be a valid redirect URI of that client. Do not register a wildcard redirect URI on that client; see [Security](#security). |
 
-Lists accept a list, a JSON array or a text separated by `,`.
+**Lists.** `groups` and `roles` hold names, and a name may contain a comma. They accept a list or a JSON array (`["a","b"]`), and a text is **one** name, taken whole and never split at commas. A value from process data therefore cannot add a second group or role: `engineering,/admins` is one (unknown) name. `requiredActions`, `actions` and `bpmnErrorOn` hold fixed keywords, which the connector validates, and accept a list, a JSON array or a text separated by `,`.
+
+**Names that are `.` or `..`.** A user id, a role name, a client or any segment of a group path that is `.` or `..` is refused before any request, because a server resolves such a segment as a dot segment and the request would reach another resource (`DELETE /users/../groups/{id}`). Every other value, including `/`, `?`, `&`, `%2e%2e` and non-ASCII text, is percent-encoded and can only ever be a name.
 
 A parameter name that the operation does not know (a typo such as `usrname`) makes a connector call fail with the list of known names, instead of being ignored. A delegate reads all local variables of its task, which include what the engine adds (in a multi-instance activity `loopCounter`, `nrOfInstances`, ... and the loop's element variable), so a delegate ignores names it does not know.
 
 For both, a name that looks like a credential or an endpoint fails the call. Examples are `password`, `secret`, `clientSecret`, `clientId`, `token`, `authorization`, `apiKey`, `url`, `serverUrl`, `realm` and `authRealm`. Credentials, the server and the realm are connection configuration, never call input. This is also why the client of a client role is named `client` and not `clientId`.
+
+### Security
+
+What a process author can reach: only the Keycloak realm of the connections configured by name (the model cannot choose the host or the realm), with the rights of that connection's service account, restricted further by `allowed-roles` and `allowed-group-paths` when set.
+
+- **Names built from process data.** A model that builds a group path or role name from a variable (`/departments/${department}`) lets whoever sets the variable choose among all groups and roles the service account may grant. Validate the variable in the model, and set `allowed-group-paths` and `allowed-roles` on the connection so that only the intended groups and roles can be granted, whatever the variable holds. While `allowed-group-paths` is set, groups must be given as paths, not ids.
+- **`emailVerified`.** Other systems trust a verified email to link or sign in an account. Setting it to `true` from process data is refused unless the connection sets `allow-email-verified=true`. Leave it off unless the model's authors are trusted with that.
+- **Free attributes.** `attributes` on create and update can set any attribute the realm's user profile allows, including ones that applications use for authorization. The guard is Keycloak's user profile: declare the attributes with the permissions you intend (administrator-only for the sensitive ones) and keep *Unmanaged attributes* disabled where you can.
+- **Redirect URIs.** The actions email's `redirectUri` is checked by Keycloak against the valid redirect URIs of `client`. A wildcard such as `https://*` or `https://app.example.com/*` lets a process (or an attacker who controls the variable) send the user's one-time link to another page; register exact URIs.
+- **Link lifetime.** `lifespan` is capped at seven days.
+- **Personal data in variables.** `keycloak-admin-user-find` returns the whole user record as `userJson`, and the other results hold user ids. These are personal data in a process variable and the history. Map only what a later step needs, and use a transient variable or a short history time to live for the rest.
 
 ### Operations
 
@@ -284,6 +297,9 @@ These are the properties of the Spring Boot starter, under `operaton.extensions.
 | `connections.<name>.realm` | | The realm whose users are managed. One connection serves one realm. |
 | `connections.<name>.auth-realm` | the `realm` | The realm of the service-account client, for example `master`. |
 | `connections.<name>.client-id` | | The confidential client whose service account calls the API. |
+| `connections.<name>.allowed-roles` | empty (every role) | The role names, realm or client roles, that processes may add or remove through this connection. Compared exactly; checked before the call. A property text separates entries at commas, so a name with a comma needs the plugin setter. |
+| `connections.<name>.allowed-group-paths` | empty (every group) | The group paths that processes may add users to or remove them from. Compared exactly; checked before the call. While set, group ids are refused. |
+| `connections.<name>.allow-email-verified` | `false` | Lets a process set `emailVerified=true` on create and update. See [Security](#security). |
 | `connections.<name>.client-secret` | | The client's secret. Keep it in the environment (`client-secret: ${KEYCLOAK_CLIENT_SECRET}`), never in the model or a process variable. |
 | `connections.<name>.connect-timeout` | `PT10S` | At most `PT10M`. |
 | `connections.<name>.request-timeout` | `PT20S` | The limit for one attempt, for the whole answer including its body. At most `PT10M`. |
@@ -339,7 +355,7 @@ Or run `./mvnw verify` for the integration tests.
 ```bash
 cd connectors/keycloak-admin   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
-./mvnw -B -pl keycloak-admin-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+./mvnw -B -pl keycloak-admin-connector -am verify -Doperaton.version=<x.y.z>   # another Operaton version, for example 2.0.0
 ```
 
 The engine and operation tests run against a real Keycloak 26.8 and an embedded engine with H2. Keycloak runs in a Testcontainers container next to a Mailpit SMTP server, so Docker is required. The realm in `src/test/resources/keycloak/operaton-test-realm.json` provides the clients, groups and roles.
@@ -360,6 +376,7 @@ These were made without asking and are open to change:
 - **The client of a client role is the `client` parameter**, because `clientId` is refused as a credential name.
 - **Update and disable read, merge and write the user**, because Keycloak's `PUT` replaces the whole representation. Attributes are merged by name.
 - **The connector never repeats create, delete or the execute-actions email** after a server error or a lost answer, because their repeat gives a different result (409, 404, a second email).
+- **A name is one name.** `groups` and `roles` are never split at commas, and `.` and `..` are refused as path segments, because process data reaches them. `allowed-roles` and `allowed-group-paths` are opt-in so that existing models keep working, and `allow-email-verified` is off by default for the same reason in the other direction.
 - **403 is never a BPMN error**: it means a missing realm-management role, which is a configuration error.
 - **Find answers `found = false` without the other keys**, instead of empty defaults, so a model cannot mistake a missing user for one with empty fields.
 - **A create whose answer has no `Location` header** logs a warning and leaves `userId` unset, instead of failing a call that created the user and would then repeat it. Keycloak always sends the header; a proxy might strip it.

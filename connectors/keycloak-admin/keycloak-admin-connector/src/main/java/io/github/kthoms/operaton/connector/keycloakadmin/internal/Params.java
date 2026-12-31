@@ -100,10 +100,23 @@ final class Params {
     }
 
     /**
-     * A list of texts given as a list, a JSON array text or a comma-separated text; blank entries are
-     * dropped; absent gives an empty list.
+     * A list of names (groups, roles) given as a list, a JSON array text or one single text that is taken
+     * whole: a comma is part of a name, never a separator, so a value from process data cannot add entries.
+     * Blank entries are dropped; absent gives an empty list.
      */
     List<String> strings(String name) {
+        return entries(name, false);
+    }
+
+    /**
+     * A list of keywords (required actions, error kinds) given as a list, a JSON array text or a
+     * comma-separated text. Only for values that the caller validates against a fixed vocabulary.
+     */
+    List<String> keywords(String name) {
+        return entries(name, true);
+    }
+
+    private List<String> entries(String name, boolean commaSeparated) {
         Object value = values.get(name);
         List<String> result = new ArrayList<>();
         if (value == null) {
@@ -113,14 +126,14 @@ final class Params {
         if (value instanceof Iterable<?> iterable) {
             entries = iterable;
         } else if (value instanceof Map || value instanceof byte[] || value instanceof Boolean) {
-            throw new KeycloakAdminException(operation + ": parameter '" + name
-                    + "' must be a list, a JSON array text or a comma-separated text");
+            throw new KeycloakAdminException(
+                    operation + ": parameter '" + name + "' must be a list, a JSON array text or a text");
         } else {
             String text = value.toString().trim();
             if (text.startsWith("[")) {
                 entries = readArray(name, text);
             } else {
-                entries = List.of(text.split(","));
+                entries = commaSeparated ? List.of(text.split(",")) : List.of(text);
             }
         }
         for (Object element : entries) {

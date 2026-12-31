@@ -3,7 +3,7 @@
 
 id: keycloak-admin
 kind: connector
-title: "Keycloak Admin"
+title: "Keycloak Admin connector"
 shortDescription: "Creates, updates, disables, deletes and finds Keycloak users, manages their group memberships and realm and client roles, sends required-action emails and logs out their sessions through the Keycloak Admin REST API from BPMN service tasks."
 icon: "🔌"
 buildSystem: maven

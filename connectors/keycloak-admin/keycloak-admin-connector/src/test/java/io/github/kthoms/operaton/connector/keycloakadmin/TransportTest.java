@@ -263,4 +263,85 @@ class TransportTest {
                 .hasMessageContaining("failed with HTTP 302");
         assertThat(stub.requests).hasSize(1);
     }
+
+    @Test
+    void theTokenIsRequestedFromTheAuthRealmAndTheApiCalledInTheManagedRealm() {
+        KeycloakAdminConnectionConfig config = config();
+        config.setRealm("staff");
+        config.setAuthRealm("master");
+        stub.then(200, USER_JSON);
+
+        assertThat(find(config)).containsEntry("userId", "u-1");
+
+        assertThat(stub.tokenPaths).containsExactly("/realms/master/protocol/openid-connect/token");
+        assertThat(stub.requests)
+                .singleElement()
+                .satisfies(request -> assertThat(request).startsWith("GET /admin/realms/staff/users?username=ada"));
+    }
+
+    @Test
+    void withoutAnAuthRealmTheTokenComesFromTheManagedRealm() {
+        stub.then(200, USER_JSON);
+
+        find(config());
+
+        assertThat(stub.tokenPaths).containsExactly("/realms/acme/protocol/openid-connect/token");
+    }
+
+    @Test
+    void aDotSegmentIsRefusedBeforeAnyRequestAndAnEncodedOneIsHarmless() {
+        for (String dots : List.of(".", "..")) {
+            assertThatThrownBy(() ->
+                            KeycloakAdminAction.USER_DELETE.execute(registry(config()), Map.of("userId", dots), true))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessage("keycloak-admin-user-delete: 'userId' must be 1 to 255 characters without control"
+                            + " characters, and not '.' or '..'");
+            assertThatThrownBy(() -> KeycloakAdminAction.USER_GROUPS_ADD.execute(
+                            registry(config()),
+                            Map.of("userId", "u-1", "groups", "/departments/" + dots + "/admins"),
+                            true))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining("'groups' must be 1 to 255 characters");
+            assertThatThrownBy(() -> KeycloakAdminAction.USER_REALM_ROLES_ADD.execute(
+                            registry(config()), Map.of("userId", "u-1", "roles", List.of("employee", dots)), true))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining("'roles' must be 1 to 255 characters");
+            assertThatThrownBy(() -> KeycloakAdminAction.USER_CLIENT_ROLES_ADD.execute(
+                            registry(config()), Map.of("userId", "u-1", "client", dots, "roles", "viewer"), true))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining("'client' must be 1 to 255 characters");
+        }
+
+        assertThat(stub.requests).isEmpty();
+        assertThat(stub.tokenPaths).isEmpty();
+    }
+
+    @Test
+    void aGroupListIsCheckedAsAWholeBeforeTheFirstLookup() {
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_GROUPS_ADD.execute(
+                        registry(config()),
+                        Map.of(
+                                "userId",
+                                "u-1",
+                                "groups",
+                                List.of("/departments/engineering", "/departments/../admins")),
+                        true))
+                .isInstanceOf(KeycloakAdminException.class);
+
+        assertThat(stub.requests).isEmpty();
+    }
+
+    @Test
+    void aGroupPathIsSentAsEncodedSegments() {
+        stub.then(200, "{\"id\":\"g-1\"}").then(204, null);
+
+        KeycloakAdminAction.USER_GROUPS_ADD.execute(
+                registry(config()), Map.of("userId", "u-1", "groups", "/depart ments/a,b"), true);
+
+        assertThat(stub.requests)
+                .containsExactly(
+                        "GET /admin/realms/acme/group-by-path/depart%20ments/a%2Cb",
+                        "PUT /admin/realms/acme/users/u-1/groups/g-1");
+    }
 }

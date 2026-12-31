@@ -46,6 +46,7 @@
     {
       "clientId": "operaton-provisioning",
       "name": "Operaton user provisioning",
+      "description": "Demo only: the secret below is a throw-away value of this example, never a real one",
       "enabled": true,
       "publicClient": false,
       "secret": "example-provisioning-secret",

@@ -59,7 +59,12 @@
         <operaton:connector>
           <operaton:inputOutput>
             <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
-            <operaton:inputParameter name="roles">employee,auditor</operaton:inputParameter>
+            <operaton:inputParameter name="roles">
+              <operaton:list>
+                <operaton:value>employee</operaton:value>
+                <operaton:value>auditor</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
             <operaton:outputParameter name="realmRoleCount">${roleCount}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>keycloak-admin-user-realm-roles-add</operaton:connectorId>
@@ -73,7 +78,12 @@
           <operaton:inputOutput>
             <operaton:inputParameter name="userId">${userId}</operaton:inputParameter>
             <operaton:inputParameter name="client">hr-portal</operaton:inputParameter>
-            <operaton:inputParameter name="roles">viewer,editor</operaton:inputParameter>
+            <operaton:inputParameter name="roles">
+              <operaton:list>
+                <operaton:value>viewer</operaton:value>
+                <operaton:value>editor</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
             <operaton:outputParameter name="clientRoleCount">${roleCount}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>keycloak-admin-user-client-roles-add</operaton:connectorId>

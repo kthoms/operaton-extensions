@@ -234,8 +234,12 @@ class KeycloakAdminActionTest {
     void addsAndRemovesGroupsByPathAndById() {
         String id = createAda();
 
-        Map<String, Object> added =
-                run(KeycloakAdminAction.USER_GROUPS_ADD, "userId", id, "groups", "/employees/engineering,/contractors");
+        Map<String, Object> added = run(
+                KeycloakAdminAction.USER_GROUPS_ADD,
+                "userId",
+                id,
+                "groups",
+                List.of("/employees/engineering", "/contractors"));
         assertThat(added).containsEntry("userId", id).containsEntry("groupCount", 2);
         assertThat(KeycloakServer.groupPaths(id)).containsExactly("/contractors", "/employees/engineering");
 
@@ -269,7 +273,7 @@ class KeycloakAdminActionTest {
     void assignsAndRemovesRealmRoles() {
         String id = createAda();
 
-        assertThat(run(KeycloakAdminAction.USER_REALM_ROLES_ADD, "userId", id, "roles", "employee, auditor"))
+        assertThat(run(KeycloakAdminAction.USER_REALM_ROLES_ADD, "userId", id, "roles", List.of("employee", "auditor")))
                 .containsEntry("roleCount", 2);
         assertThat(KeycloakServer.realmRoles(id)).contains("auditor", "employee");
 
@@ -454,5 +458,344 @@ class KeycloakAdminActionTest {
                 .hasMessage("keycloak-admin-user-logout: give exactly one of 'userId' and 'username'");
         assertThatThrownBy(() -> run(KeycloakAdminAction.USER_LOGOUT, "userId", "x", "username", "y"))
                 .hasMessage("keycloak-admin-user-logout: give exactly one of 'userId' and 'username'");
+    }
+
+    // --- hostile input (SEC-4): values never change the structure of a URL ----------------------------
+
+    private static final List<String> HOSTILE = List.of("a/../b", "x?exact=false&max=100", "%2e%2e", "ö&=");
+
+    private static void assertNotFound(Runnable call) {
+        assertThatThrownBy(call::run)
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .satisfies(e ->
+                        assertThat(((KeycloakAdminApiException) e).getStatus()).isEqualTo(404));
+    }
+
+    @Test
+    void hostileValuesAreOnlyEverNames() {
+        String bystander = KeycloakServer.createUser("grace", "grace@example.org", "grace-password");
+        String id = createAda();
+        Map<String, Object> graceBefore = KeycloakServer.user("grace");
+        Map<String, Object> adaBefore = KeycloakServer.user(USER);
+
+        for (String hostile : HOSTILE) {
+            // a hostile user name finds nobody and selects nobody
+            assertThat(run(KeycloakAdminAction.USER_FIND, "username", hostile))
+                    .containsExactly(Map.entry("found", false));
+            assertThat(run(KeycloakAdminAction.USER_FIND, "email", hostile)).containsExactly(Map.entry("found", false));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_DELETE, "username", hostile));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_DISABLE, "username", hostile));
+            // a hostile user id is an unknown user
+            assertNotFound(() -> run(KeycloakAdminAction.USER_DELETE, "userId", hostile));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_DISABLE, "userId", hostile));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_LOGOUT, "userId", hostile));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_UPDATE, "userId", hostile, "firstName", "x"));
+            // a hostile group id, role name and client
+            assertNotFound(() -> run(KeycloakAdminAction.USER_GROUPS_ADD, "userId", bystander, "groups", hostile));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_GROUPS_REMOVE, "userId", bystander, "groups", hostile));
+            assertNotFound(() -> run(KeycloakAdminAction.USER_REALM_ROLES_ADD, "userId", bystander, "roles", hostile));
+            assertNotFound(
+                    () -> run(KeycloakAdminAction.USER_REALM_ROLES_REMOVE, "userId", bystander, "roles", hostile));
+            assertNotFound(() -> run(
+                    KeycloakAdminAction.USER_CLIENT_ROLES_ADD,
+                    "userId",
+                    bystander,
+                    "client",
+                    hostile,
+                    "roles",
+                    "viewer"));
+            assertNotFound(() -> run(
+                    KeycloakAdminAction.USER_CLIENT_ROLES_ADD,
+                    "userId",
+                    bystander,
+                    "client",
+                    "hr-portal",
+                    "roles",
+                    hostile));
+            // as a group path: a segment of a path, or refused when it is a dot segment
+            assertThatThrownBy(() ->
+                            run(KeycloakAdminAction.USER_GROUPS_ADD, "userId", bystander, "groups", "/" + hostile))
+                    .isInstanceOfAny(KeycloakAdminApiException.class, KeycloakAdminException.class);
+        }
+
+        assertThat(KeycloakServer.user("grace")).isEqualTo(graceBefore);
+        assertThat(KeycloakServer.user(USER)).isEqualTo(adaBefore);
+        assertThat(KeycloakServer.groupPaths(bystander)).isEmpty();
+        assertThat(KeycloakServer.groupPaths(id)).isEmpty();
+        assertThat(KeycloakServer.realmRoles(bystander)).doesNotContain("employee", "auditor");
+    }
+
+    @Test
+    void aGroupPathWithADotSegmentIsRefusedBeforeAnyRequest() {
+        String id = createAda();
+        KeycloakAdminRegistry fresh = new KeycloakAdminRegistry(Map.of("staff", KeycloakServer.connection()), null);
+        KeycloakAdminClient client = fresh.connection(null);
+
+        for (String path :
+                List.of("/employees/../contractors", "/employees/./engineering", "/..", "/employees/engineering/..")) {
+            assertThatThrownBy(() -> KeycloakAdminAction.USER_GROUPS_ADD.execute(
+                            fresh, Map.of("userId", id, "groups", path), true))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageContaining("'groups' must be 1 to 255 characters");
+        }
+
+        assertThat(client.tokenRequests()).isZero(); // no request reached Keycloak, not even the token request
+        assertThat(KeycloakServer.groupPaths(id)).isEmpty();
+    }
+
+    @Test
+    void dotSegmentsAsIdsRoleNamesAndClientsAreRefusedBeforeAnyRequestAndNothingChanges() {
+        String bystander = KeycloakServer.createUser("grace", "grace@example.org", "grace-password");
+        String id = createAda();
+        Map<String, Object> graceBefore = KeycloakServer.user("grace");
+        KeycloakAdminRegistry fresh = new KeycloakAdminRegistry(Map.of("staff", KeycloakServer.connection()), null);
+        KeycloakAdminClient client = fresh.connection(null);
+
+        for (String dots : List.of(".", "..")) {
+            // groups-remove with userId ".." would be DELETE /groups/{groupId}, delete would delete the realm
+            for (KeycloakAdminAction action : KeycloakAdminAction.values()) {
+                Map<String, Object> parameters = new HashMap<>();
+                parameters.put("userId", dots);
+                parameters.put("groups", "/employees/engineering");
+                parameters.put("roles", "employee");
+                parameters.put("client", "hr-portal");
+                parameters.put("actions", "UPDATE_PASSWORD");
+                if (action == KeycloakAdminAction.USER_CREATE || action == KeycloakAdminAction.USER_FIND) {
+                    continue; // they take no user id
+                }
+                assertThatThrownBy(() -> action.execute(fresh, parameters, false))
+                        .as(action.id())
+                        .isInstanceOf(KeycloakAdminException.class)
+                        .isNotInstanceOf(KeycloakAdminApiException.class)
+                        .hasMessageContaining("'userId' must be 1 to 255 characters");
+            }
+            assertThatThrownBy(() -> run(KeycloakAdminAction.USER_REALM_ROLES_ADD, "userId", id, "roles", dots))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class);
+            assertThatThrownBy(() -> run(
+                            KeycloakAdminAction.USER_CLIENT_ROLES_ADD,
+                            "userId",
+                            id,
+                            "client",
+                            "hr-portal",
+                            "roles",
+                            List.of("viewer", dots)))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class);
+            assertThatThrownBy(() -> run(
+                            KeycloakAdminAction.USER_CLIENT_ROLES_ADD, "userId", id, "client", dots, "roles", "viewer"))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class);
+        }
+
+        assertThat(client.tokenRequests()).isZero();
+        assertThat(KeycloakServer.user("grace")).isEqualTo(graceBefore);
+        assertThat(KeycloakServer.user(USER)).isNotNull();
+        assertThat(KeycloakServer.groupPaths(bystander)).isEmpty();
+        assertThat(KeycloakServer.clientRoles(id, "hr-portal")).isEmpty();
+        // the realm still answers: a ".." that had been resolved as a dot segment would have deleted it
+        assertThat(run(KeycloakAdminAction.USER_FIND, "username", USER)).containsEntry("found", true);
+    }
+
+    // --- commas are part of a name (SEC-1) ------------------------------------------------------------
+
+    @Test
+    void aCommaInAGroupOrRoleTextNeverAddsAnEntry() {
+        String id = createAda();
+
+        // one text is one name: "/employees/engineering,/contractors" is no group, so nothing is added
+        assertThatThrownBy(() -> run(
+                        KeycloakAdminAction.USER_GROUPS_ADD,
+                        "userId",
+                        id,
+                        "groups",
+                        "/employees/engineering,/contractors"))
+                .isInstanceOf(KeycloakAdminApiException.class);
+        assertThatThrownBy(() ->
+                        run(KeycloakAdminAction.USER_GROUPS_ADD, "userId", id, "groups", "/employees,/contractors"))
+                .isInstanceOf(KeycloakAdminApiException.class);
+        assertThatThrownBy(
+                        () -> run(KeycloakAdminAction.USER_REALM_ROLES_ADD, "userId", id, "roles", "employee,auditor"))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessageContaining("GET /roles/{name}");
+        assertThatThrownBy(() -> run(
+                        KeycloakAdminAction.USER_CLIENT_ROLES_ADD,
+                        "userId",
+                        id,
+                        "client",
+                        "hr-portal",
+                        "roles",
+                        "viewer,editor"))
+                .isInstanceOf(KeycloakAdminApiException.class);
+
+        assertThat(KeycloakServer.groupPaths(id)).isEmpty();
+        assertThat(KeycloakServer.realmRoles(id)).doesNotContain("employee", "auditor");
+        assertThat(KeycloakServer.clientRoles(id, "hr-portal")).isEmpty();
+    }
+
+    @Test
+    void aListOrAJsonArrayAddsSeveralEntries() {
+        String id = createAda();
+
+        run(
+                KeycloakAdminAction.USER_GROUPS_ADD,
+                "userId",
+                id,
+                "groups",
+                "[\"/employees/engineering\", \"/contractors\"]");
+
+        assertThat(KeycloakServer.groupPaths(id)).containsExactly("/contractors", "/employees/engineering");
+    }
+
+    // --- connection policy: allowed-roles, allowed-group-paths, allow-email-verified ---------------
+
+    private static KeycloakAdminRegistry registryOf(KeycloakAdminConnectionConfig config) {
+        return new KeycloakAdminRegistry(Map.of("policy", config), null);
+    }
+
+    @Test
+    void onlyAllowedRolesCanBeAddedOrRemoved() {
+        String id = createAda();
+        KeycloakAdminConnectionConfig config = KeycloakServer.connection();
+        config.setAllowedRoles(List.of("employee", "viewer"));
+        KeycloakAdminRegistry restricted = registryOf(config);
+        KeycloakAdminClient client = restricted.connection(null);
+
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_REALM_ROLES_ADD.execute(
+                        restricted, Map.of("userId", id, "roles", List.of("employee", "auditor")), true))
+                .isInstanceOf(KeycloakAdminException.class)
+                .isNotInstanceOf(KeycloakAdminApiException.class)
+                .hasMessage("keycloak-admin-user-realm-roles-add: a role in parameter 'roles' is not in the"
+                        + " connection's allowed-roles");
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_CLIENT_ROLES_REMOVE.execute(
+                        restricted, Map.of("userId", id, "client", "hr-portal", "roles", "editor"), true))
+                .hasMessageContaining("allowed-roles");
+        assertThat(client.tokenRequests()).isZero();
+
+        KeycloakAdminAction.USER_REALM_ROLES_ADD.execute(restricted, Map.of("userId", id, "roles", "employee"), true);
+        KeycloakAdminAction.USER_CLIENT_ROLES_ADD.execute(
+                restricted, Map.of("userId", id, "client", "hr-portal", "roles", "viewer"), true);
+        assertThat(KeycloakServer.realmRoles(id)).contains("employee").doesNotContain("auditor");
+        assertThat(KeycloakServer.clientRoles(id, "hr-portal")).containsExactly("viewer");
+    }
+
+    @Test
+    void onlyAllowedGroupPathsCanBeUsedAndIdsAreRefusedWhileTheListIsSet() {
+        String id = createAda();
+        String contractorsId = groupId("/contractors");
+        KeycloakAdminConnectionConfig config = KeycloakServer.connection();
+        config.setAllowedGroupPaths(List.of("/contractors"));
+        KeycloakAdminRegistry restricted = registryOf(config);
+        KeycloakAdminClient client = restricted.connection(null);
+
+        for (Object groups : List.of(
+                "/employees/engineering",
+                "/employees/engineering,/contractors",
+                List.of("/contractors", "/employees"),
+                List.of(contractorsId))) {
+            assertThatThrownBy(() -> KeycloakAdminAction.USER_GROUPS_ADD.execute(
+                            restricted, Map.of("userId", id, "groups", groups), true))
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageContaining("allowed-group-paths");
+        }
+        assertThat(client.tokenRequests()).isZero();
+
+        KeycloakAdminAction.USER_GROUPS_ADD.execute(restricted, Map.of("userId", id, "groups", "/contractors"), true);
+        assertThat(KeycloakServer.groupPaths(id)).containsExactly("/contractors");
+    }
+
+    @Test
+    void emailVerifiedTrueNeedsTheConnectionToAllowIt() {
+        KeycloakAdminConnectionConfig config = KeycloakServer.connection();
+        config.setAllowEmailVerified(false);
+        KeycloakAdminRegistry strict = registryOf(config);
+
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_CREATE.execute(
+                        strict, Map.of("username", USER, "emailVerified", "true"), true))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("allow-email-verified");
+        assertThat(KeycloakServer.user(USER)).isNull();
+
+        KeycloakAdminAction.USER_CREATE.execute(strict, Map.of("username", USER, "emailVerified", false), true);
+        KeycloakAdminAction.USER_CREATE.execute(strict, Map.of("username", "grace"), true);
+        assertThat(KeycloakServer.user(USER)).containsEntry("emailVerified", false);
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(
+                        strict, Map.of("username", USER, "emailVerified", true), true))
+                .hasMessageContaining("allow-email-verified");
+        assertThat(KeycloakServer.user(USER)).containsEntry("emailVerified", false);
+        // clearing the flag is never refused
+        KeycloakAdminAction.USER_UPDATE.execute(strict, Map.of("username", USER, "emailVerified", false), true);
+    }
+
+    @Test
+    void theActionsEmailLifespanIsCappedAtSevenDays() {
+        String id = createAda();
+
+        assertThatThrownBy(() -> run(
+                        KeycloakAdminAction.USER_EXECUTE_ACTIONS_EMAIL,
+                        "userId",
+                        id,
+                        "actions",
+                        "UPDATE_PASSWORD",
+                        "lifespan",
+                        604_801))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessage("keycloak-admin-user-execute-actions-email: parameter 'lifespan' must be between 1 and"
+                        + " 604800");
+        assertThat(run(
+                        KeycloakAdminAction.USER_EXECUTE_ACTIONS_EMAIL,
+                        "userId",
+                        id,
+                        "actions",
+                        "UPDATE_PASSWORD",
+                        "lifespan",
+                        604_800))
+                .containsEntry("userId", id);
+    }
+
+    // --- update: empty text clears, null leaves unchanged (TEST-9) ------------------------------------
+
+    @Test
+    void anEmptyTextClearsAFieldAndNullLeavesItUnchanged() {
+        String id = createAda();
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("userId", id);
+        parameters.put("firstName", ""); // clears
+        parameters.put("lastName", null); // leaves "Lovelace"
+        // "email" is absent: leaves "ada@example.org"
+        parameters.put("enabled", false);
+
+        KeycloakAdminAction.USER_UPDATE.execute(registry, parameters, true);
+
+        Map<String, Object> user = KeycloakServer.user(USER);
+        assertThat(String.valueOf(user.getOrDefault("firstName", ""))).isEmpty();
+        assertThat(user)
+                .containsEntry("lastName", "Lovelace")
+                .containsEntry("email", "ada@example.org")
+                .containsEntry("enabled", false);
+
+        parameters.clear();
+        parameters.put("userId", id);
+        parameters.put("firstName", null);
+        parameters.put("lastName", "   "); // blank is empty: clears
+        KeycloakAdminAction.USER_UPDATE.execute(registry, parameters, true);
+
+        user = KeycloakServer.user(USER);
+        assertThat(String.valueOf(user.getOrDefault("lastName", ""))).isEmpty();
+        assertThat(user).containsEntry("email", "ada@example.org");
+    }
+
+    @Test
+    void anUpdateWithOnlyNullsHasNothingToUpdate() {
+        String id = createAda();
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("userId", id);
+        parameters.put("firstName", null);
+        parameters.put("email", null);
+
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(registry, parameters, true))
+                .hasMessageStartingWith("keycloak-admin-user-update: nothing to update");
     }
 }

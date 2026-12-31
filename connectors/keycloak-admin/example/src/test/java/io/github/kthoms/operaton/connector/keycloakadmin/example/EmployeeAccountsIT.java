@@ -78,6 +78,8 @@ class EmployeeAccountsIT {
     @DynamicPropertySource
     static void keycloakUrl(DynamicPropertyRegistry registry) {
         registry.add("KEYCLOAK_URL", EmployeeAccountsIT::keycloakUrl);
+        // the throw-away secret of keycloak/acme-realm.json: application.yaml has no default for it
+        registry.add("KEYCLOAK_CLIENT_SECRET", () -> "example-provisioning-secret");
     }
 
     private static String keycloakUrl() {
@@ -180,6 +182,33 @@ class EmployeeAccountsIT {
         awaitEnd(again, "alreadyProvisioned");
 
         assertThat(list(admin("/users?exact=true&username=kay"))).isEmpty();
+    }
+
+    @Test
+    void aDepartmentFromProcessDataCannotAddAnotherGroup() {
+        // "engineering,/departments/finance" must not become two groups, and finance is not the department
+        ProcessInstance hostile = runtimeService.startProcessInstanceByKey(
+                "employee-onboarding",
+                Map.of(
+                        "username", "mallory",
+                        "email", "mallory@acme.example",
+                        "firstName", "Mallory",
+                        "lastName", "Mallet",
+                        "department", "engineering,/departments/finance",
+                        "employeeNumber", "E-6666"));
+
+        await().atMost(Duration.ofSeconds(120))
+                .untilAsserted(() -> assertThat(runtimeService
+                                .createIncidentQuery()
+                                .processInstanceId(hostile.getId())
+                                .list())
+                        .singleElement()
+                        .satisfies(incident -> assertThat(incident.getIncidentMessage())
+                                .contains("allowed-group-paths")
+                                .doesNotContain("mallory")));
+
+        String id = (String) user("mallory").get("id");
+        assertThat(names(admin("/users/" + id + "/groups"), "path")).isEmpty();
     }
 
     // --- Keycloak and Mailpit as their administrator ---------------------------------------------

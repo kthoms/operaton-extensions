@@ -22,8 +22,18 @@ operaton:
             server-url: ${KEYCLOAK_URL:http://localhost:8180}
             realm: acme
             client-id: operaton-provisioning
-            # the demo secret of keycloak/acme-realm.json; a real installation reads it from its secret store
-            client-secret: ${KEYCLOAK_CLIENT_SECRET:example-provisioning-secret}
+            # no default: the application does not start without KEYCLOAK_CLIENT_SECRET (README: Run it);
+            # a real installation reads it from its secret store
+            client-secret: ${KEYCLOAK_CLIENT_SECRET}
+            # what a process may reach with this account, checked before every call: the group names are built
+            # from the start variable "department", so only these groups, and only these roles, can be granted
+            allowed-group-paths:
+              - /departments/engineering
+              - /departments/sales
+              - /departments/finance
+            allowed-roles:
+              - employee
+              - reader
 
 # The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
 # Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.

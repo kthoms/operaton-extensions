@@ -45,6 +45,10 @@ class KeycloakAdminAutoConfigurationTest {
                         P + "connections.hr.retry-delay=PT1S",
                         P + "connections.hr.max-retry-wait=PT30S",
                         P + "connections.hr.max-call-duration=PT1M",
+                        P + "connections.hr.allowed-roles=employee,reader",
+                        P + "connections.hr.allowed-group-paths[0]=/departments/engineering",
+                        P + "connections.hr.allowed-group-paths[1]=/departments/sales",
+                        P + "connections.hr.allow-email-verified=true",
                         P + "connections.lab.server-url=http://keycloak.lab:8080",
                         P + "connections.lab.allow-insecure-http=true",
                         P + "connections.lab.realm=lab",
@@ -76,6 +80,10 @@ class KeycloakAdminAutoConfigurationTest {
                     assertThat(hr.getRetryDelay()).isEqualTo(Duration.ofSeconds(1));
                     assertThat(hr.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(30));
                     assertThat(hr.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(1));
+                    assertThat(hr.getAllowedRoles()).containsExactly("employee", "reader");
+                    assertThat(hr.getAllowedGroupPaths())
+                            .containsExactly("/departments/engineering", "/departments/sales");
+                    assertThat(hr.isAllowEmailVerified()).isTrue();
                     assertThat(context.getBean(KeycloakAdminProperties.class)
                                     .getConnections()
                                     .get("lab")
