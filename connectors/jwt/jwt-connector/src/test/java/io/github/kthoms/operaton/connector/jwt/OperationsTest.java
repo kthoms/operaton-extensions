@@ -25,6 +25,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.RSAEncrypter;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jwt.EncryptedJWT;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
@@ -323,6 +324,37 @@ class OperationsTest {
                 () -> run("verify", "key", "rsa-public", "jwt", forgedDer.serialize()),
                 "algorithm-not-allowed",
                 "[RS256]");
+    }
+
+    @Test
+    void anRsaAlgorithmAgainstAnEcKeyIsRejected() throws Exception {
+        SignedJWT rs = new SignedJWT(
+                new JWSHeader(JWSAlgorithm.RS256),
+                new JWTClaimsSet.Builder()
+                        .expirationTime(Date.from(NOW.plusSeconds(60)))
+                        .build());
+        rs.sign(new RSASSASigner(RSA.getPrivate()));
+        assertRejected(() -> run("verify", "key", "ec", "jwt", rs.serialize()), "algorithm-not-allowed", "[ES256]");
+    }
+
+    @Test
+    void aKeyEmbeddedInTheTokenHeaderIsIgnored() throws Exception {
+        // the attacker signs with their own key and puts its public half into the jwk header (RFC 7515 4.1.3)
+        JWK own = TestKeys.rsaJwk(TestKeys.RSA_OTHER, null, true);
+        SignedJWT forged = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.RS256)
+                        .jwk(own.toPublicJWK())
+                        .jwkURL(java.net.URI.create("https://attacker.example/jwks.json"))
+                        .build(),
+                new JWTClaimsSet.Builder()
+                        .subject("admin")
+                        .expirationTime(Date.from(NOW.plusSeconds(60)))
+                        .build());
+        forged.sign(new RSASSASigner(TestKeys.RSA_OTHER.getPrivate()));
+        assertRejected(
+                () -> run("verify", "key", "rsa-public", "jwt", forged.serialize()),
+                "bad-signature",
+                "does not verify with key 'rsa-public'");
     }
 
     @Test

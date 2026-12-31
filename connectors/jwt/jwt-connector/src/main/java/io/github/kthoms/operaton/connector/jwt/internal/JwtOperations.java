@@ -460,7 +460,15 @@ public final class JwtOperations {
                 skipped.add(label + " cannot be used: " + e.getMessage());
                 continue;
             }
-            String reason = Algorithms.incompatibility(alg, KeyFacts.of(publicKey), Set.of());
+            KeyFacts facts;
+            try {
+                facts = KeyFacts.of(publicKey);
+            } catch (IllegalArgumentException e) {
+                // a key type or curve the connector does not support: skipped like any other unusable key
+                skipped.add(label + " cannot be used: " + e.getMessage());
+                continue;
+            }
+            String reason = Algorithms.incompatibility(alg, facts, Set.of());
             if (reason != null) {
                 if (kid != null) {
                     skipped.add(label + ": " + reason);

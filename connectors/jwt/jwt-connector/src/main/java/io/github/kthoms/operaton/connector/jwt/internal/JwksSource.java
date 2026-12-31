@@ -150,7 +150,8 @@ final class JwksSource {
             return set;
         } catch (RuntimeException | Error e) {
             synchronized (this) {
-                failureMessage = e.getMessage();
+                failureMessage =
+                        e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 failedAt = clock.instant();
                 inflight = null;
             }
@@ -176,7 +177,11 @@ final class JwksSource {
                 throw error;
             }
             // a fresh exception: the leader's instance belongs to the leader's thread
-            throw new JwtConnectorException(cause.getMessage(), cause);
+            throw new JwtConnectorException(
+                    cause.getMessage() != null
+                            ? cause.getMessage()
+                            : cause.getClass().getSimpleName(),
+                    cause);
         }
     }
 
