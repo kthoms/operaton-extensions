@@ -26,8 +26,9 @@ import org.operaton.connect.spi.ConnectorRequestInterceptor;
  * {@code META-INF/services} (see {@link BarcodeEncodeConnectorProvider} and {@link BarcodeDecodeConnectorProvider}); the
  * engine's connect plugin creates one shared instance of each, so this class is thread-safe. It uses a default
  * {@link BarcodeService} (the default limits, created on first use) until the {@code BarcodePlugin} or the Spring Boot
- * starter sets the configured one with {@link #setService(BarcodeService, int)}; the plugin takes it back when it is
- * closed. A decoded text over the string-variable-limit is refused unless the call names a {@code textVariable}, see
+ * starter sets the configured one with {@link #setService(BarcodeService, int)}; the default service is closed when the
+ * last call that runs on it has ended. The plugin takes the configured service back when it is closed, and from then
+ * on every call fails with an explanation (it never falls back to the default limits). A decoded text over the string-variable-limit is refused unless the call names a {@code textVariable}, see
  * {@link BarcodeAction.Surface#CONNECTOR}.
  */
 public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeResponse> {
@@ -40,13 +41,22 @@ public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeR
 
     private final BarcodeAction.Operation operation;
 
-    /** The configured service, or {@code null} until one is set (then the defaults are used). */
-    private volatile BarcodeService service;
+    /** The configured service, or {@code null} until one is set or after it was taken back. */
+    private BarcodeService service;
 
-    private volatile int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
-    /** The service created for the defaults; closed when a configured one replaces it. */
+    /** Whether a configured service was taken back: the connector then fails instead of using defaults. */
+    private boolean cleared;
+
+    /** The service created for the defaults while no configured one was set; retired when one is set. */
     private BarcodeService defaultService;
+
+    /** The calls that run on the default service right now. */
+    private int defaultInFlight;
+
+    /** Whether the default service waits for its last call to end before it is closed. */
+    private boolean defaultRetired;
 
     /** The connector of an operation; its id is {@link #ENCODE_ID} or {@link #DECODE_ID}. */
     public BarcodeConnector(BarcodeAction.Operation operation) {
@@ -60,42 +70,67 @@ public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeR
     }
 
     /**
-     * Sets the service the connector uses and the longest text it lets through as a string variable.
+     * Sets the service the connector uses and the longest text it lets through as a string variable. The default
+     * service, if calls created one, is closed once the calls that run on it have ended.
      *
      * @param stringVariableLimit the longest text a string variable holds, 1 to 4000
      */
-    public void setService(BarcodeService service, int stringVariableLimit) {
+    public synchronized void setService(BarcodeService service, int stringVariableLimit) {
         Objects.requireNonNull(service, "service");
         this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         this.service = service;
-        closeDefaultService();
+        this.cleared = false;
+        if (defaultService != null) {
+            defaultRetired = true;
+            closeDefaultServiceIfIdle();
+        }
     }
 
-    /** Forgets the service if it is the given one, because it was closed; the defaults apply again. */
-    public void clearService(BarcodeService closed) {
+    /**
+     * Takes the service back if it is the given one, because it was closed. The connector then refuses every call
+     * with an explanation until a service is set again: it does not fall back to the default limits, which may be
+     * looser than the configured ones.
+     */
+    public synchronized void clearService(BarcodeService closed) {
         if (service == closed) {
             service = null;
-            stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+            cleared = true;
         }
     }
 
-    private BarcodeService service() {
-        BarcodeService configured = service;
-        if (configured != null) {
-            return configured;
+    /** What one call runs on. */
+    private record Lease(BarcodeService service, int stringVariableLimit, boolean isDefault) {}
+
+    private synchronized Lease acquire() {
+        if (service != null) {
+            return new Lease(service, stringVariableLimit, false);
         }
-        synchronized (this) {
-            if (defaultService == null) {
-                defaultService = new BarcodeService(BarcodeService.Settings.defaults());
-            }
-            return defaultService;
+        if (cleared) {
+            throw new BarcodeConnectorException(
+                    ("The barcode plugin that configured the connector '%s' was closed: the connector does not fall"
+                                    + " back to the default limits; start the engine with the barcode plugin again")
+                            .formatted(getId()));
+        }
+        if (defaultService == null) {
+            defaultService = new BarcodeService(BarcodeService.Settings.defaults());
+            defaultRetired = false;
+        }
+        defaultInFlight++;
+        return new Lease(defaultService, LongText.DEFAULT_STRING_VARIABLE_LIMIT, true);
+    }
+
+    private synchronized void release(Lease lease) {
+        if (lease.isDefault()) {
+            defaultInFlight--;
+            closeDefaultServiceIfIdle();
         }
     }
 
-    private synchronized void closeDefaultService() {
-        if (defaultService != null) {
+    private void closeDefaultServiceIfIdle() {
+        if (defaultRetired && defaultInFlight == 0 && defaultService != null) {
             defaultService.close();
             defaultService = null;
+            defaultRetired = false;
         }
     }
 
@@ -107,9 +142,11 @@ public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeR
     @Override
     public BarcodeResponse execute(BarcodeRequest request) {
         Map<String, Object> parameters = new HashMap<>(request.getRequestParameters());
-        Invocation invocation =
-                new Invocation(service(), operation, stringVariableLimit, parameters, request, requestInterceptors);
+        Lease lease = null;
         try {
+            lease = acquire();
+            Invocation invocation = new Invocation(
+                    lease.service(), operation, lease.stringVariableLimit(), parameters, request, requestInterceptors);
             @SuppressWarnings("unchecked")
             Map<String, Object> outputs = (Map<String, Object>) invocation.proceed();
             return new BarcodeResponse(outputs);
@@ -120,6 +157,10 @@ public class BarcodeConnector extends AbstractConnector<BarcodeRequest, BarcodeR
         } catch (Exception e) {
             throw new ConnectorRequestException(
                     "Connector '%s' failed (%s)".formatted(getId(), e.getClass().getSimpleName()), e);
+        } finally {
+            if (lease != null) {
+                release(lease);
+            }
         }
     }
 

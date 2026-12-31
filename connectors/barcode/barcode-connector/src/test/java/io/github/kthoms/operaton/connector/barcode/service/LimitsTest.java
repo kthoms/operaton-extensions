@@ -145,7 +145,8 @@ class LimitsTest {
                 "UPC_A|036000291453|'content' of UPC_A has a wrong check digit: the last digit must be 2",
                 "UPC_A|0360002914|'content' of UPC_A must be 11 digits, or 12 digits with the check digit",
                 "CODE_128|Größe|'content' has a character at position 2 that CODE_128 cannot encode: only ASCII characters",
-                "CODE_39|Ä1|'content' has a character at position 0 that CODE_39 cannot encode: only ASCII characters"
+                "CODE_39|Ä1|'content' has a character at position 0 that CODE_39 cannot encode: only 0-9, A-Z (upper case), space and - . $ / + %; use CODE_128 for other characters",
+                "CODE_39|PARCEL-4711 de|'content' has a character at position 12 that CODE_39 cannot encode: only 0-9, A-Z (upper case), space and - . $ / + %; use CODE_128 for other characters"
             })
     void contentAFormatCannotEncodeIsRefusedWithoutQuotingIt(String format, String content, String message) {
         try (BarcodeService service = new BarcodeService(BarcodeService.Settings.defaults())) {

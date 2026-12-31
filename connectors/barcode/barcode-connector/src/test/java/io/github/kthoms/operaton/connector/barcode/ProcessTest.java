@@ -181,7 +181,7 @@ class ProcessTest {
 
     @Test
     @Deployment(resources = "bpmn/decode-delegate-subprocess.bpmn")
-    void aDelegateInASubprocessFindsTheProcessVariablesThroughTheScopeChain() {
+    void aDelegateInASubprocessReadsTheInputsItsTaskDeclares() {
         byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
 
         ProcessInstance instance = engine.getRuntimeService()
@@ -195,12 +195,77 @@ class ProcessTest {
                 .processInstanceId(instance.getId())
                 .singleResult()
                 .getExecutionId();
-        // the outputs are local variables of the subprocess scope, visible from the waiting task's execution
-        assertThat(engine.getRuntimeService().getVariable(waiting, "barcodeFound"))
+        // the outputs are mapped out of the task into the subprocess scope, visible from the waiting task's execution
+        assertThat(engine.getRuntimeService().getVariable(waiting, "decodedFound"))
                 .isEqualTo(true);
-        assertThat(engine.getRuntimeService().getVariable(waiting, "barcodeText"))
+        assertThat(engine.getRuntimeService().getVariable(waiting, "decodedText"))
                 .isEqualTo("PARCEL-4711");
-        assertThat(variable(instance, "barcodeText")).isNull();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/decode-delegate-unmapped.bpmn")
+    void aProcessVariableNamedLikeAParameterIsNotPickedUpUnlessTheTaskMapsItIn() {
+        byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
+
+        // 'image' is a process variable and the task declares only 'formats': the delegate must not see 'image'
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "decode-delegate-unmapped",
+                                Variables.putValue(
+                                        "image", Variables.fileValue("scan.png").file(qr))))
+                .hasMessageContaining("Parameter 'image' is required");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/decode-delegate-credential.bpmn")
+    void anInputParameterNamedLikeACredentialFailsTheTaskWithoutQuotingItsValue() {
+        byte[] qr = encode(BarcodeType.QR_CODE, "PARCEL-4711", false);
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "decode-delegate-credential",
+                                Variables.putValue(
+                                        "image", Variables.fileValue("scan.png").file(qr))))
+                .hasMessageContaining("Unknown parameter 'apiKey' for the barcode delegate")
+                .message()
+                .doesNotContain("not-a-parameter");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/decode-delegate-plain.bpmn")
+    void aGs1BarcodeThatCannotBeParsedIsFoundWithAnErrorCodeAndTheJobDoesNotFail() {
+        String secret = "(secret-4711)payload";
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "decode-delegate-plain",
+                        Variables.putValue(
+                                "image", Variables.fileValue("scan.png").file(TestImages.qrWithFnc1(secret))));
+
+        assertThat(variable(instance, "barcodeFound")).isEqualTo(true);
+        assertThat(variable(instance, "barcodeGs1")).isEqualTo(false);
+        assertThat(variable(instance, "barcodeGs1Error")).isEqualTo("GS1_INVALID");
+        assertThat(variable(instance, "barcodeText")).isEqualTo(secret);
+        assertThat(variable(instance, "barcodeGs1Text")).isNull();
+        assertThat(variable(instance, "barcodeGs1Elements")).isNull();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/decode-delegate-plain.bpmn")
+    void code39IsReadAsItIsUnlessExtendedReadingIsAskedFor() {
+        byte[] code39 = PLUGIN.getService()
+                .encode(new BarcodeService.EncodeRequest(
+                        BarcodeType.CODE_39, "A+B", ImageFormat.PNG, 1000, 200, null, null, false))
+                .bytes();
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "decode-delegate-plain",
+                        Variables.putValue(
+                                        "image", Variables.fileValue("scan.png").file(code39))
+                                .putValue("code39Extended", false));
+
+        assertThat(variable(instance, "barcodeText")).isEqualTo("A+B");
     }
 
     @Test

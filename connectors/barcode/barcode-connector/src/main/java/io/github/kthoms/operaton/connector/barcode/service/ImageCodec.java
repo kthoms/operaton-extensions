@@ -9,7 +9,9 @@ import com.google.zxing.LuminanceSource;
 import com.google.zxing.common.BitMatrix;
 import io.github.kthoms.operaton.connector.barcode.BarcodeConnectorException;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
 import java.awt.image.DataBufferByte;
+import java.awt.image.SampleModel;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -18,9 +20,11 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
+import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.ImageWriter;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.spi.ImageReaderWriterSpi;
@@ -36,10 +40,61 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
  */
 final class ImageCodec {
 
+    /**
+     * The decoded image of a decoding may take this many bytes per pixel of {@code max-image-pixels}; the luminance
+     * copy takes one more. The default of {@code max-image-pixels} is thus a budget of 64 MiB for the decoded image.
+     */
+    static final int MAX_BYTES_PER_PIXEL_OF_LIMIT = 4;
+
     private final BarcodeService.Settings settings;
+    private final Predicate<ImageReaderWriterSpi> trustedProvider;
 
     ImageCodec(BarcodeService.Settings settings) {
+        this(settings, ImageCodec::fromJdk);
+    }
+
+    /** A codec that uses the readers of the providers the predicate accepts; for tests. */
+    ImageCodec(BarcodeService.Settings settings, Predicate<ImageReaderWriterSpi> trustedProvider) {
         this.settings = settings;
+        this.trustedProvider = trustedProvider;
+    }
+
+    /**
+     * The reading of one image, so that a call that gave up can stop it: an image reader does not react to an
+     * interrupt, but to {@link ImageReader#abort()}.
+     */
+    static final class Reading {
+        private ImageReader reader;
+        private boolean aborted;
+
+        /** Makes the reading stop as soon as the reader notices, and every later step fail. */
+        synchronized void abort() {
+            aborted = true;
+            if (reader != null) {
+                reader.abort();
+            }
+        }
+
+        synchronized void attach(ImageReader attached) {
+            reader = attached;
+            if (aborted) {
+                attached.abort();
+            }
+        }
+
+        synchronized void detach() {
+            reader = null;
+        }
+
+        synchronized boolean aborted() {
+            return aborted;
+        }
+
+        void checkNotAborted() {
+            if (aborted() || Thread.currentThread().isInterrupted()) {
+                throw new BarcodeConnectorException("The reading of the image was aborted: the operation gave up");
+            }
+        }
     }
 
     /**
@@ -185,12 +240,19 @@ final class ImageCodec {
      *     declares more pixels than {@code max-image-pixels}
      */
     LuminanceSource luminance(byte[] bytes) {
-        BufferedImage image = read(bytes);
+        return luminance(bytes, new Reading());
+    }
+
+    /** As {@link #luminance(byte[])}; the reading can be aborted through the handle. */
+    LuminanceSource luminance(byte[] bytes, Reading reading) {
+        BufferedImage image = read(bytes, reading);
+        reading.checkNotAborted();
         int width = image.getWidth();
         int height = image.getHeight();
         byte[] luminance = new byte[width * height];
         int[] row = new int[width];
         for (int y = 0; y < height; y++) {
+            reading.checkNotAborted();
             image.getRGB(0, y, width, 1, row, 0, width);
             for (int x = 0; x < width; x++) {
                 int argb = row[x];
@@ -208,9 +270,9 @@ final class ImageCodec {
         return new GrayscaleLuminanceSource(width, height, luminance);
     }
 
-    private BufferedImage read(byte[] bytes) {
+    private BufferedImage read(byte[] bytes, Reading reading) {
         try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
-            ImageReader reader = jdkReader(in);
+            ImageReader reader = trustedReader(in);
             if (reader == null) {
                 throw new BarcodeConnectorException(
                         looksLikeSvg(bytes)
@@ -230,7 +292,13 @@ final class ImageCodec {
                             "'image' has %d × %d = %d pixels, more than the limit of %d (max-image-pixels)"
                                     .formatted(width, height, width * height, settings.maxImagePixels()));
                 }
-                return reader.read(0);
+                requireMemoryBudget(reader, width, height);
+                reading.attach(reader);
+                try {
+                    return reader.read(0);
+                } finally {
+                    reading.detach();
+                }
             } finally {
                 reader.dispose();
             }
@@ -243,13 +311,42 @@ final class ImageCodec {
         }
     }
 
+    /**
+     * Refuses an image whose decoded form, in the type the reader decodes to, takes more than
+     * {@value #MAX_BYTES_PER_PIXEL_OF_LIMIT} bytes per pixel of the pixel limit. The type is the first the reader
+     * offers, which is the one {@code read(0)} produces.
+     */
+    private void requireMemoryBudget(ImageReader reader, long width, long height) throws IOException {
+        Iterator<ImageTypeSpecifier> types = reader.getImageTypes(0);
+        if (!types.hasNext()) {
+            throw new BarcodeConnectorException("'image' has no type that can be decoded");
+        }
+        SampleModel model = types.next().getSampleModel();
+        long bytesPerPixel =
+                Math.max(1, (long) model.getNumDataElements() * DataBuffer.getDataTypeSize(model.getDataType()) / 8);
+        long pixels = width * height;
+        long budget = settings.maxImagePixels() * MAX_BYTES_PER_PIXEL_OF_LIMIT;
+        if (pixels * bytesPerPixel > budget) {
+            throw new BarcodeConnectorException(
+                    ("'image' needs %d × %d pixels × %d bytes = %d bytes of memory to decode, more than the budget of %d"
+                                    + " bytes (%d bytes per pixel of max-image-pixels)")
+                            .formatted(
+                                    width,
+                                    height,
+                                    bytesPerPixel,
+                                    pixels * bytesPerPixel,
+                                    budget,
+                                    MAX_BYTES_PER_PIXEL_OF_LIMIT));
+        }
+    }
+
     /** The formats the connector documents; a reader of any other format is not used. */
     private static final Set<String> SUPPORTED_FORMATS = Set.of("png", "jpeg", "gif", "bmp", "tiff", "wbmp");
 
     /** Only the JDK's own image codecs are used, never a reader a library on the classpath registered with ImageIO. */
     private static final String JDK_MODULE = "java.desktop";
 
-    private static boolean fromJdk(ImageReaderWriterSpi provider) {
+    static boolean fromJdk(ImageReaderWriterSpi provider) {
         return provider != null
                 && JDK_MODULE.equals(provider.getClass().getModule().getName());
     }
@@ -264,12 +361,12 @@ final class ImageCodec {
     }
 
     /** The first JDK reader for a supported format that accepts the stream, or {@code null}; others are disposed. */
-    private static ImageReader jdkReader(ImageInputStream in) {
+    private ImageReader trustedReader(ImageInputStream in) {
         Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
         while (readers.hasNext()) {
             ImageReader candidate = readers.next();
             ImageReaderSpi provider = candidate.getOriginatingProvider();
-            if (fromJdk(provider) && supportedFormat(provider.getFormatNames())) {
+            if (trustedProvider.test(provider) && supportedFormat(provider.getFormatNames())) {
                 return candidate;
             }
             candidate.dispose();

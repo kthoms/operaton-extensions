@@ -5,7 +5,7 @@ A goods receipt in a warehouse: when a pallet arrives, the photo of the supplier
 ## What it shows
 
 - `barcode-decode` (`readShippingLabel`) on a file variable (`shippingLabel`), restricted to `CODE_128`, `DATA_MATRIX` and `QR_CODE`, with the GS1 element map stored as the JSON object value `labelElements` (`gs1ElementsVariable`) and the SSCC (`00`) and order number (`400`) mapped into string variables;
-- **not found is a result**: a photo without a barcode, or with a barcode that is not GS1, leaves `sscc` empty and the gateway `ssccKnown` sends the instance to the clerk, no error path needed;
+- **not found is a result**: a photo without a barcode, with a barcode that is not GS1, or with a GS1 symbol whose element string is invalid (`gs1Error` = `GS1_INVALID`, `gs1` = `false`; the job does not fail) leaves `sscc` empty and the gateway `ssccKnown` sends the instance to the clerk, no error path needed;
 - `barcode-encode` (`printPalletLabel`) of a GS1 DataMatrix with the SSCC and the storage bin (`(91)`, a company internal AI), stored as the PNG file variable `palletLabel` (`imageVariable`) named `pallet-<sscc>.png`;
 - limits in `application.yaml` (`operaton.extensions.connector.barcode`): photos up to 8 MB and 12 megapixels, refused before their pixels are decoded;
 - the failure paths: a PDF instead of a photo, or an image over the pixel limit, fails the start with the reason and leaves no instance.

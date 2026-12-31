@@ -79,15 +79,82 @@ class RoundTripTest {
     }
 
     @Test
-    void lowerCaseCode39ContentRoundTripsInExtendedMode() {
+    void code39ContentWithPlusAndPercentRoundTripsExactlyByDefault() {
+        // '+' and '%' are plain Code 39 characters; they must not be taken for the escapes of Extended Code 39
+        for (String content : List.of("A+B", "PRICE $5.00 / 10%", "+A", "%U", "$A /B")) {
+            BarcodeService.EncodedImage image = SERVICE.encode(new BarcodeService.EncodeRequest(
+                    BarcodeType.CODE_39, content, ImageFormat.PNG, 1600, 200, null, null, false));
+
+            BarcodeService.Decoded decoded = SERVICE.decode(image.bytes(), List.of(BarcodeType.CODE_39), false);
+
+            assertThat(decoded.found()).isTrue();
+            assertThat(decoded.type()).isEqualTo(BarcodeType.CODE_39);
+            assertThat(decoded.text()).as(content).isEqualTo(content);
+        }
+    }
+
+    @Test
+    void lowerCaseCode39ContentIsRefusedOnEncoding() {
+        assertThatThrownBy(() -> SERVICE.encode(BarcodeService.EncodeRequest.of(BarcodeType.CODE_39, "Parcel-4711")))
+                .isInstanceOf(BarcodeConnectorException.class)
+                .hasMessageContaining("position 1 that CODE_39 cannot encode: only 0-9, A-Z (upper case)")
+                .hasMessageContaining("use CODE_128");
+    }
+
+    @Test
+    void anExtendedCode39SymbolIsReadAsItIsByDefaultAndAsExtendedOnRequest() {
+        // a symbol written in Extended Code 39 by ZXing's own writer (which the connector's encoder no longer offers):
+        // 'a' is the pair '+A' in the symbol
+        BarcodeService.EncodedImage image = extendedSymbol("Parcel-4711 de");
+
+        BarcodeService.Decoded plain = SERVICE.decode(image.bytes(), List.of(BarcodeType.CODE_39), false);
+        assertThat(plain.text()).isEqualTo("P+A+R+C+E+L-4711 +D+E");
+
+        BarcodeService.Decoded extended = SERVICE.decode(image.bytes(), List.of(BarcodeType.CODE_39), false, true);
+        assertThat(extended.found()).isTrue();
+        assertThat(extended.text()).isEqualTo("Parcel-4711 de");
+    }
+
+    @Test
+    void theExtendedReadingKeepsTheSymbolWhenItIsNoValidExtendedCode39() {
+        // '+1' is no pair of Extended Code 39
         BarcodeService.EncodedImage image = SERVICE.encode(new BarcodeService.EncodeRequest(
-                BarcodeType.CODE_39, "Parcel-4711 de", ImageFormat.PNG, 1600, 200, null, null, false));
+                BarcodeType.CODE_39, "A+1", ImageFormat.PNG, 1600, 200, null, null, false));
+        assertThat(SERVICE.decode(image.bytes(), List.of(BarcodeType.CODE_39), false, true)
+                        .text())
+                .isEqualTo("A+1");
 
-        BarcodeService.Decoded decoded = SERVICE.decode(image.bytes(), List.of(BarcodeType.CODE_39), false);
+        // '+B' is one: the opt-in documents that it reads it as a lower-case b
+        BarcodeService.EncodedImage pair = SERVICE.encode(new BarcodeService.EncodeRequest(
+                BarcodeType.CODE_39, "A+B", ImageFormat.PNG, 1600, 200, null, null, false));
+        assertThat(SERVICE.decode(pair.bytes(), List.of(BarcodeType.CODE_39), false, true)
+                        .text())
+                .isEqualTo("Ab");
+    }
 
-        assertThat(decoded.found()).isTrue();
-        assertThat(decoded.type()).isEqualTo(BarcodeType.CODE_39);
-        assertThat(decoded.text()).isEqualTo("Parcel-4711 de");
+    /** A Code 39 symbol with the lower-case letters in extended mode, as ZXing's writer produces it. */
+    private static BarcodeService.EncodedImage extendedSymbol(String content) {
+        try {
+            com.google.zxing.common.BitMatrix modules = new com.google.zxing.MultiFormatWriter()
+                    .encode(content, BarcodeFormat.CODE_39, 0, 0, java.util.Map.of());
+            java.awt.image.BufferedImage image =
+                    new java.awt.image.BufferedImage(1600, 200, java.awt.image.BufferedImage.TYPE_BYTE_BINARY);
+            java.awt.Graphics2D g = image.createGraphics();
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(0, 0, 1600, 200);
+            g.setColor(java.awt.Color.BLACK);
+            int scale = 1500 / modules.getWidth();
+            int x0 = (1600 - modules.getWidth() * scale) / 2;
+            for (int x = 0; x < modules.getWidth(); x++) {
+                if (modules.get(x, 0)) {
+                    g.fillRect(x0 + x * scale, 20, scale, 160);
+                }
+            }
+            g.dispose();
+            return new BarcodeService.EncodedImage(TestImages.write(image, "png"), ImageFormat.PNG, 1600, 200);
+        } catch (com.google.zxing.WriterException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

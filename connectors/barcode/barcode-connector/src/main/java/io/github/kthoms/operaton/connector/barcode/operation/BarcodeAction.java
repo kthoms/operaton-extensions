@@ -30,9 +30,12 @@ import org.operaton.bpm.engine.impl.context.Context;
  * {@code format}, {@code imageFormat}, {@code width}, {@code height}.
  *
  * <p>{@link Operation#DECODE} parameters: {@value #IMAGE} (required: a file variable, a byte array or a stream);
- * {@value #FORMATS}, {@value #TRY_HARDER}, {@value #TEXT_VARIABLE}, {@value #GS1_ELEMENTS_VARIABLE}. Outputs:
- * {@code found}, and when a barcode was found {@code text}, {@code format}, {@code gs1}, {@code gs1Text} and
- * {@code gs1Elements} (the last two only for a GS1 barcode); every output that does not apply is {@code null}.
+ * {@value #FORMATS}, {@value #TRY_HARDER}, {@value #CODE39_EXTENDED} (read Code 39 as Extended Code 39, default
+ * {@code false}), {@value #TEXT_VARIABLE}, {@value #GS1_ELEMENTS_VARIABLE}. Outputs: {@code found}, and when a
+ * barcode was found {@code text}, {@code format}, {@code gs1}, {@code gs1Text} and {@code gs1Elements} (the last two
+ * only for a GS1 barcode) and {@code gs1Error} ({@code GS1_INVALID} for a barcode that declares GS1 element strings
+ * that cannot be parsed: then {@code found} is {@code true}, {@code gs1} is {@code false} and the job does not fail);
+ * every output that does not apply is {@code null}.
  *
  * <p>{@value #IMAGE_VARIABLE}, {@value #TEXT_VARIABLE} and {@value #GS1_ELEMENTS_VARIABLE} name a process variable of
  * the calling activity's scope that the operation sets through the conversion the delegates apply to their outputs
@@ -56,6 +59,7 @@ public final class BarcodeAction {
     public static final String IMAGE = "image";
     public static final String FORMATS = "formats";
     public static final String TRY_HARDER = "tryHarder";
+    public static final String CODE39_EXTENDED = "code39Extended";
     public static final String TEXT_VARIABLE = "textVariable";
     public static final String GS1_ELEMENTS_VARIABLE = "gs1ElementsVariable";
 
@@ -65,7 +69,7 @@ public final class BarcodeAction {
 
     /** The parameters of {@link Operation#DECODE}. */
     public static final List<String> DECODE_PARAMETERS =
-            List.of(IMAGE, FORMATS, TRY_HARDER, TEXT_VARIABLE, GS1_ELEMENTS_VARIABLE);
+            List.of(IMAGE, FORMATS, TRY_HARDER, CODE39_EXTENDED, TEXT_VARIABLE, GS1_ELEMENTS_VARIABLE);
 
     /** The two operations. */
     public enum Operation {
@@ -183,7 +187,9 @@ public final class BarcodeAction {
             }
         }
         Boolean tryHarder = Values.bool(parameters, TRY_HARDER);
-        BarcodeService.Decoded decoded = service.decode(image, types, tryHarder == null || tryHarder);
+        Boolean code39Extended = Values.bool(parameters, CODE39_EXTENDED);
+        BarcodeService.Decoded decoded =
+                service.decode(image, types, tryHarder == null || tryHarder, code39Extended != null && code39Extended);
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put("found", decoded.found());
         outputs.put("text", decoded.text());
@@ -191,6 +197,7 @@ public final class BarcodeAction {
         outputs.put("gs1", decoded.found() ? decoded.gs1() : null);
         outputs.put("gs1Text", decoded.gs1Text());
         outputs.put("gs1Elements", decoded.gs1Elements());
+        outputs.put("gs1Error", decoded.gs1Error());
         String textVariable = Values.string(parameters, TEXT_VARIABLE);
         String elementsVariable = Values.string(parameters, GS1_ELEMENTS_VARIABLE);
         if (surface == Surface.CONNECTOR) {

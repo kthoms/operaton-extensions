@@ -171,17 +171,15 @@ class PluginConfigurationTest {
             plugin.close();
         }
 
-        // another engine of the JVM that has no plugin must not meet the closed service of this one
-        Object width = connector
-                .createRequest()
-                .with("format", "QR_CODE")
-                .with("content", "1")
-                .with("width", 101)
-                .with("height", 101)
-                .execute()
-                .getResponseParameters()
-                .get("width");
-        assertThat(width).isEqualTo(101);
+        // the connector neither keeps the closed service nor falls back to the default limits: it fails loudly
+        assertThatThrownBy(() -> connector
+                        .createRequest()
+                        .with("format", "QR_CODE")
+                        .with("content", "1")
+                        .with("width", 101)
+                        .with("height", 101)
+                        .execute())
+                .hasMessageContaining("was closed: the connector does not fall back to the default limits");
     }
 
     @Test

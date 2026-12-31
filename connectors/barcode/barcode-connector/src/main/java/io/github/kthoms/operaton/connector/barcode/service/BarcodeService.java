@@ -78,7 +78,10 @@ public final class BarcodeService implements AutoCloseable {
      * @param maxImageHeight the highest image the encoding generates, 1 to {@value #MAX_IMAGE_DIMENSION_LIMIT}
      * @param maxImageBytes the largest image accepted for decoding, in bytes, 1 to {@value #MAX_IMAGE_BYTES_LIMIT}
      * @param maxImagePixels the most pixels (width times height, as the image's header declares them) of an image
-     *     accepted for decoding, 1 to {@value #MAX_IMAGE_PIXELS_LIMIT}
+     *     accepted for decoding, 1 to {@value #MAX_IMAGE_PIXELS_LIMIT}; it is also the memory budget of the decoding:
+     *     the decoded image of the reader's default type may take at most 4
+     *     bytes per pixel of this limit, so an image with wider pixels (16-bit RGBA takes 8 bytes) counts as more pixels
+     *     than it has, and the luminance copy takes one byte per pixel on top
      * @param operationTimeoutMillis the longest an operation may take, waiting for a slot included, in milliseconds
      * @param maxConcurrentOperations the most operations that run at the same time, 1 to
      *     {@value #MAX_CONCURRENT_OPERATIONS_LIMIT}
@@ -116,8 +119,9 @@ public final class BarcodeService implements AutoCloseable {
         public static final int DEFAULT_MAX_CONCURRENT_OPERATIONS = 4;
 
         /**
-         * Largest {@code maxConcurrentOperations}: each running operation holds a thread and up to about 9 bytes per
-         * pixel of its image (a 16-bit RGBA image), and {@link BarcodeService#close()} wakes the waiting callers by
+         * Largest {@code maxConcurrentOperations}: each running operation holds a thread and up to
+         * 4 bytes per pixel of {@code maxImagePixels} for its decoded image
+         * plus one for its luminance copy (see {@link #maxImagePixels()}), and {@link BarcodeService#close()} wakes the waiting callers by
          * releasing {@value #CLOSE_WAKE_PERMITS} permits on top of the configured ones, which must fit into an
          * {@code int}.
          */
@@ -133,8 +137,8 @@ public final class BarcodeService implements AutoCloseable {
         public static final long MAX_IMAGE_BYTES_LIMIT = Integer.MAX_VALUE - 9L;
 
         /**
-         * Largest {@code maxImagePixels}: the decoding holds one byte per pixel besides the decoded image, in a
-         * {@code byte[]}.
+         * Largest {@code maxImagePixels}: the decoding holds 4 bytes per
+         * pixel for the decoded image and one more for the luminance, in a {@code byte[]}: about 500 MB at the limit.
          */
         public static final long MAX_IMAGE_PIXELS_LIMIT = 100_000_000L;
 
@@ -228,6 +232,9 @@ public final class BarcodeService implements AutoCloseable {
      * @param gs1Text the human-readable element strings, for example {@code (01)09501101530003(10)AB-123}; {@code null}
      *     unless {@code gs1}
      * @param gs1Elements application identifier to data, in the order of the barcode; {@code null} unless {@code gs1}
+     * @param gs1Error {@value #GS1_INVALID} when the barcode declares GS1 element strings but its content cannot be
+     *     parsed as such (then {@code gs1} is {@code false}, {@code text} is the symbol's text as read and the other
+     *     GS1 outputs are {@code null}); {@code null} otherwise. The code never carries content of the barcode
      */
     public record Decoded(
             boolean found,
@@ -235,12 +242,27 @@ public final class BarcodeService implements AutoCloseable {
             BarcodeType type,
             boolean gs1,
             String gs1Text,
-            Map<String, String> gs1Elements) {
+            Map<String, String> gs1Elements,
+            String gs1Error) {
+
+        /** A result without a GS1 error. */
+        public Decoded(
+                boolean found,
+                String text,
+                BarcodeType type,
+                boolean gs1,
+                String gs1Text,
+                Map<String, String> gs1Elements) {
+            this(found, text, type, gs1, gs1Text, gs1Elements, null);
+        }
 
         static Decoded notFound() {
             return new Decoded(false, null, null, false, null, null);
         }
     }
+
+    /** The {@code gs1Error} of a barcode that declares GS1 element strings that cannot be parsed. */
+    public static final String GS1_INVALID = "GS1_INVALID";
 
     private final Settings settings;
     private final ImageCodec codec;
@@ -256,8 +278,13 @@ public final class BarcodeService implements AutoCloseable {
 
     /** A service with the given executor of the worker threads; for tests. */
     BarcodeService(Settings settings, ExecutorService executor) {
+        this(settings, executor, new ImageCodec(settings));
+    }
+
+    /** A service with the given executor and image codec; for tests. */
+    BarcodeService(Settings settings, ExecutorService executor, ImageCodec codec) {
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.codec = new ImageCodec(settings);
+        this.codec = Objects.requireNonNull(codec, "codec");
         this.permits = new Semaphore(settings.maxConcurrentOperations());
         this.executor = Objects.requireNonNull(executor, "executor");
     }
@@ -324,11 +351,23 @@ public final class BarcodeService implements AutoCloseable {
      * @param tryHarder whether to spend more time looking (rotated, small or noisy barcodes, as in scanned documents)
      * @return the result; {@link Decoded#found()} is {@code false} when the image has no barcode of the formats, or
      *     none that can be read
-     * @throws BarcodeConnectorException for an empty image, one over the byte or pixel limit, one that is not an image
-     *     in a supported format, a GS1 barcode whose element strings cannot be parsed, or an operation that takes longer
-     *     than the operation timeout
+     * @throws BarcodeConnectorException for an empty image, one over the byte, pixel or memory limit, one that is not
+     *     an image in a supported format, or an operation that takes longer than the operation timeout; a GS1 barcode
+     *     whose element strings cannot be parsed is no failure, see {@link Decoded#gs1Error()}
      */
     public Decoded decode(byte[] image, Collection<BarcodeType> types, boolean tryHarder) {
+        return decode(image, types, tryHarder, false);
+    }
+
+    /**
+     * As {@link #decode(byte[], Collection, boolean)}, with the Code 39 reading chosen.
+     *
+     * @param code39Extended {@code false} reads a Code 39 symbol as it is, character by character; {@code true} reads
+     *     it as Extended Code 39, where the pairs {@code +A} to {@code +Z}, {@code %A} to {@code %E}, {@code $A} to
+     *     {@code $Z} and {@code /A} to {@code /O} stand for lower-case letters and control and punctuation characters
+     *     (a symbol that is no valid extended Code 39 is returned as it is)
+     */
+    public Decoded decode(byte[] image, Collection<BarcodeType> types, boolean tryHarder, boolean code39Extended) {
         requireOpen();
         Objects.requireNonNull(image, "image");
         if (image.length == 0) {
@@ -349,8 +388,9 @@ public final class BarcodeService implements AutoCloseable {
         if (tryHarder) {
             hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
         }
-        return run("decoding", () -> {
-            BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(codec.luminance(image)));
+        ImageCodec.Reading reading = new ImageCodec.Reading();
+        return run("decoding", reading::abort, () -> {
+            BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(codec.luminance(image, reading)));
             Result result;
             try {
                 result = new MultiFormatReader().decode(bitmap, hints);
@@ -361,7 +401,7 @@ public final class BarcodeService implements AutoCloseable {
                         e.getClass().getSimpleName());
                 return Decoded.notFound();
             }
-            if (result.getBarcodeFormat() == BarcodeFormat.CODE_39) {
+            if (code39Extended && result.getBarcodeFormat() == BarcodeFormat.CODE_39) {
                 result = extendedCode39(bitmap, hints, result);
             }
             return decoded(result, wanted);
@@ -369,10 +409,10 @@ public final class BarcodeService implements AutoCloseable {
     }
 
     /**
-     * ZXing reads Code 39 in the standard mode, where a lower-case letter or a control character appears as a pair
-     * ({@code +A} for {@code a}). The encoder writes such content in extended mode, so the symbol is read again in
-     * extended mode to restore it; a symbol that is no valid extended Code 39 (a {@code $}, {@code /}, {@code %} or
-     * {@code +} that is not followed by a letter) keeps the standard reading.
+     * ZXing reads Code 39 in the standard mode by default, which returns exactly the characters of the symbol. On
+     * request the symbol is read again in extended mode, where a pair such as {@code +A} stands for {@code a}; a
+     * symbol that is no valid extended Code 39 (a {@code $}, {@code /}, {@code %} or {@code +} that is not followed by a
+     * letter) keeps the standard reading.
      */
     private static Result extendedCode39(BinaryBitmap bitmap, Map<DecodeHintType, Object> hints, Result standard) {
         try {
@@ -404,8 +444,18 @@ public final class BarcodeService implements AutoCloseable {
         }
         // a GS1 DataMatrix carries its leading FNC1 as a group separator
         String encoded = !text.isEmpty() && text.charAt(0) == Gs1.GS ? text.substring(1) : text;
-        List<Gs1.Element> elements = Gs1.parse(encoded);
-        return new Decoded(true, encoded, type, true, Gs1.humanReadable(elements), Gs1.toMap(elements));
+        List<Gs1.Element> elements;
+        try {
+            // always the encoded form: a text that starts with '(' is data read from an image, not human-readable GS1
+            elements = Gs1.parseDecoded(encoded);
+        } catch (BarcodeConnectorException e) {
+            // the symbol is read: failing the job would repeat on every retry of the engine and end in an incident for
+            // a label that will never parse; the process decides on gs1=false and gs1Error. The message names no
+            // content.
+            LOG.warn("A {} barcode declares GS1 element strings that cannot be parsed: {}", type, e.getMessage());
+            return new Decoded(true, text, type, false, null, null, GS1_INVALID);
+        }
+        return new Decoded(true, encoded, type, true, Gs1.humanReadable(elements), Gs1.toMap(elements), null);
     }
 
     @Override
@@ -511,7 +561,8 @@ public final class BarcodeService implements AutoCloseable {
             return Gs1.encode(elements, Gs1.GS);
         }
         switch (type) {
-            case CODE_128, CODE_39 -> requireAscii(type, content);
+            case CODE_128 -> requireAscii(type, content);
+            case CODE_39 -> requireCode39(content);
             case EAN_13 -> requireDigits(type, content, 12);
             case EAN_8 -> requireDigits(type, content, 7);
             case UPC_A -> requireDigits(type, content, 11);
@@ -531,6 +582,21 @@ public final class BarcodeService implements AutoCloseable {
             }
         }
         return content;
+    }
+
+    /** The characters of the plain Code 39 alphabet. */
+    private static final String CODE_39_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ -.$/+%";
+
+    /** Code 39: the plain alphabet only, so that what is encoded is exactly what a reader returns. */
+    private static void requireCode39(String content) {
+        for (int i = 0; i < content.length(); i++) {
+            if (CODE_39_ALPHABET.indexOf(content.charAt(i)) < 0) {
+                throw new BarcodeConnectorException(
+                        ("'content' has a character at position %d that CODE_39 cannot encode: only 0-9, A-Z (upper"
+                                        + " case), space and - . $ / + %%; use CODE_128 for other characters")
+                                .formatted(i));
+            }
+        }
     }
 
     private static void requireAscii(BarcodeType type, String content) {
@@ -574,6 +640,14 @@ public final class BarcodeService implements AutoCloseable {
 
     /** Runs the work on a worker thread under the operation timeout and the concurrency bound. */
     <T> T run(String what, Callable<T> work) {
+        return run(what, () -> {}, work);
+    }
+
+    /**
+     * As {@link #run(String, Callable)}; {@code onGiveUp} runs when the call gives up on a started operation, to make
+     * the operation stop (an operation that ignores an interrupt, such as an image reader, is aborted this way).
+     */
+    <T> T run(String what, Runnable onGiveUp, Callable<T> work) {
         long timeout = settings.operationTimeoutMillis();
         long timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeout);
         // the time left is computed from the elapsed time: "nanoTime() + timeout" overflows for a huge timeout
@@ -623,12 +697,12 @@ public final class BarcodeService implements AutoCloseable {
             long remaining = timeoutNanos - (System.nanoTime() - start);
             return future.get(Math.max(1, remaining), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
-            giveUp(future, claimed, what, timeout);
+            giveUp(future, claimed, onGiveUp, what, timeout);
             throw new BarcodeConnectorException(
                     "The %s took longer than the operation timeout of %d ms, waiting for a slot included (operation-timeout)"
                             .formatted(what, timeout));
         } catch (InterruptedException e) {
-            giveUp(future, claimed, what, timeout);
+            giveUp(future, claimed, onGiveUp, what, timeout);
             Thread.currentThread().interrupt();
             throw new BarcodeConnectorException("The %s was interrupted".formatted(what), e);
         } catch (ExecutionException e) {
@@ -637,9 +711,14 @@ public final class BarcodeService implements AutoCloseable {
     }
 
     /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(Future<?> future, AtomicBoolean claimed, String what, long timeout) {
+    private void giveUp(Future<?> future, AtomicBoolean claimed, Runnable onGiveUp, String what, long timeout) {
         // cancel() is true only when the task had not completed: a started operation that is still running
         boolean cancelled = future.cancel(true);
+        try {
+            onGiveUp.run();
+        } catch (RuntimeException e) {
+            LOG.warn("The {} could not be told to stop ({})", what, e.getClass().getSimpleName());
+        }
         if (claimed.compareAndSet(false, true)) {
             permits.release();
         } else if (cancelled) {

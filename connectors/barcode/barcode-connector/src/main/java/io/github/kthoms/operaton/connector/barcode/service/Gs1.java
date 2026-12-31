@@ -78,7 +78,24 @@ public final class Gs1 {
         if (text == null || text.isEmpty()) {
             throw new BarcodeConnectorException("The GS1 element string is empty");
         }
-        List<Element> elements = text.charAt(0) == '(' ? parseHumanReadable(text) : parseEncoded(text);
+        return unique(text.charAt(0) == '(' ? parseHumanReadable(text) : parseEncoded(text));
+    }
+
+    /**
+     * Parses the text a barcode decoded to, which is always the encoded form with {@value #GS} as the separator, even
+     * when it starts with {@code (}: such a text is data that was read from an image and is never taken for the
+     * human-readable form. No message of a failure quotes the text.
+     *
+     * @throws BarcodeConnectorException as {@link #parse}
+     */
+    public static List<Element> parseDecoded(String text) {
+        if (text == null || text.isEmpty()) {
+            throw new BarcodeConnectorException("The GS1 element string is empty");
+        }
+        return unique(parseEncoded(text));
+    }
+
+    private static List<Element> unique(List<Element> elements) {
         Map<String, Element> seen = new LinkedHashMap<>();
         for (Element element : elements) {
             if (seen.put(element.ai(), element) != null) {

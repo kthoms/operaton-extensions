@@ -42,6 +42,41 @@ public final class TestImages {
         return out.toByteArray();
     }
 
+    /**
+     * A QR Code whose first mode is FNC1 (a GS1 QR Code, symbology identifier {@code ]Q3}) with the given content as it
+     * is: unlike the service, this does not validate the content as element strings.
+     */
+    public static byte[] qrWithFnc1(String content) {
+        java.util.Map<com.google.zxing.EncodeHintType, Object> hints =
+                new java.util.EnumMap<>(com.google.zxing.EncodeHintType.class);
+        hints.put(com.google.zxing.EncodeHintType.GS1_FORMAT, Boolean.TRUE);
+        hints.put(com.google.zxing.EncodeHintType.MARGIN, 0);
+        com.google.zxing.common.BitMatrix matrix;
+        try {
+            matrix = new com.google.zxing.MultiFormatWriter()
+                    .encode(content, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, hints);
+        } catch (com.google.zxing.WriterException e) {
+            throw new IllegalStateException(e);
+        }
+        int scale = 8;
+        int quiet = 4;
+        int size = (matrix.getWidth() + 2 * quiet) * scale;
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_BYTE_BINARY);
+        Graphics2D g = image.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, size, size);
+        g.setColor(Color.BLACK);
+        for (int y = 0; y < matrix.getHeight(); y++) {
+            for (int x = 0; x < matrix.getWidth(); x++) {
+                if (matrix.get(x, y)) {
+                    g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+                }
+            }
+        }
+        g.dispose();
+        return write(image, "png");
+    }
+
     /** A white image of the given size. */
     public static byte[] blank(int width, int height, String format) {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY);

@@ -4,27 +4,43 @@
  */
 package io.github.kthoms.operaton.connector.barcode.delegate;
 
+import io.github.kthoms.operaton.connector.barcode.BarcodeConnectorException;
 import io.github.kthoms.operaton.connector.barcode.internal.LongText;
 import io.github.kthoms.operaton.connector.barcode.internal.Outputs;
 import io.github.kthoms.operaton.connector.barcode.operation.BarcodeAction;
 import io.github.kthoms.operaton.connector.barcode.service.BarcodeService;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.TypedValue;
+import org.operaton.bpm.model.bpmn.instance.ExtensionElements;
+import org.operaton.bpm.model.bpmn.instance.FlowElement;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputOutput;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
 
 /**
- * Common part of the two delegates: reads the parameters of the operation from the variables visible to the activity,
- * resolved through the scope chain (its input parameters first, then the variables of the enclosing scopes up to the
- * process, so a task inside a subprocess or a multi-instance body sees the process variables), which keeps the
- * singleton delegate free of per-task state and thread-safe, and writes every output as a local variable named
- * {@code barcode} plus the capitalized output name ({@code barcodeImage}, {@code barcodeText}, ...). Only the
- * parameters of the operation are read; other variables are left alone. Thread-safe: immutable apart from the
- * thread-safe service.
+ * Common part of the two delegates: reads the parameters of the operation from the <em>local</em> variables of the
+ * activity (its input parameters), which keeps the singleton delegate free of per-task state and thread-safe, and
+ * writes every output as a local variable named {@code barcode} plus the capitalized output name
+ * ({@code barcodeImage}, {@code barcodeText}, ...).
+ *
+ * <p>Only the parameter names of the operation are read, and, when the service task has an {@code inputOutput}
+ * element, only the ones it declares as input parameters: a process variable that is not mapped in is never picked up,
+ * even when it is named like a parameter. An input parameter named like a credential ({@code password}, {@code token},
+ * {@code secret}, {@code apiKey}, {@code authorization}, {@code username}, compared case-insensitively) fails the
+ * task: the connector takes no credentials. A task inside a subprocess or a multi-instance body therefore declares
+ * its inputs with an {@code inputOutput} element (which creates the local variables of the activity), for example
+ * {@code <operaton:inputParameter name="image">${image}</operaton:inputParameter>}. A service task without an
+ * {@code inputOutput} element reads the parameter-named local variables of its execution, and the credential-name
+ * check then looks at all of them; on a task that is no scope of its own these are the variables of the enclosing
+ * scope. Thread-safe: immutable apart from the thread-safe service.
  */
 abstract class AbstractBarcodeDelegate implements JavaDelegate {
 
@@ -38,12 +54,36 @@ abstract class AbstractBarcodeDelegate implements JavaDelegate {
         this.operation = operation;
     }
 
+    /** Names that look like credentials, lower case: never call input. */
+    private static final Set<String> CREDENTIAL_NAMES = Set.of(
+            "password",
+            "passwd",
+            "secret",
+            "token",
+            "accesstoken",
+            "bearertoken",
+            "apikey",
+            "api_key",
+            "authorization",
+            "username",
+            "credentials");
+
     @Override
     public void execute(DelegateExecution execution) {
+        Set<String> declared = declaredInputs(execution);
+        Set<String> passed =
+                declared != null ? declared : execution.getVariablesLocal().keySet();
+        for (String name : passed) {
+            if (CREDENTIAL_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new BarcodeConnectorException(
+                        "Unknown parameter '%s' for the barcode delegate: the connector takes no credentials"
+                                .formatted(name));
+            }
+        }
         Map<String, Object> parameters = new HashMap<>();
         for (String name : operation.parameters()) {
-            if (execution.hasVariable(name)) {
-                TypedValue typed = execution.getVariableTyped(name);
+            if ((declared == null || declared.contains(name)) && execution.hasVariableLocal(name)) {
+                TypedValue typed = execution.getVariableLocalTyped(name);
                 // the image keeps its typed value (a file variable); every other parameter is a plain value
                 parameters.put(name, BarcodeAction.IMAGE.equals(name) ? typed : typed.getValue());
             }
@@ -53,6 +93,33 @@ abstract class AbstractBarcodeDelegate implements JavaDelegate {
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         outputs.forEach((name, value) ->
                 execution.setVariableLocal(variableName(name), value(name, value, outputs, configuration)));
+    }
+
+    /**
+     * The names of the input parameters the activity declares, or {@code null} when the activity has no
+     * {@code inputOutput} element or the execution is not at a BPMN element.
+     */
+    private static Set<String> declaredInputs(DelegateExecution execution) {
+        FlowElement element = execution.getBpmnModelElementInstance();
+        if (element == null) {
+            return null;
+        }
+        ExtensionElements extensions = element.getExtensionElements();
+        if (extensions == null) {
+            return null;
+        }
+        OperatonInputOutput inputOutput = extensions
+                .getElementsQuery()
+                .filterByType(OperatonInputOutput.class)
+                .singleResult();
+        if (inputOutput == null) {
+            return null;
+        }
+        Set<String> names = new HashSet<>();
+        for (OperatonInputParameter parameter : inputOutput.getOperatonInputParameters()) {
+            names.add(parameter.getOperatonName());
+        }
+        return names;
     }
 
     /** The variable of an output: {@code barcode} plus the capitalized output name. */

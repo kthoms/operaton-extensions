@@ -22,7 +22,7 @@ import io.github.kthoms.operaton.connector.barcode.service.BarcodeService;
  * }</pre>
  *
  * Outputs, as local variables of the activity: {@code barcodeFound}, {@code barcodeText}, {@code barcodeFormat},
- * {@code barcodeGs1}, {@code barcodeGs1Text}, {@code barcodeGs1Elements} (a JSON object value). A text longer than the
+ * {@code barcodeGs1}, {@code barcodeGs1Text}, {@code barcodeGs1Elements} (a JSON object value), {@code barcodeGs1Error}. A text longer than the
  * plugin's {@code stringVariableLimit} is stored as a JSON object value that reads back as the same {@code String}
  * (both need Spin JSON in the engine; without it the call fails with an explanation). See {@link BarcodeAction} for the
  * parameters. Thread-safe.

@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.barcode.connector.BarcodeConnector;
+import io.github.kthoms.operaton.connector.barcode.internal.ConnectorWiring;
 import io.github.kthoms.operaton.connector.barcode.service.BarcodeService;
 import io.github.kthoms.operaton.connector.barcode.service.BarcodeType;
 import io.github.kthoms.operaton.connector.barcode.service.ImageFormat;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -70,6 +72,12 @@ class StringVariableLimitEngineTest {
                 .addClasspathResource("bpmn/decode-connector-gs1-variables.bpmn")
                 .deploy();
         return engine;
+    }
+
+    /** The connectors are shared by the JVM; other tests of this class close plugins, which takes them back. */
+    @BeforeEach
+    void wireTheConnectorsToTheDefaultPlugin() {
+        ConnectorWiring.wire(DEFAULT_PLUGIN.getService(), DEFAULT_PLUGIN.getStringVariableLimit());
     }
 
     @AfterAll

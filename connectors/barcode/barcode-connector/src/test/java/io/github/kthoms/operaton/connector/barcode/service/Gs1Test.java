@@ -161,4 +161,47 @@ class Gs1Test {
                 .hasMessage("'gs1' is not an option of " + format
                         + "; CODE_128, DATA_MATRIX and QR_CODE carry GS1 element strings");
     }
+
+    @Test
+    void decodedTextIsNeverTakenForTheHumanReadableForm() {
+        // a GS1 QR Code (FNC1 in first position) whose content is not element strings but starts with '('
+        String secret = "(secret-4711)payload";
+        byte[] image = io.github.kthoms.operaton.connector.barcode.TestImages.qrWithFnc1(secret);
+
+        BarcodeService.Decoded decoded = SERVICE.decode(image, List.of(BarcodeType.QR_CODE), false);
+
+        assertThat(decoded.found()).isTrue();
+        assertThat(decoded.gs1()).isFalse();
+        assertThat(decoded.gs1Error()).isEqualTo("GS1_INVALID");
+        assertThat(decoded.gs1Text()).isNull();
+        assertThat(decoded.gs1Elements()).isNull();
+        assertThat(decoded.text()).isEqualTo(secret);
+        assertThat(decoded.gs1Error()).doesNotContain("secret");
+    }
+
+    @Test
+    void parseDecodedRefusesTheHumanReadableFormWithoutQuotingIt() {
+        assertThatThrownBy(() -> Gs1.parseDecoded("(secret-4711)payload"))
+                .isInstanceOf(BarcodeConnectorException.class)
+                .message()
+                .doesNotContain("secret")
+                .doesNotContain("payload");
+        // the same text is the human-readable form for the encoding side
+        assertThatThrownBy(() -> Gs1.parse("(secret-4711)payload"))
+                .isInstanceOf(BarcodeConnectorException.class)
+                .message()
+                .doesNotContain("secret");
+    }
+
+    @Test
+    void aGs1BarcodeThatCannotBeParsedIsFoundWithAnErrorCodeAndNoFailure() {
+        // an AI that GS1 does not assign: 'found' and the text are the symbol's, gs1 is false
+        byte[] image = io.github.kthoms.operaton.connector.barcode.TestImages.qrWithFnc1("1912345");
+
+        BarcodeService.Decoded decoded = SERVICE.decode(image, List.of(BarcodeType.QR_CODE), false);
+
+        assertThat(decoded)
+                .isEqualTo(new BarcodeService.Decoded(
+                        true, "1912345", BarcodeType.QR_CODE, false, null, null, "GS1_INVALID"));
+    }
 }

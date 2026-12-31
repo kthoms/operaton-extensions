@@ -10,7 +10,7 @@ import org.operaton.connect.impl.AbstractConnectorResponse;
 /**
  * Response of {@code barcode-encode} ({@code image}, {@code mediaType}, {@code fileName}, {@code format},
  * {@code imageFormat}, {@code width}, {@code height}) and {@code barcode-decode} ({@code found}, {@code text},
- * {@code format}, {@code gs1}, {@code gs1Text}, {@code gs1Elements}), usable in output parameter mappings. See
+ * {@code format}, {@code gs1}, {@code gs1Text}, {@code gs1Elements}, {@code gs1Error}), usable in output parameter mappings. See
  * {@link io.github.kthoms.operaton.connector.barcode.operation.BarcodeAction}.
  */
 public class BarcodeResponse extends AbstractConnectorResponse {
