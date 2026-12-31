@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -691,5 +692,333 @@ class TransportTest {
                         registry(config()), Map.of("userId", "u-1", "groups", "g-7"), true))
                 .containsEntry("groupCount", 1);
         assertThat(stub.requests).last().isEqualTo("PUT /admin/realms/acme/users/u-1/groups/g-7");
+    }
+
+    // --- 429 with every shape of Retry-After on requests that are not safe to repeat ---------------------
+
+    private KeycloakAdminRegistry registryAt(KeycloakAdminConnectionConfig config, Clock clock) {
+        return new KeycloakAdminRegistry(Map.of("stub", config), null, 2000, sleeps::add, clock);
+    }
+
+    @Test
+    void aRetryAfterOfZeroSecondsIsAUsableGoAheadForACreate() {
+        stub.then(429, "{}", "Retry-After", "0")
+                .then(201, null, "Location", stub.url() + "/admin/realms/acme/users/u-9");
+
+        assertThat(KeycloakAdminAction.USER_CREATE.execute(registry(config()), Map.of("username", "ada"), true))
+                .containsExactly(Map.entry("userId", "u-9"));
+        assertThat(sleeps).containsExactly(Duration.ZERO);
+        assertThat(stub.requests).containsExactly("POST /admin/realms/acme/users", "POST /admin/realms/acme/users");
+    }
+
+    @Test
+    void aRetryAfterHttpDateIsAUsableGoAheadForADelete() {
+        Clock clock = Clock.fixed(Instant.parse("2015-10-21T07:28:00Z"), ZoneOffset.UTC);
+        stub.then(200, USER_OBJECT)
+                .then(429, "{}", "Retry-After", "Wed, 21 Oct 2015 07:28:03 GMT")
+                .then(204, null);
+
+        assertThat(KeycloakAdminAction.USER_DELETE.execute(registryAt(config(), clock), Map.of("userId", "u-1"), true))
+                .containsExactly(Map.entry("userId", "u-1"));
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(3));
+        assertThat(stub.requests)
+                .containsExactly(
+                        "GET /admin/realms/acme/users/u-1",
+                        "DELETE /admin/realms/acme/users/u-1",
+                        "DELETE /admin/realms/acme/users/u-1");
+    }
+
+    @Test
+    void aRetryAfterDateInThePastWaitsNothingForTheActionsEmail() {
+        Clock clock = Clock.fixed(Instant.parse("2015-10-21T07:28:00Z"), ZoneOffset.UTC);
+        stub.then(200, USER_OBJECT)
+                .then(429, "{}", "Retry-After", "Tue, 20 Oct 2015 07:28:00 GMT")
+                .then(204, null);
+
+        assertThat(KeycloakAdminAction.USER_EXECUTE_ACTIONS_EMAIL.execute(
+                        registryAt(config(), clock), Map.of("userId", "u-1", "actions", "UPDATE_PASSWORD"), true))
+                .containsEntry("userId", "u-1");
+        assertThat(sleeps).containsExactly(Duration.ZERO);
+        assertThat(stub.requests).hasSize(3);
+    }
+
+    @Test
+    void aRetryAfterThatIsNotASecondsCountOrADateFailsADeleteAtOnce() {
+        for (String garbage : List.of("-1", "1.5", "", "5s", "Wed, 99 Foo 2015 07:28:03 GMT")) {
+            StubKeycloak own = new StubKeycloak();
+            try {
+                own.then(200, USER_OBJECT)
+                        .then(429, "{}", "Retry-After", garbage)
+                        .then(204, null);
+                KeycloakAdminConnectionConfig config = config();
+                config.setServerUrl(own.url());
+
+                assertThatThrownBy(() -> KeycloakAdminAction.USER_DELETE.execute(
+                                registry(config), Map.of("userId", "u-1"), true))
+                        .as("Retry-After '%s'", garbage)
+                        .isInstanceOf(KeycloakAdminApiException.class)
+                        .hasMessageContaining("answered HTTP 429 without a usable Retry-After");
+                assertThat(own.requests).as(garbage).hasSize(2);
+            } finally {
+                own.close();
+            }
+        }
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
+    void aRetryAfterAboveMaxRetryWaitFailsACreateWithoutWaiting() {
+        stub.then(429, "{}", "Retry-After", "6").then(201, null);
+
+        assertThatThrownBy(() ->
+                        KeycloakAdminAction.USER_CREATE.execute(registry(config()), Map.of("username", "ada"), true))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessageContaining("answered HTTP 429 and asks to wait PT6S, more than max-retry-wait PT5S");
+        assertThat(sleeps).isEmpty();
+        assertThat(stub.requests).hasSize(1);
+    }
+
+    @Test
+    void aRetryAfterRetriesTheActionsEmailAndTheSecondAnswerIsTheResult() {
+        stub.then(200, USER_OBJECT).then(429, "{}", "Retry-After", "1").then(204, null);
+
+        assertThat(KeycloakAdminAction.USER_EXECUTE_ACTIONS_EMAIL.execute(
+                        registry(config()), Map.of("userId", "u-1", "actions", "UPDATE_PASSWORD"), true))
+                .containsEntry("userId", "u-1");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
+        assertThat(stub.requests)
+                .containsExactly(
+                        "GET /admin/realms/acme/users/u-1",
+                        "PUT /admin/realms/acme/users/u-1/execute-actions-email",
+                        "PUT /admin/realms/acme/users/u-1/execute-actions-email");
+    }
+
+    // --- every operation on an existing user reads it first and refuses a service-account user ------------
+
+    @Test
+    void everyOperationOnAnExistingUserStopsAfterTheReadOfAServiceAccountUser() {
+        Map<String, Object> parameters = new java.util.HashMap<>();
+        parameters.put("userId", "u-1");
+        parameters.put("groups", "/staff");
+        parameters.put("roles", "viewer");
+        parameters.put("client", "intranet");
+        parameters.put("actions", "UPDATE_PASSWORD");
+        parameters.put("firstName", "Mallory");
+        int checked = 0;
+        for (KeycloakAdminAction action : KeycloakAdminAction.values()) {
+            if (action == KeycloakAdminAction.USER_CREATE || action == KeycloakAdminAction.USER_FIND) {
+                continue;
+            }
+            StubKeycloak own = new StubKeycloak();
+            try {
+                own.then(200, "{\"id\":\"u-1\",\"username\":\"service-account-billing\"}");
+                KeycloakAdminConnectionConfig config = config();
+                config.setServerUrl(own.url());
+
+                assertThatThrownBy(() -> action.execute(registry(config), parameters, false))
+                        .as(action.id())
+                        .isInstanceOf(KeycloakAdminException.class)
+                        .isNotInstanceOf(KeycloakAdminApiException.class)
+                        .hasMessageEndingWith("operations on existing users refuse service-account users");
+                assertThat(own.requests).as(action.id()).containsExactly("GET /admin/realms/acme/users/u-1");
+            } finally {
+                own.close();
+            }
+            checked++;
+        }
+        assertThat(checked).isEqualTo(KeycloakAdminAction.values().length - 2).isEqualTo(11);
+    }
+
+    @Test
+    void anUnknownUserFailsTheReadBeforeAnyChange() {
+        stub.then(404, "{\"error\":\"User not found\"}");
+
+        assertThatThrownBy(() ->
+                        KeycloakAdminAction.USER_LOGOUT.execute(registry(config()), Map.of("userId", "u-1"), true))
+                .isInstanceOf(KeycloakAdminApiException.class)
+                .hasMessageContaining("GET /users/{id}");
+        assertThat(stub.requests).containsExactly("GET /admin/realms/acme/users/u-1");
+    }
+
+    // --- allow-list matrix: paths against ids, the star, names with a slash --------------------------------
+
+    @Test
+    void aPathListRefusesGroupIdsAndUnlistedPathsBeforeAnyRequest() {
+        KeycloakAdminConnectionConfig config = config();
+        config.setAllowedGroupPaths(List.of("/staff/engineering"));
+
+        for (KeycloakAdminAction action :
+                List.of(KeycloakAdminAction.USER_GROUPS_ADD, KeycloakAdminAction.USER_GROUPS_REMOVE)) {
+            assertThatThrownBy(() -> action.execute(registry(config), Map.of("userId", "u-1", "groups", "g-7"), true))
+                    .as(action.id())
+                    .hasMessageContaining("lists paths, so parameter 'groups' must hold group paths, not ids");
+            assertThatThrownBy(() ->
+                            action.execute(registry(config), Map.of("userId", "u-1", "groups", "/staff/sales"), true))
+                    .as(action.id())
+                    .hasMessageContaining("is not in the connection's allowed-group-paths");
+            // a listed path next to an unlisted one: nothing is done for the listed one either
+            assertThatThrownBy(() -> action.execute(
+                            registry(config),
+                            Map.of("userId", "u-1", "groups", List.of("/staff/engineering", "/staff/sales")),
+                            true))
+                    .as(action.id())
+                    .hasMessageContaining("is not in the connection's allowed-group-paths");
+        }
+        assertThat(stub.requests).isEmpty();
+        assertThat(stub.tokenPaths).isEmpty();
+    }
+
+    @Test
+    void aListedPathIsLookedUpAfterTheUserRead() {
+        KeycloakAdminConnectionConfig config = config();
+        config.setAllowedGroupPaths(List.of("/staff/engineering"));
+        stub.then(200, USER_OBJECT).then(200, "{\"id\":\"g-1\"}").then(204, null);
+
+        assertThat(KeycloakAdminAction.USER_GROUPS_ADD.execute(
+                        registry(config), Map.of("userId", "u-1", "groups", "/staff/engineering"), true))
+                .containsEntry("groupCount", 1);
+        assertThat(stub.requests.get(0)).isEqualTo("GET /admin/realms/acme/users/u-1");
+        assertThat(stub.requests).last().isEqualTo("PUT /admin/realms/acme/users/u-1/groups/g-1");
+    }
+
+    @Test
+    void theStarAllowsARoleNameWithASlashAsRealmAndAsClientRole() {
+        stub.then(200, USER_OBJECT)
+                .then(200, "{\"id\":\"r-1\",\"name\":\"a/b\"}")
+                .then(204, null);
+        assertThat(KeycloakAdminAction.USER_REALM_ROLES_ADD.execute(
+                        registry(config()), Map.of("userId", "u-1", "roles", "a/b"), true))
+                .containsEntry("roleCount", 1);
+
+        stub.then(200, USER_OBJECT)
+                .then(200, "[{\"id\":\"c-1\",\"clientId\":\"x/y\"}]")
+                .then(200, "{\"id\":\"r-2\",\"name\":\"b/c\"}")
+                .then(204, null);
+        assertThat(KeycloakAdminAction.USER_CLIENT_ROLES_REMOVE.execute(
+                        registry(config()), Map.of("userId", "u-1", "client", "x/y", "roles", "b/c"), true))
+                .containsEntry("roleCount", 1);
+    }
+
+    @Test
+    void aClientIdWithASlashIsListedAsClientIdSlashRoleAndOnlyThatEntryMatches() {
+        KeycloakAdminConnectionConfig config = config();
+        config.setAllowedRoles(List.of("https://app.example.org/saml/viewer"));
+
+        // client "https://app.example.org" with role "saml/viewer" has a slash in the role: refused, ambiguous
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_CLIENT_ROLES_ADD.execute(
+                        registry(config),
+                        Map.of("userId", "u-1", "client", "https://app.example.org", "roles", "saml/viewer"),
+                        true))
+                .hasMessageContaining("contains '/'");
+        // another role of the listed client
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_CLIENT_ROLES_ADD.execute(
+                        registry(config),
+                        Map.of("userId", "u-1", "client", "https://app.example.org/saml", "roles", "editor"),
+                        true))
+                .hasMessageContaining("allowed-roles (a client role is listed as <clientId>/<roleName>)");
+        // a realm role named like the listed role's last part
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_REALM_ROLES_REMOVE.execute(
+                        registry(config), Map.of("userId", "u-1", "roles", "viewer"), true))
+                .hasMessage("keycloak-admin-user-realm-roles-remove: a role in parameter 'roles' is not in the"
+                        + " connection's allowed-roles");
+        assertThat(stub.requests).isEmpty();
+        assertThat(stub.tokenPaths).isEmpty();
+    }
+
+    // --- fix pass: the answer must be the user itself; create refuses the service-account prefix ----------
+
+    @Test
+    void aReadThatDoesNotAnswerTheRequestedUserStopsEveryOperationBeforeTheChange() {
+        // "profile", "count" and similar ids address other resources of the Admin API
+        for (String answer : List.of(
+                "{\"realm\":\"acme\",\"attributes\":[]}",
+                "{\"id\":\"other\",\"username\":\"ada\"}",
+                "{\"id\":\"profile\"}",
+                "{\"id\":\"profile\",\"username\":7}",
+                "{\"id\":\"profile\",\"username\":null}")) {
+            for (KeycloakAdminAction action : KeycloakAdminAction.values()) {
+                if (action == KeycloakAdminAction.USER_CREATE || action == KeycloakAdminAction.USER_FIND) {
+                    continue;
+                }
+                StubKeycloak own = new StubKeycloak();
+                try {
+                    own.then(200, answer);
+                    KeycloakAdminConnectionConfig config = config();
+                    config.setServerUrl(own.url());
+                    Map<String, Object> parameters = new java.util.HashMap<>();
+                    parameters.put("userId", "profile");
+                    parameters.put("groups", "/staff");
+                    parameters.put("roles", "viewer");
+                    parameters.put("client", "intranet");
+                    parameters.put("actions", "UPDATE_PASSWORD");
+                    parameters.put("firstName", "Mallory");
+
+                    assertThatThrownBy(() -> action.execute(registry(config), parameters, false))
+                            .as(action.id() + " / " + answer)
+                            .isInstanceOf(KeycloakAdminException.class)
+                            .isNotInstanceOf(KeycloakAdminApiException.class)
+                            .hasMessageContaining("did not answer the user with the requested id");
+                    assertThat(own.requests).as(action.id()).containsExactly("GET /admin/realms/acme/users/profile");
+                } finally {
+                    own.close();
+                }
+            }
+        }
+    }
+
+    @Test
+    void aReadThatAnswersAnArrayFailsTheCallBeforeTheChange() {
+        stub.then(200, "[{\"id\":\"u-1\",\"username\":\"ada\"}]");
+
+        assertThatThrownBy(() ->
+                        KeycloakAdminAction.USER_DISABLE.execute(registry(config()), Map.of("userId", "u-1"), true))
+                .isInstanceOf(KeycloakAdminException.class);
+        assertThat(stub.requests).containsExactly("GET /admin/realms/acme/users/u-1");
+    }
+
+    @Test
+    void createRefusesTheServiceAccountPrefixInAnyCaseBeforeAnyRequest() {
+        for (String name : List.of("service-account-billing", "Service-Account-Billing", "SERVICE-ACCOUNT-x")) {
+            assertThatThrownBy(() ->
+                            KeycloakAdminAction.USER_CREATE.execute(registry(config()), Map.of("username", name), true))
+                    .as(name)
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageContaining("is reserved for the service-account users of clients");
+        }
+        assertThat(stub.requests).isEmpty();
+        assertThat(stub.tokenPaths).isEmpty();
+    }
+
+    @Test
+    void createAcceptsANameThatOnlyResemblesThePrefix() {
+        stub.then(201, null, "Location", stub.url() + "/admin/realms/acme/users/u-5")
+                .then(201, null, "Location", stub.url() + "/admin/realms/acme/users/u-6");
+
+        assertThat(KeycloakAdminAction.USER_CREATE.execute(
+                        registry(config()), Map.of("username", "service-account"), true))
+                .containsEntry("userId", "u-5");
+        assertThat(KeycloakAdminAction.USER_CREATE.execute(
+                        registry(config()), Map.of("username", "my-service-account-x"), true))
+                .containsEntry("userId", "u-6");
+    }
+
+    @Test
+    void updateChecksItsValuesBeforeTheFirstRequest() {
+        Map<String, Object> verifiedTrue = Map.of("userId", "u-1", "emailVerified", "true");
+        // the stub connection does not allow emailVerified=true
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(registry(config()), verifiedTrue, true))
+                .hasMessageContaining("allow-email-verified");
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(
+                        registry(config()), Map.of("userId", "u-1", "emailVerified", "maybe"), true))
+                .isInstanceOf(KeycloakAdminException.class);
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(
+                        registry(config()), Map.of("userId", "u-1", "attributes", "not json"), true))
+                .isInstanceOf(KeycloakAdminException.class);
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(
+                        registry(config()), Map.of("userId", "u-1", "requiredActions", "bad action!"), true))
+                .isInstanceOf(KeycloakAdminException.class);
+        assertThat(stub.requests).isEmpty();
+        assertThat(stub.tokenPaths).isEmpty();
     }
 }

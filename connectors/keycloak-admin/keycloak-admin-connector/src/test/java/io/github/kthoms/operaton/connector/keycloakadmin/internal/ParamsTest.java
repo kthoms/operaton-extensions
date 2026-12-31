@@ -49,4 +49,16 @@ class ParamsTest {
                 .containsExactly("VERIFY_EMAIL", "UPDATE_PASSWORD");
         assertThat(params(List.of("A", "B")).keywords("v")).containsExactly("A", "B");
     }
+
+    @Test
+    void attributesMayNotCarryTheFieldsOfTheUser() {
+        for (String key : List.of("email", "Email", "username", "firstName", "lastName", "emailVerified", "enabled")) {
+            assertThatThrownBy(() -> params(Map.of(key, List.of("x"))).attributes("v"))
+                    .as(key)
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining("must not hold the key");
+        }
+        assertThat(params(Map.of("department", List.of("sales"))).attributes("v"))
+                .containsEntry("department", List.of("sales"));
+    }
 }

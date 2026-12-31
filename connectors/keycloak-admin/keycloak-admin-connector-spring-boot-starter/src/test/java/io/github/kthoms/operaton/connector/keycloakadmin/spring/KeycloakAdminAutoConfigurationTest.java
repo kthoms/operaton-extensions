@@ -158,4 +158,64 @@ class KeycloakAdminAutoConfigurationTest {
                         .doesNotHaveBean(KeycloakAdminPlugin.class)
                         .doesNotHaveBean(KeycloakAdminRegistry.class));
     }
+
+    @Test
+    void theAllowListsAreEmptyByDefaultWhichRefusesEveryRoleAndGroupChange() {
+        runner.withPropertyValues(MINIMAL).run(context -> {
+            assertThat(context).hasNotFailed();
+            KeycloakAdminConnectionConfig hr = context.getBean(KeycloakAdminProperties.class)
+                    .getConnections()
+                    .get("hr");
+            assertThat(hr.getAllowedRoles()).isEmpty();
+            assertThat(hr.getAllowedGroupPaths()).isEmpty();
+        });
+    }
+
+    @Test
+    void theSingleStarBindsAsAllowAllAndClientRolesAreClientIdSlashRole() {
+        runner.withPropertyValues(MINIMAL)
+                .withPropertyValues(P + "connections.hr.allowed-roles=*", P + "connections.hr.allowed-group-paths[0]=*")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    KeycloakAdminConnectionConfig hr = context.getBean(KeycloakAdminProperties.class)
+                            .getConnections()
+                            .get("hr");
+                    assertThat(hr.getAllowedRoles()).containsExactly(KeycloakAdminConnectionConfig.ALLOW_ALL);
+                    assertThat(hr.getAllowedGroupPaths()).containsExactly(KeycloakAdminConnectionConfig.ALLOW_ALL);
+                });
+        runner.withPropertyValues(MINIMAL)
+                .withPropertyValues(
+                        P + "connections.hr.allowed-roles[0]=employee",
+                        P + "connections.hr.allowed-roles[1]=intranet/reader")
+                .run(context -> assertThat(context.getBean(KeycloakAdminProperties.class)
+                                .getConnections()
+                                .get("hr")
+                                .getAllowedRoles())
+                        .containsExactly("employee", "intranet/reader"));
+    }
+
+    @Test
+    void refusesToStartWhenTheStarIsOneOfSeveralEntriesOrAClientRoleEntryIsMalformed() {
+        runner.withPropertyValues(MINIMAL)
+                .withPropertyValues(P + "connections.hr.allowed-roles=employee,*")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("allowed-roles: '*' allows everything and must be the only entry"));
+        runner.withPropertyValues(MINIMAL)
+                .withPropertyValues(
+                        P + "connections.hr.allowed-group-paths[0]=*",
+                        P + "connections.hr.allowed-group-paths[1]=/staff")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining(
+                                "allowed-group-paths: '*' allows everything and must be the only entry"));
+        runner.withPropertyValues(MINIMAL)
+                .withPropertyValues(P + "connections.hr.allowed-roles=intranet/")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("allowed-roles must hold role names"));
+    }
 }

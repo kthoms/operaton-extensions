@@ -154,6 +154,9 @@ final class Params {
      * null} or an empty list marks the attribute for removal (an empty list in the result). {@code null} when
      * absent.
      */
+    private static final java.util.Set<String> RESERVED_ATTRIBUTES =
+            java.util.Set.of("username", "email", "firstname", "lastname", "emailverified", "enabled");
+
     Map<String, List<String>> attributes(String name) {
         Object value = values.get(name);
         if (value == null) {
@@ -183,6 +186,12 @@ final class Params {
             if (!(entry.getKey() instanceof String key) || key.isBlank()) {
                 throw new KeycloakAdminException(
                         operation + ": parameter '" + name + "' must have non-blank text keys");
+            }
+            if (RESERVED_ATTRIBUTES.contains(key.toLowerCase(java.util.Locale.ROOT))) {
+                // Keycloak builds the user profile from the attributes as well as the fields of the user: a
+                // value here could set the email around the checks of this connector
+                throw new KeycloakAdminException(operation + ": parameter '" + name + "' must not hold the key '" + key
+                        + "'; use the parameter of that name");
             }
             Object entryValue = entry.getValue();
             List<String> texts = new ArrayList<>();

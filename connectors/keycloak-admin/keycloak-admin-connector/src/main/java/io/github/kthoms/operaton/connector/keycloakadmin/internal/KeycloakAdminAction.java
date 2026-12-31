@@ -46,7 +46,13 @@ public enum KeycloakAdminAction {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
             Map<String, Object> user = new LinkedHashMap<>();
-            user.put("username", p.required("username"));
+            String username = p.required("username");
+            if (username.toLowerCase(Locale.ROOT).startsWith(SERVICE_ACCOUNT_PREFIX)) {
+                throw new KeycloakAdminException(id + ": a user name starting with '" + SERVICE_ACCOUNT_PREFIX
+                        + "' is reserved for the service-account users of clients; this connector creates no such user,"
+                        + " because it refuses to manage them afterwards");
+            }
+            user.put("username", username);
             putText(user, p, "email");
             putText(user, p, "firstName");
             putText(user, p, "lastName");
@@ -97,13 +103,21 @@ public enum KeycloakAdminAction {
             "requiredActions") {
         @Override
         Map<String, Object> run(KeycloakAdminClient.Call call, Params p) {
+            Boolean verified = verifiedEmail(call, p);
+            Map<String, List<String>> attributes = p.attributes("attributes");
+            List<String> actions = p.has("requiredActions") ? requiredActions(p, "requiredActions") : null;
             String userId = resolveUser(call, p);
             Map<String, Object> user = readUser(call, userId);
             boolean changed = false;
             for (String field : List.of("email", "firstName", "lastName")) {
                 if (p.has(field)) {
                     String value = p.string(field);
-                    user.put(field, value == null ? "" : value);
+                    String text = value == null ? "" : value;
+                    if (field.equals("email") && !text.equals(user.get("email")) && verified == null) {
+                        // a verified flag belongs to the address it was verified for: the new address is not
+                        user.put("emailVerified", false);
+                    }
+                    user.put(field, text);
                     changed = true;
                 }
             }
@@ -112,12 +126,10 @@ public enum KeycloakAdminAction {
                 user.put("enabled", enabled);
                 changed = true;
             }
-            Boolean verified = verifiedEmail(call, p);
             if (verified != null) {
                 user.put("emailVerified", verified);
                 changed = true;
             }
-            Map<String, List<String>> attributes = p.attributes("attributes");
             if (attributes != null) {
                 Map<String, Object> merged = new LinkedHashMap<>();
                 if (user.get("attributes") instanceof Map<?, ?> existing) {
@@ -133,8 +145,8 @@ public enum KeycloakAdminAction {
                 user.put("attributes", merged);
                 changed = true;
             }
-            if (p.has("requiredActions")) {
-                user.put("requiredActions", requiredActions(p, "requiredActions"));
+            if (actions != null) {
+                user.put("requiredActions", actions);
                 changed = true;
             }
             if (!changed) {
@@ -538,6 +550,12 @@ public enum KeycloakAdminAction {
     Map<String, Object> readUser(KeycloakAdminClient.Call call, String userId) {
         Map<String, Object> user = call.get("/users/" + Uris.segment(userId), Map.of(), "GET /users/{id}")
                 .object(id + ": the user");
+        // an id such as "profile" or "count" addresses another resource of the Admin API: only the user itself,
+        // with its id and user name, is acted on
+        if (!userId.equals(user.get("id")) || !(user.get("username") instanceof String)) {
+            throw new KeycloakAdminException(id + ": GET /users/{id} did not answer the user with the requested id;"
+                    + " 'userId' must be the id of a user");
+        }
         refuseServiceAccount(call, user);
         return user;
     }

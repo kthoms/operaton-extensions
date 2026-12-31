@@ -7,6 +7,8 @@ package io.github.kthoms.operaton.connector.keycloakadmin;
 import io.github.kthoms.operaton.connector.keycloakadmin.internal.Uris;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -187,7 +189,8 @@ public class KeycloakAdminConnectionConfig {
     }
 
     public void setAllowedRoles(List<String> allowedRoles) {
-        this.allowedRoles = allowedRoles == null ? List.of() : List.copyOf(allowedRoles);
+        this.allowedRoles =
+                allowedRoles == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(allowedRoles));
     }
 
     /**
@@ -202,7 +205,9 @@ public class KeycloakAdminConnectionConfig {
     }
 
     public void setAllowedGroupPaths(List<String> allowedGroupPaths) {
-        this.allowedGroupPaths = allowedGroupPaths == null ? List.of() : List.copyOf(allowedGroupPaths);
+        this.allowedGroupPaths = allowedGroupPaths == null
+                ? List.of()
+                : Collections.unmodifiableList(new ArrayList<>(allowedGroupPaths));
     }
 
     /**
@@ -335,24 +340,29 @@ public class KeycloakAdminConnectionConfig {
         }
         for (String role : allowedRoles) {
             if (!validRoleEntry(role)) {
-                throw new KeycloakAdminException(where + "allowed-roles must hold role names (realm roles) or"
-                        + " <clientId>/<roleName> (client roles), each part 1 to 255 characters without control"
-                        + " characters and not '.' or '..', the role name without '/'; or the single entry '*'");
+                throw new KeycloakAdminException(
+                        where + "allowed-roles must hold role names (realm roles) or"
+                                + " <clientId>/<roleName> (client roles), each part 1 to 255 characters without control"
+                                + " characters or surrounding spaces and not '.' or '..', the role name without '/'; or the single entry '*'");
             }
         }
     }
 
     /** A realm role name, or {@code <clientId>/<roleName>} split at the last {@code /}; both parts non-blank. */
     private static boolean validRoleEntry(String entry) {
-        if (entry == null || entry.isBlank() || hasControl(entry)) {
+        if (entry == null || entry.isBlank() || !entry.equals(entry.strip()) || hasControl(entry)) {
             return false;
         }
         int slash = entry.lastIndexOf('/');
         String role = entry.substring(slash + 1);
-        boolean valid = !role.isBlank() && role.length() <= 255 && !Uris.isDotSegment(role);
+        boolean valid =
+                !role.isBlank() && role.equals(role.strip()) && role.length() <= 255 && !Uris.isDotSegment(role);
         if (slash >= 0) {
             String client = entry.substring(0, slash);
-            valid &= !client.isBlank() && client.length() <= 255 && !Uris.isDotSegment(client);
+            valid &= !client.isBlank()
+                    && client.equals(client.strip())
+                    && client.length() <= 255
+                    && !Uris.isDotSegment(client);
         }
         return valid;
     }
@@ -377,7 +387,11 @@ public class KeycloakAdminConnectionConfig {
             return;
         }
         for (String path : allowedGroupPaths) {
-            boolean valid = path != null && path.startsWith("/") && path.length() <= 1000 && !hasControl(path);
+            boolean valid = path != null
+                    && path.startsWith("/")
+                    && path.equals(path.stripTrailing())
+                    && path.length() <= 1000
+                    && !hasControl(path);
             if (valid) {
                 for (String segment : path.substring(1).split("/", -1)) {
                     valid &= !segment.isEmpty() && !Uris.isDotSegment(segment);
@@ -386,7 +400,7 @@ public class KeycloakAdminConnectionConfig {
             if (!valid) {
                 throw new KeycloakAdminException(where + "allowed-group-paths must hold group paths such as"
                         + " /departments/engineering: a leading '/', no empty segment, no '.' or '..' segment,"
-                        + " no control characters");
+                        + " no control characters, no trailing space");
             }
         }
     }

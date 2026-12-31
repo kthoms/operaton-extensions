@@ -239,4 +239,35 @@ class ConnectionConfigTest {
         assertThat(registry(lists).connection("hr").realm()).isEqualTo("acme");
         assertThat(registry(all).connection("hr").realm()).isEqualTo("acme");
     }
+
+    @Test
+    void allowListEntriesWithSurroundingSpacesAreRejectedAndANullEntryIsAClearError() {
+        for (String entry : java.util.Arrays.asList(
+                " employee",
+                "employee ",
+                " intranet/reader",
+                "intranet/reader ",
+                "intranet/ reader",
+                "intranet /reader")) {
+            KeycloakAdminConnectionConfig config = valid();
+            config.setAllowedRoles(List.of(entry));
+            assertThatThrownBy(() -> registry(config))
+                    .as("role '%s'", entry)
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining("allowed-roles must hold role names");
+        }
+        KeycloakAdminConnectionConfig trailing = valid();
+        trailing.setAllowedGroupPaths(List.of("/staff "));
+        assertThatThrownBy(() -> registry(trailing))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("no trailing space");
+        KeycloakAdminConnectionConfig nullRole = valid();
+        nullRole.setAllowedRoles(java.util.Arrays.asList("employee", null));
+        assertThatThrownBy(() -> registry(nullRole))
+                .isInstanceOf(KeycloakAdminException.class)
+                .hasMessageContaining("allowed-roles must hold role names");
+        KeycloakAdminConnectionConfig nullPath = valid();
+        nullPath.setAllowedGroupPaths(java.util.Arrays.asList("/staff", null));
+        assertThatThrownBy(() -> registry(nullPath)).isInstanceOf(KeycloakAdminException.class);
+    }
 }

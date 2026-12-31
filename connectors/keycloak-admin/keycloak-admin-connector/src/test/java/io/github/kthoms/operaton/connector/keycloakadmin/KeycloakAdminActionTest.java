@@ -911,4 +911,82 @@ class KeycloakAdminActionTest {
         assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(registry, parameters, true))
                 .hasMessageStartingWith("keycloak-admin-user-update: nothing to update");
     }
+
+    // --- fix pass --------------------------------------------------------------------------------------
+
+    @Test
+    void anIdThatAddressesAnotherResourceOfTheAdminApiChangesNothing() {
+        Map<String, Object> profileBefore = KeycloakServer.userProfile();
+
+        for (KeycloakAdminAction action : List.of(
+                KeycloakAdminAction.USER_UPDATE, KeycloakAdminAction.USER_DISABLE, KeycloakAdminAction.USER_LOGOUT)) {
+            assertThatThrownBy(() -> {
+                        if (action == KeycloakAdminAction.USER_UPDATE) {
+                            run(action, "userId", "profile", "firstName", "Mallory");
+                        } else {
+                            run(action, "userId", "profile");
+                        }
+                    })
+                    .as(action.id())
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .hasMessageContaining("did not answer the user with the requested id");
+        }
+        assertThat(KeycloakServer.userProfile()).isEqualTo(profileBefore);
+    }
+
+    @Test
+    void createRefusesTheServiceAccountPrefixAndCreatesNothing() {
+        for (String name : List.of("service-account-newclient", "Service-Account-NewClient")) {
+            assertThatThrownBy(() -> run(KeycloakAdminAction.USER_CREATE, "username", name))
+                    .as(name)
+                    .isInstanceOf(KeycloakAdminException.class)
+                    .isNotInstanceOf(KeycloakAdminApiException.class)
+                    .hasMessageContaining("is reserved for the service-account users");
+            assertThat(KeycloakServer.user(name.toLowerCase(java.util.Locale.ROOT)))
+                    .isNull();
+        }
+    }
+
+    @Test
+    void anEmailChangeResetsEmailVerifiedUnlessTheCallSaysOtherwise() {
+        createAda();
+        run(KeycloakAdminAction.USER_UPDATE, "username", USER, "emailVerified", true);
+        assertThat(KeycloakServer.user(USER)).containsEntry("emailVerified", true);
+
+        // the same address again: the flag stays
+        run(KeycloakAdminAction.USER_UPDATE, "username", USER, "email", "ada@example.org");
+        assertThat(KeycloakServer.user(USER)).containsEntry("emailVerified", true);
+
+        // another address, flag not given: reset (also on this connection, which allows emailVerified=true)
+        run(KeycloakAdminAction.USER_UPDATE, "username", USER, "email", "ada2@example.org");
+        assertThat(KeycloakServer.user(USER))
+                .containsEntry("email", "ada2@example.org")
+                .containsEntry("emailVerified", false);
+
+        // another address with the flag given: the call's value wins
+        run(KeycloakAdminAction.USER_UPDATE, "username", USER, "email", "ada3@example.org", "emailVerified", true);
+        assertThat(KeycloakServer.user(USER)).containsEntry("emailVerified", true);
+
+        // another field only: the flag stays
+        run(KeycloakAdminAction.USER_UPDATE, "username", USER, "lastName", "King");
+        assertThat(KeycloakServer.user(USER)).containsEntry("emailVerified", true);
+    }
+
+    @Test
+    void anEmailChangeOnAStrictConnectionLeavesTheFlagFalseAndTheVerifiedTrueIsStillRefused() {
+        createAda();
+        run(KeycloakAdminAction.USER_UPDATE, "username", USER, "emailVerified", true);
+        KeycloakAdminConnectionConfig config = KeycloakServer.connection();
+        config.setAllowEmailVerified(false);
+        KeycloakAdminRegistry strict = registryOf(config);
+
+        KeycloakAdminAction.USER_UPDATE.execute(strict, Map.of("username", USER, "email", "ada4@example.org"), true);
+        assertThat(KeycloakServer.user(USER))
+                .containsEntry("email", "ada4@example.org")
+                .containsEntry("emailVerified", false);
+        assertThatThrownBy(() -> KeycloakAdminAction.USER_UPDATE.execute(
+                        strict, Map.of("username", USER, "email", "ada5@example.org", "emailVerified", true), true))
+                .hasMessageContaining("allow-email-verified");
+        assertThat(KeycloakServer.user(USER)).containsEntry("email", "ada4@example.org");
+    }
 }

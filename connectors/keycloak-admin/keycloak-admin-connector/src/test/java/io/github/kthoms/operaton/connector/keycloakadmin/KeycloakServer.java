@@ -164,6 +164,11 @@ final class KeycloakServer {
         return (String) user(username).get("id");
     }
 
+    /** The realm's user-profile configuration, which {@code GET /users/profile} answers. */
+    static Map<String, Object> userProfile() {
+        return object(admin("GET", "/users/profile", null));
+    }
+
     /** The service-account user of client {@code clientId}, as {@code GET /users/{id}} represents it. */
     static Map<String, Object> serviceAccountUser(String clientId) {
         String client = (String) list(admin("GET", "/clients?clientId=" + encode(clientId), null))

@@ -85,6 +85,7 @@ acme.setRealm("acme");
 acme.setClientId("operaton-provisioning");
 acme.setClientSecret(System.getenv("KEYCLOAK_CLIENT_SECRET"));
 // what processes may grant; empty lists refuse every role and group change, List.of("*") allows all
+// (in a YAML or properties file write the single entry quoted: allowed-roles: ["*"])
 acme.setAllowedRoles(List.of("employee", "intranet/reader"));
 acme.setAllowedGroupPaths(List.of("/departments/engineering", "/departments/sales"));
 KeycloakAdminPlugin keycloak = new KeycloakAdminPlugin();
@@ -165,7 +166,7 @@ Every parameter, for the connectors and the delegates:
 | `email` | text | | Create and update: the user's email. Find: the email to match (ignores case). |
 | `firstName`, `lastName` | text | | Create and update. On update, an empty or blank text clears the field and `null` (or an absent parameter) leaves it unchanged. The same holds for `email`. |
 | `enabled` | boolean | `true` on create | Create and update. |
-| `emailVerified` | boolean | `false` on create | Create and update. `true` is refused unless the connection sets `allow-email-verified=true`; see [Security](#security). |
+| `emailVerified` | boolean | `false` on create | Create and update. `true` is refused unless the connection sets `allow-email-verified=true`; see [Security](#security). An update that changes `email` and does not give `emailVerified` sets it to `false`: the verification belongs to the old address. |
 | `attributes` | map or JSON object; values text or list of text | | Create and update. On update, the given attributes replace those of the same name, `null` or an empty list removes one, and the others stay. Free attributes can include ones that other systems use for authorization; see [Security](#security). |
 | `requiredActions` | list | | Create and update: actions the user must complete at the next login (`VERIFY_EMAIL`, `UPDATE_PASSWORD`, ...). Update replaces all. |
 | `groups` | list, or one text | | Groups add and remove: group paths (`/departments/engineering`) or group ids. A text is one group, never split at commas. |
@@ -383,7 +384,7 @@ These were made without asking and are open to change:
 - **The connector never repeats create, delete or the execute-actions email** after a server error or a lost answer, because their repeat gives a different result (409, 404, a second email).
 - **A name is one name.** `groups` and `roles` are never split at commas, and `.` and `..` are refused as path segments, because process data reaches them. `allowed-roles` and `allowed-group-paths` deny by default (an empty list refuses every role or group change, `*` alone allows all), and `allow-email-verified` is off by default.
 - **Client roles in `allowed-roles` are `<clientId>/<roleName>`**, split at the last `/`, so that an entry names one client's role and never a realm role or another client's role of the same name. A role name with `/` is refused unless the list is `*`, because it could not be told apart from such an entry.
-- **Service-account users are refused** by every operation on an existing user, at the cost of one `GET /users/{id}` per call for the operations that did not read the user already (update and disable did). The user name prefix `service-account-` counts, because Keycloak 26.8 does not return `serviceAccountClientId` in `GET /users/{id}` (the field counts too, should a version return it) and refuses to rename a service-account user; an ordinary user whose name starts with that prefix is refused too.
+- **Service-account users are refused** by every operation on an existing user, at the cost of one `GET /users/{id}` per call for the operations that did not read the user already (update and disable did). The user name prefix `service-account-` counts, because Keycloak 26.8 does not return `serviceAccountClientId` in `GET /users/{id}` (the field counts too, should a version return it) and refuses to rename a service-account user; an ordinary user whose name starts with that prefix is refused too, and so is creating one. `keycloak-admin-user-find` still returns such a user (its id changes nothing: every operation that changes a user refuses it). `attributes` may not hold the keys `username`, `email`, `firstName`, `lastName`, `emailVerified` or `enabled` (Keycloak reads the user profile from the attributes too, so such a key could set a field around the checks): use the parameter of that name. A member of a subgroup also inherits the roles of its parent groups, so list a subgroup path in `allowed-group-paths` only when its parents' roles are acceptable. `userId` must be the id of a user: an answer to `GET /users/{id}` with another id (for example `userId=profile`) fails the call before any change.
 - **A 429 without `Retry-After` is not retried for create, delete and the execute-actions email**, so that a proxy that forwarded the request before answering 429 cannot cause a second email.
 - **403 is never a BPMN error**: it means a missing realm-management role, which is a configuration error.
 - **Find answers `found = false` without the other keys**, instead of empty defaults, so a model cannot mistake a missing user for one with empty fields.
