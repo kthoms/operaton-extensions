@@ -88,6 +88,7 @@ extensions:
   - include: connectors/pulsar/extension.yml
   - include: connectors/push-notifications/extension.yml
   - include: connectors/redis/extension.yml
+  - include: connectors/rss/extension.yml
   - include: connectors/s3/extension.yml
   - include: connectors/salesforce/extension.yml
   - include: connectors/servicenow/extension.yml

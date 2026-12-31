@@ -106,6 +106,7 @@
     <module>solr</module>
     <module>vault</module>
     <module>keycloak-admin</module>
+    <module>rss</module>
     <!-- extensions:end -->
   </modules>
 </project>

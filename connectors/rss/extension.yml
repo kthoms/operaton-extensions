@@ -1,0 +1,26 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: rss
+kind: connector
+title: "RSS and Atom Feeds"
+shortDescription: "Fetch RSS and Atom feeds in BPMN processes and return the entries newer than a marker, with conditional GET, size and entry caps, an allow-list of hosts and XXE-safe parsing."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "RSS 2.0 and Atom (RFC 4287)" }
+  - { name: "ROME", version: "2.2", property: rome.version }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.rss", artifactId: rss-connector, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.rss", artifactId: rss-connector-spring-boot-starter, label: "Spring Boot starter", version: "0.1.0" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/rss/README.md"

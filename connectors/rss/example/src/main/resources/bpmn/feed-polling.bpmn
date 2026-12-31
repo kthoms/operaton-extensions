@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="feedPollingDefinitions" targetNamespace="http://operaton.org/extensions/examples/rss">
+  <bpmn:process id="feed-polling" name="Regulatory feed polling" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="pollDue" name="Poll due">
+      <bpmn:outgoing>toLoadMarker</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="pollCycle">
+        <bpmn:timeCycle>${regulatoryWatch.pollCycle}</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="toLoadMarker" sourceRef="pollDue" targetRef="loadMarker" />
+    <bpmn:serviceTask id="loadMarker" name="Load the marker of the last poll" operaton:expression="${regulatoryWatch.loadMarker(execution)}">
+      <bpmn:incoming>toLoadMarker</bpmn:incoming>
+      <bpmn:outgoing>toReadFeed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toReadFeed" sourceRef="loadMarker" targetRef="readFeed" />
+    <bpmn:serviceTask id="readFeed" name="Read the new notices of the feed">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="url">${regulatoryWatch.url}</operaton:inputParameter>
+            <operaton:inputParameter name="sinceId">${sinceId}</operaton:inputParameter>
+            <operaton:inputParameter name="etag">${etag}</operaton:inputParameter>
+            <operaton:inputParameter name="lastModified">${lastModified}</operaton:inputParameter>
+            <operaton:outputParameter name="notices">${entries}</operaton:outputParameter>
+            <operaton:outputParameter name="noticeCount">${entryCount}</operaton:outputParameter>
+            <operaton:outputParameter name="feedUnchanged">${notModified}</operaton:outputParameter>
+            <operaton:outputParameter name="sinceId">${nextSinceId}</operaton:outputParameter>
+            <operaton:outputParameter name="etag">${etag}</operaton:outputParameter>
+            <operaton:outputParameter name="lastModified">${lastModified}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>rss-fetch</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toReadFeed</bpmn:incoming>
+      <bpmn:outgoing>toStartReview</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toStartReview" sourceRef="readFeed" targetRef="startReview" />
+    <bpmn:serviceTask id="startReview" name="Start a review per new notice" operaton:expression="${regulatoryWatch.startReview(notice)}">
+      <bpmn:incoming>toStartReview</bpmn:incoming>
+      <bpmn:outgoing>toPolled</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" operaton:collection="${notices}" operaton:elementVariable="notice" />
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toPolled" sourceRef="startReview" targetRef="polled" />
+    <bpmn:endEvent id="polled" name="Feed polled">
+      <bpmn:incoming>toPolled</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="feedPollingDiagram">
+    <bpmndi:BPMNPlane id="feedPollingPlane" bpmnElement="feed-polling">
+      <bpmndi:BPMNShape id="pollDue_di" bpmnElement="pollDue">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="149" y="145" width="42" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="loadMarker_di" bpmnElement="loadMarker">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="readFeed_di" bpmnElement="readFeed">
+        <dc:Bounds x="390" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="startReview_di" bpmnElement="startReview">
+        <dc:Bounds x="540" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="polled_di" bpmnElement="polled">
+        <dc:Bounds x="692" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="681" y="145" width="58" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toLoadMarker_di" bpmnElement="toLoadMarker">
+        <di:waypoint x="188" y="120" />
+        <di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toReadFeed_di" bpmnElement="toReadFeed">
+        <di:waypoint x="340" y="120" />
+        <di:waypoint x="390" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toStartReview_di" bpmnElement="toStartReview">
+        <di:waypoint x="490" y="120" />
+        <di:waypoint x="540" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toPolled_di" bpmnElement="toPolled">
+        <di:waypoint x="640" y="120" />
+        <di:waypoint x="692" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
