@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_field_inspection" targetNamespace="http://operaton.org/extensions/couchdb/example">
+  <bpmn:error id="inspectionChanged" name="Inspection changed" errorCode="INSPECTION_CHANGED"/>
+  <bpmn:process id="field-inspection" name="Field inspection" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="inspectionPlanned" name="Inspection planned"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="inspectionPlanned" targetRef="registerInspection"/>
+    <bpmn:serviceTask id="registerInspection" name="Register inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-put</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"type": "inspection", "site": {"$param": "site"}, "inspector": {"$param": "inspector"}, "status": "OPEN"}</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:inputParameter name="inspector">${inspector}</operaton:inputParameter>
+            <operaton:outputParameter name="inspectionRev">${rev}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="registerInspection" targetRef="recordFindings"/>
+    <bpmn:userTask id="recordFindings" name="Record findings" operaton:assignee="${inspector}"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="recordFindings" targetRef="closeInspection"/>
+    <bpmn:serviceTask id="closeInspection" name="Close inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-put</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:inputParameter name="rev">${inspectionRev}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"type": "inspection", "site": {"$param": "site"}, "inspector": {"$param": "inspector"}, "status": "CLOSED", "findings": {"$param": "findings"}, "passed": {"$param": "passed"}}</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:inputParameter name="inspector">${inspector}</operaton:inputParameter>
+            <operaton:inputParameter name="findings">${findings}</operaton:inputParameter>
+            <operaton:inputParameter name="passed">${passed}</operaton:inputParameter>
+            <operaton:inputParameter name="conflictErrorCode">INSPECTION_CHANGED</operaton:inputParameter>
+            <operaton:outputParameter name="inspectionRev">${rev}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="inspectionChangedEvent" name="Changed by someone else" attachedToRef="closeInspection">
+      <bpmn:errorEventDefinition id="inspectionChangedDefinition" errorRef="inspectionChanged" operaton:errorMessageVariable="conflictMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f4" sourceRef="inspectionChangedEvent" targetRef="reloadInspection"/>
+    <bpmn:serviceTask id="reloadInspection" name="Reload inspection">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-get</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${inspectionId}</operaton:inputParameter>
+            <operaton:outputParameter name="inspectionRev">${rev}</operaton:outputParameter>
+            <operaton:outputParameter name="currentStatus">${result.status}</operaton:outputParameter>
+            <operaton:outputParameter name="currentNote">${result.note}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="reloadInspection" targetRef="reviewChange"/>
+    <bpmn:userTask id="reviewChange" name="Review the concurrent change" operaton:assignee="${inspector}"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="reviewChange" targetRef="closeInspection"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="closeInspection" targetRef="findOpenInspections"/>
+    <bpmn:serviceTask id="findOpenInspections" name="Find open inspections of the site">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>couchdb-find</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="selector">{"type": "inspection", "site": {"$param": "site"}, "status": "OPEN"}</operaton:inputParameter>
+            <operaton:inputParameter name="fields">_id, inspector</operaton:inputParameter>
+            <operaton:inputParameter name="limit">10</operaton:inputParameter>
+            <operaton:inputParameter name="site">${site}</operaton:inputParameter>
+            <operaton:outputParameter name="openInspections">${count}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f8" sourceRef="findOpenInspections" targetRef="siteOpen"/>
+    <bpmn:exclusiveGateway id="siteOpen" name="More open inspections at the site?" default="noMore"/>
+    <bpmn:sequenceFlow id="more" name="yes" sourceRef="siteOpen" targetRef="siteStillOpen">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${openInspections &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="noMore" name="no" sourceRef="siteOpen" targetRef="siteCleared"/>
+    <bpmn:endEvent id="siteStillOpen" name="Site still has open inspections"/>
+    <bpmn:endEvent id="siteCleared" name="Site cleared"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_field_inspection">
+    <bpmndi:BPMNPlane id="Plane_field_inspection" bpmnElement="field-inspection">
+      <bpmndi:BPMNShape id="inspectionPlanned_di" bpmnElement="inspectionPlanned">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="125" y="145" width="90" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registerInspection_di" bpmnElement="registerInspection">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="recordFindings_di" bpmnElement="recordFindings">
+        <dc:Bounds x="390" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="closeInspection_di" bpmnElement="closeInspection">
+        <dc:Bounds x="540" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="inspectionChangedEvent_di" bpmnElement="inspectionChangedEvent">
+        <dc:Bounds x="602" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="645" y="180" width="90" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reloadInspection_di" bpmnElement="reloadInspection">
+        <dc:Bounds x="540" y="240" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewChange_di" bpmnElement="reviewChange">
+        <dc:Bounds x="390" y="240" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findOpenInspections_di" bpmnElement="findOpenInspections">
+        <dc:Bounds x="690" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="siteOpen_di" bpmnElement="siteOpen" isMarkerVisible="true">
+        <dc:Bounds x="845" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="760" y="40" width="100" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="siteStillOpen_di" bpmnElement="siteStillOpen">
+        <dc:Bounds x="952" y="22" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="siteCleared_di" bpmnElement="siteCleared">
+        <dc:Bounds x="952" y="182" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="390" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="490" y="120"/>
+        <di:waypoint x="540" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="620" y="178"/>
+        <di:waypoint x="620" y="240"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="540" y="280"/>
+        <di:waypoint x="490" y="280"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="440" y="240"/>
+        <di:waypoint x="440" y="200"/>
+        <di:waypoint x="560" y="200"/>
+        <di:waypoint x="560" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
+        <di:waypoint x="640" y="120"/>
+        <di:waypoint x="690" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
+        <di:waypoint x="790" y="120"/>
+        <di:waypoint x="845" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="more_di" bpmnElement="more">
+        <di:waypoint x="870" y="95"/>
+        <di:waypoint x="870" y="40"/>
+        <di:waypoint x="952" y="40"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="878" y="20" width="20" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="noMore_di" bpmnElement="noMore">
+        <di:waypoint x="870" y="145"/>
+        <di:waypoint x="870" y="200"/>
+        <di:waypoint x="952" y="200"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="878" y="180" width="20" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
