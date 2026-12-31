@@ -50,13 +50,14 @@ class EntryPathsTest {
                 "aux/readme|has a Windows device name",
                 "docs./a.txt|has a path segment ending in a dot or a space",
                 "'a.txt '|has a path segment ending in a dot or a space",
-                "evil\u202Etxt.exe|has a bidirectional or zero-width format character in its name",
-                "a\u200Bb|has a bidirectional or zero-width format character",
-                "a\u2066b|has a bidirectional or zero-width format character",
-                "\uFEFFa|has a bidirectional or zero-width format character",
-                "a\uDB40\uDC01b|has a bidirectional or zero-width format character",
-                "\uDB40\uDC20a|has a bidirectional or zero-width format character",
-                "a\uDB40\uDC7F|has a bidirectional or zero-width format character",
+                "evil\u202Etxt.exe|has a bidirectional, zero-width or TAG format character in its name",
+                "a\u200Bb|has a bidirectional, zero-width or TAG format character",
+                "a\u2066b|has a bidirectional, zero-width or TAG format character",
+                "\uFEFFa|has a bidirectional, zero-width or TAG format character",
+                "\uDB40\uDC00a|has a bidirectional, zero-width or TAG format character",
+                "a\uDB40\uDC01b|has a bidirectional, zero-width or TAG format character",
+                "\uDB40\uDC20a|has a bidirectional, zero-width or TAG format character",
+                "a\uDB40\uDC7F|has a bidirectional, zero-width or TAG format character",
             })
     void refusedPathsNameTheEntryAndTheRuleButNotTheName(String raw, String message) {
         assertThatThrownBy(() -> EntryPaths.normalize(raw, "Entry 7", false))

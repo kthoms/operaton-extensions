@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.archive.service;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
@@ -103,7 +104,9 @@ public final class ArchiveService implements AutoCloseable {
         Objects.requireNonNull(format, "format");
         ArchiveWriter writer = new ArchiveWriter(settings, this::checkInterrupted);
         List<NamedContent> checked = writer.check(format, List.copyOf(files));
-        Instant now = Instant.now();
+        // whole seconds: the tar and gzip headers record seconds, and a fractional PAX mtime would make the size of the
+        // same archive vary from call to call (max-archive-size is checked on it)
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         return run("creation", () -> writer.write(format, checked, now));
     }
 

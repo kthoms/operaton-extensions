@@ -15,7 +15,7 @@ import java.util.List;
  * alone, so this walk refuses links and encrypted entries there, checks every name with {@link EntryPaths} (a tool
  * that reads the central directory unpacks by those names), and counts the entries against {@code max-entries}
  * before it keeps a record of each. The count must equal the count the end record declares; the reader later
- * compares every streamed entry with its record (name, method, sizes), so an archive whose local entries and central
+ * compares every streamed entry with its record (name, method, sizes, CRC-32), so an archive whose local entries and central
  * directory disagree is refused. Format: PKWARE APPNOTE 6.3.10, sections 4.3.12 to 4.3.16 and 4.5.3. Stateless.
  */
 final class ZipCentralDirectory {

@@ -22,7 +22,8 @@ import org.apache.commons.compress.compressors.gzip.GzipParameters;
 /**
  * Writes an archive into memory from files the caller gives. The entry paths pass the same checks as the paths of an
  * archive that is read, so a created archive never carries a path that leaves its directory, and the count and sizes
- * are bounded by the same limits, the size of the created archive by {@code max-archive-size}. Not thread-safe: one instance per call.
+ * are bounded by the same limits, the size of the created archive by {@code max-archive-size}, which stops the
+ * writing at the first byte beyond it. Not thread-safe: one instance per call.
  */
 final class ArchiveWriter {
 
@@ -76,7 +77,7 @@ final class ArchiveWriter {
 
     /** Writes checked files (see {@link #check}); every entry gets the modification time {@code now}. */
     CreatedArchive write(ArchiveFormat format, List<NamedContent> files, Instant now) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        BoundedBuffer out = new BoundedBuffer(settings.maxArchiveBytes());
         try {
             switch (format) {
                 case ZIP -> writeZip(out, files, now);
@@ -94,12 +95,35 @@ final class ArchiveWriter {
         } catch (IOException | RuntimeException e) {
             throw ArchiveConnectorException.libraryFailure("Writing the %s archive failed".formatted(format.name()), e);
         }
-        if (out.size() > settings.maxArchiveBytes()) {
-            throw new ArchiveConnectorException(
-                    "The created archive is %d bytes, more than the limit of %d (max-archive-size)"
-                            .formatted(out.size(), settings.maxArchiveBytes()));
-        }
         return new CreatedArchive(out.toByteArray(), files.size());
+    }
+
+    /** The in-memory result: it fails at the first byte beyond {@code max-archive-size}, so the buffer never outgrows it. */
+    private static final class BoundedBuffer extends ByteArrayOutputStream {
+        private final long limit;
+
+        BoundedBuffer(long limit) {
+            this.limit = limit;
+        }
+
+        @Override
+        public synchronized void write(int b) {
+            check(1);
+            super.write(b);
+        }
+
+        @Override
+        public synchronized void write(byte[] b, int off, int len) {
+            check(len);
+            super.write(b, off, len);
+        }
+
+        private void check(int more) {
+            if ((long) count + more > limit) {
+                throw new ArchiveConnectorException(
+                        "The created archive is more than the limit of %d bytes (max-archive-size)".formatted(limit));
+            }
+        }
     }
 
     private void writeZip(OutputStream out, List<NamedContent> files, Instant now) throws IOException {

@@ -392,8 +392,12 @@ class ArchiveServiceTest {
             assertThat(exact.create(format, files).bytes()).hasSize(size);
             assertThatThrownBy(() -> below.create(format, files))
                     .isInstanceOf(ArchiveConnectorException.class)
-                    .hasMessage("The created archive is %d bytes, more than the limit of %d (max-archive-size)"
-                            .formatted(size, size - 1));
+                    .hasMessage("The created archive is more than the limit of %d bytes (max-archive-size)"
+                            .formatted(size - 1));
+            // the size does not vary between calls (the entry times are whole seconds)
+            for (int i = 0; i < 5; i++) {
+                assertThat(exact.create(format, files).bytes()).hasSize(size);
+            }
         }
     }
 

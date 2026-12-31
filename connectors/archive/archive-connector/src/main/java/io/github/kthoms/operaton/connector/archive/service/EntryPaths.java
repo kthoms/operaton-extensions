@@ -120,7 +120,7 @@ final class EntryPaths {
         }
         if (raw.codePoints().anyMatch(EntryPaths::isInvisibleFormat)) {
             throw new ArchiveConnectorException(
-                    "%s has a bidirectional or zero-width format character in its name: refused (it can disguise"
+                    "%s has a bidirectional, zero-width or TAG format character in its name: refused (it can disguise"
                                     .formatted(entry)
                             + " the name)");
         }
