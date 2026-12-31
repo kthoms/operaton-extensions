@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.couchdb;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.kthoms.operaton.connector.couchdb.internal.LongText;
 import io.github.kthoms.operaton.connector.couchdb.internal.RestClient;
 
 /**
@@ -32,14 +33,7 @@ public final class CouchDbConnection {
             throw new CouchDbConnectorException("Connection '" + name + "': default-limit must be between 1 and "
                     + "max-limit (" + maxLimit + "), but is " + defaultLimit);
         }
-        this.stringVariableLimit = p.getStringVariableLimit();
-        if (stringVariableLimit < 1 || stringVariableLimit > CouchDbConnectionProperties.MAX_STRING_VARIABLE_LIMIT) {
-            throw new CouchDbConnectorException("Connection '" + name + "': string-variable-limit must be between 1"
-                    + " and " + CouchDbConnectionProperties.MAX_STRING_VARIABLE_LIMIT + ", but is "
-                    + stringVariableLimit
-                    + " (the engine stores a string variable in ACT_RU_VARIABLE.TEXT_: 2000 characters on Oracle,"
-                    + " 4000 on the other databases)");
-        }
+        this.stringVariableLimit = LongText.checkLimit(name, p.getStringVariableLimit());
         String database = p.getDefaultDatabase();
         if (database == null || database.isBlank()) {
             this.defaultDatabase = null;

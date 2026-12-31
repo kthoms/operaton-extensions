@@ -54,7 +54,9 @@ CouchDB writes are **not part of the engine transaction**. Each call writes and 
   configuration.
 - After CouchDB confirmed a write, an answer the connector cannot read (no `rev` in it, for example) is logged as a
   warning and the outputs it cannot fill are left `null`, instead of failing the call and having the job write a second
-  time.
+  time. The outputs that can be unset are `id` and `rev` of `couchdb-put`, `rev` of `couchdb-delete`, and `written`,
+  `failed`, `failures`, `conflicts` and `results` of `couchdb-bulk` (all five together, when the answer is not one
+  result per document). A step that reads these outputs must accept `null`.
 
 ## Installation
 
@@ -144,7 +146,9 @@ calls `close()` on the plugin, which is the same instance the engine holds.
 
 A connector is a service task with `operaton:connector`. URL, user name and password are configuration only; there are
 no inputs for them. A process author can reach only the CouchDB servers configured as connections, by name, with that
-connection's credentials; the model cannot choose a host, a URL or credentials. Closing an inspection with the revision the process read, with the conflict mapped to a BPMN error:
+connection's credentials; the model cannot choose a host, a URL or credentials.
+
+The next example closes an inspection with the revision the process read and maps a conflict to a BPMN error:
 
 ```xml
 <bpmn:error id="inspectionChanged" errorCode="INSPECTION_CHANGED"/>
@@ -270,7 +274,9 @@ A name without a value fails the call. A placeholder value that is a map, a list
 structure; a key starting with `$` anywhere inside it (`{"$ne": null}`, `{"$regex": ".*"}`) is a query operator and is
 refused, because a value from a form or another system could otherwise widen a selector to documents the model never
 meant to reach. Set `allowOperatorsInValues: true` on the call only when the value is trusted (built by the model, not
-taken from outside); with it, such a value can select any document of the database the connection can read. Every input that is not a connector input (here `site`) is a placeholder value
+taken from outside); with it, such a value can select any document of the database the connection can read.
+
+Every input that is not a connector input (here `site`) is a placeholder value
 and must be named by a `$param` of the call: an input that no operation reads and no `$param` refers to (`alowMissing`)
 is a misspelt input and fails the call, and so does a connector input that this operation does not read (`limit` on
 `couchdb-get`). The optional `parameters` map adds placeholder values that need no reference.
@@ -286,53 +292,41 @@ maps and lists, for `S(result).prop(..)` and JSON path expressions.
 
 ### Parameters
 
-| Input | Type | Default | Meaning |
-|---|---|---|---|
-| `connection` | text | `default`, or the only connection | Name of the configured connection. |
-| `database` | text | the connection's `default-database` | Database of the call. |
-| `parameters` | map | none | Placeholder values that need no `$param` reference. |
-| `id` | text | none (`couchdb-put`: a server-generated id) | Document id. |
-| `rev` | text | none | Revision that was read (`couchdb-put` update, `couchdb-delete`, `couchdb-get` of an older revision). |
-| `document` | JSON object (text, map or Spin) | required for `couchdb-put` | The document to store; replaces the whole document. |
-| `documents` | JSON array (text, list or Spin) | required for `couchdb-bulk` | The documents of a bulk, at most 10 000. |
-| `allowMissing` | boolean | `false` | A missing document is a result (`found`/`deleted` `false`) instead of a failure. |
-| `conflictErrorCode` | text | none | Error code of the BPMN error thrown on a revision conflict; without it a conflict fails with status 409. |
-| `failOnError` | boolean | `true` | A rejected bulk document fails the call; `false` returns the rejections as outputs. |
-| `allowOperatorsInValues` | boolean | `false` | Allows `$` keys (query operators) inside map, list or Spin placeholder values. |
-| `selector` | JSON object | required for `couchdb-find` | Mango selector. |
-| `fields` | text (comma separated) or list | all fields | Fields of each returned document. |
-| `sort` | JSON array, or `field` / `field:desc` | none | Sort order; needs an index. |
-| `limit` | integer | the connection's `default-limit` | Documents or rows returned, at most `max-limit`. |
-| `skip` | integer | `0` | Documents or rows skipped first. |
-| `useIndex` | text or list | none | Design document, or design document and index name, of the index to use. |
-| `resultFormat` | `DOCUMENTS` or `SINGLE_DOCUMENT` | `DOCUMENTS` | A list, or exactly one document. |
-| `resultAs` | `map` or `json` | `map` | Maps and lists, or a Spin JSON value. |
-| `allowEmpty` | boolean | `false` | `SINGLE_DOCUMENT` without a match returns `null` instead of failing. |
-| `designDoc` | text | required for `couchdb-view` | Design document, with or without `_design/`. |
-| `view` | text | required for `couchdb-view` | View name. |
-| `key`, `keys`, `startKey`, `endKey` | JSON value (`keys`: array) | none | View keys; `key` cannot be combined with the others. |
-| `inclusiveEnd` | boolean | `true` (CouchDB) | Whether `endKey` is included. |
-| `descending` | boolean | `false` | Reverse order. |
-| `includeDocs` | boolean | `false` | Adds each row's document as `doc`. |
-| `reduce` | boolean | `true` when the view has a reduce function (CouchDB) | Runs the reduce function. |
-| `group` | boolean | `false` | Groups the reduce by key. |
-| `groupLevel` | integer | none | Groups the reduce by the first n key elements. |
+"Used by" names the connectors that read the input; "required" in the Default column means required by that connector. An input that an operation does not read fails the call.
+
+| Input | Type | Default | Used by | Meaning |
+|---|---|---|---|---|
+| `connection` | text | `default`, or the only connection | all | Name of the configured connection. |
+| `database` | text | the connection's `default-database` | all | Database of the call. |
+| `parameters` | map | none | all | Placeholder values that need no `$param` reference. |
+| `id` | text | none (`couchdb-put`: a server-generated id) | `couchdb-get` (required), `couchdb-put`, `couchdb-delete` (required) | Document id. |
+| `rev` | text | none | `couchdb-get`, `couchdb-put`, `couchdb-delete` (required) | Revision that was read (`couchdb-put` update, `couchdb-delete`, `couchdb-get` of an older revision). |
+| `document` | JSON object (text, map or Spin) | required | `couchdb-put` | The document to store; replaces the whole document. |
+| `documents` | JSON array (text, list or Spin) | required | `couchdb-bulk` | The documents of a bulk, at most 10 000. |
+| `allowMissing` | boolean | `false` | `couchdb-get`, `couchdb-delete` | A missing document is a result (`found`/`deleted` `false`) instead of a failure. |
+| `conflictErrorCode` | text | none | `couchdb-put`, `couchdb-delete` | Error code of the BPMN error thrown on a revision conflict; without it a conflict fails with status 409. |
+| `failOnError` | boolean | `true` | `couchdb-bulk` | A rejected bulk document fails the call; `false` returns the rejections as outputs. |
+| `allowOperatorsInValues` | boolean | `false` | `couchdb-put`, `couchdb-bulk`, `couchdb-find`, `couchdb-view` | Allows `$` keys (query operators) inside map, list or Spin placeholder values. |
+| `selector` | JSON object | required | `couchdb-find` | Mango selector. |
+| `fields` | text (comma separated) or list | all fields | `couchdb-find` | Fields of each returned document. |
+| `sort` | JSON array, or `field` / `field:desc` | none | `couchdb-find` | Sort order; needs an index. |
+| `limit` | integer | the connection's `default-limit` | `couchdb-find`, `couchdb-view` | Documents or rows returned, at most `max-limit`. |
+| `skip` | integer | `0` | `couchdb-find`, `couchdb-view` | Documents or rows skipped first. |
+| `useIndex` | text or list | none | `couchdb-find` | Design document, or design document and index name, of the index to use. |
+| `resultFormat` | `DOCUMENTS` or `SINGLE_DOCUMENT` | `DOCUMENTS` | `couchdb-find` | A list, or exactly one document. |
+| `resultAs` | `map` or `json` | `map` | `couchdb-get`, `couchdb-find`, `couchdb-view` | Maps and lists, or a Spin JSON value. |
+| `allowEmpty` | boolean | `false` | `couchdb-find` | `SINGLE_DOCUMENT` without a match returns `null` instead of failing. |
+| `designDoc` | text | required | `couchdb-view` | Design document, with or without `_design/`. |
+| `view` | text | required | `couchdb-view` | View name. |
+| `key`, `keys`, `startKey`, `endKey` | JSON value (`keys`: array) | none | `couchdb-view` | View keys; `key` cannot be combined with the others. |
+| `inclusiveEnd` | boolean | `true` (CouchDB) | `couchdb-view` | Whether `endKey` is included. |
+| `descending` | boolean | `false` | `couchdb-view` | Reverse order. |
+| `includeDocs` | boolean | `false` | `couchdb-view` | Adds each row's document as `doc`. |
+| `reduce` | boolean | `true` when the view has a reduce function (CouchDB) | `couchdb-view` | Runs the reduce function. |
+| `group` | boolean | `false` | `couchdb-view` | Groups the reduce by key. |
+| `groupLevel` | integer | none | `couchdb-view` | Groups the reduce by the first n key elements. |
 
 Any other input is a placeholder value and must be named by a `$param` of the call.
-
-### Inputs
-
-Common: `connection` (name; default `default`, or the only connection), `database` (default: the connection's
-`default-database`), `parameters` (placeholder values).
-
-| Connector | Inputs |
-|---|---|
-| `couchdb-get` | `id` (required), `rev`, `allowMissing`, `resultAs` |
-| `couchdb-put` | `document` (required), `id`, `rev`, `conflictErrorCode`, `allowOperatorsInValues` |
-| `couchdb-delete` | `id` (required), `rev` (required), `allowMissing`, `conflictErrorCode` |
-| `couchdb-bulk` | `documents` (required), `failOnError` (default `true`), `allowOperatorsInValues` |
-| `couchdb-find` | `selector` (required), `fields` (comma separated or list), `sort`, `limit`, `skip`, `useIndex` (a design document, or a design document and an index name), `resultFormat`, `resultAs`, `allowEmpty`, `allowOperatorsInValues` |
-| `couchdb-view` | `designDoc` (required), `view` (required), `key` or `keys` or `startKey`/`endKey`, `inclusiveEnd`, `descending`, `limit`, `skip`, `includeDocs`, `reduce`, `group`, `groupLevel`, `resultAs`, `allowOperatorsInValues` |
 
 A database name must be a valid CouchDB name (`[a-z][a-z0-9_$()+/-]*`, at most 238 characters); system databases
 (`_users`, `_replicator`) are refused. A document id must not start with `_` (design and local documents are managed by
@@ -370,22 +364,22 @@ of the job then meets a conflict. Keep writes revision-based so that a repeat is
 Per connection, under `operaton.extensions.connector.couchdb.connections.<name>` (Spring Boot) or as
 `CouchDbConnectionProperties` (plain engine):
 
-| Property | Default | Meaning |
-|---|---|---|
-| `operaton.extensions.connector.couchdb.enabled` | `true` | Registers the plugin (Spring Boot starter). |
-| `…connections.<name>.url` | required | The server, `http://host:5984` or `https://host:6984`, optionally with a path prefix for a reverse proxy. No credentials, query or fragment in the URL. |
-| `…username`, `…password` | none | Basic authentication; both or neither. The user name must not contain `:`. |
-| `…default-database` | none | Database used when a call gives none. |
-| `…default-limit` | `25` | Documents or rows returned by a find or view that sets no `limit`; `1` to `max-limit`. |
-| `…max-limit` | `10000` | Largest `limit` a call may ask for; `1` to `100000`. |
-| `…connect-timeout` | `5s` | Time to establish a connection. |
-| `…request-timeout` | `30s` | Time limit of one request, including reading the answer. |
-| `…string-variable-limit` | `2000` | Longest text output handed to the engine as a string variable, `1` to `4000`; set it to the width of your engine's text column (2000 on Oracle, 4000 on the other databases). See "Long text outputs" below. |
-| `…max-response-bytes` | `16777216` (16 MiB) | Largest answer of one request, in bytes; valid `1` to `2147483638`. A larger answer fails the call; a large `limit` may need a higher value. |
-| `…trust-store`, `…trust-store-password`, `…trust-store-type` | JVM trust, `PKCS12` | Trust store with the server's CA for `https`. |
-| `…key-store`, `…key-store-password`, `…key-store-type` | none, `PKCS12` | Client certificate for mutual TLS. |
-| `…insecure-skip-verify` | `false` | Turns certificate and host name checks off (logs a warning); for local experiments only. Cannot be combined with `trust-store`. |
-| `…allow-insecure-http` | `false` | Allows an `http://` URL for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x` and `::1` only, so credentials and documents do not travel in clear text. |
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `operaton.extensions.connector.couchdb.enabled` | boolean | `true` | Registers the plugin (Spring Boot starter). |
+| `…connections.<name>.url` | text | required | The server, `http://host:5984` or `https://host:6984`, optionally with a path prefix for a reverse proxy. No credentials, query or fragment in the URL. |
+| `…username`, `…password` | text, text | none | Basic authentication; both or neither. The user name must not contain `:`. |
+| `…default-database` | text | none | Database used when a call gives none. |
+| `…default-limit` | int | `25` | Documents or rows returned by a find or view that sets no `limit`; `1` to `max-limit`. |
+| `…max-limit` | int | `10000` | Largest `limit` a call may ask for; `1` to `100000`. |
+| `…connect-timeout` | duration | `5s` | Time to establish a connection. |
+| `…request-timeout` | duration | `30s` | Time limit of one request, including reading the answer. |
+| `…string-variable-limit` | int | `2000` | Longest text output handed to the engine as a string variable, `1` to `4000`; set it to the width of your engine's text column (2000 on Oracle, 4000 on the other databases). See "Long text outputs" below. |
+| `…max-response-bytes` | bytes | `16777216` (16 MiB) | Largest answer of one request, in bytes; valid `1` to `2147483638`. A larger answer fails the call; a large `limit` may need a higher value. |
+| `…trust-store`, `…trust-store-password`, `…trust-store-type` | path, text, text | JVM trust, `PKCS12` | Trust store with the server's CA for `https`. |
+| `…key-store`, `…key-store-password`, `…key-store-type` | path, text, text | none, `PKCS12` | Client certificate for mutual TLS. |
+| `…insecure-skip-verify` | boolean | `false` | Turns certificate and host name checks off (logs a warning); for local experiments only. Cannot be combined with `trust-store`. |
+| `…allow-insecure-http` | boolean | `false` | Allows an `http://` URL for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x` and `::1` only, so credentials and documents do not travel in clear text. |
 
 Every setting is checked when the engine starts: an invalid URL, a limit out of range, a user name without password or
 with `:`, TLS settings with an `http` URL, or `insecure-skip-verify` together with a trust store stop the startup with a message that names the connection and the setting. A
@@ -471,9 +465,11 @@ Design notes and best-guess decisions:
   documents; database names are validated, so that a name cannot address a system database or change the request path.
 - Mango paging uses `skip` and `hasMore`; CouchDB's `bookmark` is not offered, which keeps every text output short.
 - Long text outputs (CFG-9): every text output is bounded by `string-variable-limit` (default 2000, 1 to 4000), see
-  "Long text outputs" under Configuration. The other connectors' `LongText`, which stores a long text as a JSON object
-  value, is not used: it works for delegates that set typed variables, but a connector's output mapping hands the engine
-  the plain text, so the connector bounds or refuses instead (as the Neo4j connector does for `neo4j-value`). Server
+  "Long text outputs" under Configuration. The `LongText` of the other connectors stores a long text as a JSON object
+  value, which works for delegates that set typed variables. The CouchDB connector has no delegates and its output
+  mappings hand the engine the plain text, so its `internal/LongText` (ported, see `NOTICE`) carries only the limit
+  check and the limit is enforced: a text over it is refused or left unset, as described under Configuration. The Neo4j
+  connector ships `LongText` for its delegates and refuses over-limit text on its Connect path (`neo4j-value`). Server
   text (`error`, `reason`, `warning`, bulk ids and reasons) is shortened to 300 characters wherever it reaches a message
   or an output.
 - Placeholder values are data: `$` keys inside a map, list or Spin value are refused unless `allowOperatorsInValues`.

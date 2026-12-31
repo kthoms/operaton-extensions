@@ -60,6 +60,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.kthoms.operaton.connector.couchdb.internal.JsonValues;
+import io.github.kthoms.operaton.connector.couchdb.internal.LongText;
 import io.github.kthoms.operaton.connector.couchdb.internal.RestClient;
 import io.github.kthoms.operaton.connector.couchdb.internal.ServerText;
 import java.net.URLEncoder;
@@ -207,7 +208,7 @@ public final class CouchDbOperations {
             return;
         }
         int limit = connection.stringVariableLimit();
-        if (limit < CouchDbNames.MAX_REVISION_CHARS) {
+        if (!LongText.fits(CouchDbNames.MAX_REVISION_CHARS, limit)) {
             throw new CouchDbConnectorException("string-variable-limit " + limit + " of connection '"
                     + connection.name() + "' is too small for the output 'rev' (a CouchDB revision has up to "
                     + CouchDbNames.MAX_REVISION_CHARS + " characters); raise string-variable-limit");
@@ -220,7 +221,7 @@ public final class CouchDbOperations {
      */
     private static void checkIdFits(CouchDbConnection connection, String id) {
         int limit = connection.stringVariableLimit();
-        if (id != null && id.length() > limit && CouchDbConnectors.currentConfiguration() != null) {
+        if (id != null && !LongText.fits(id.length(), limit) && CouchDbConnectors.currentConfiguration() != null) {
             throw new CouchDbConnectorException("The document id has " + id.length() + " characters, more than the"
                     + " string-variable-limit (" + limit + ") of connection '" + connection.name() + "'; the output"
                     + " 'id' could not be stored as a process variable. Use a shorter id or raise"
@@ -238,7 +239,7 @@ public final class CouchDbOperations {
         int limit = connection.stringVariableLimit();
         boolean write = operation == CouchDbOperation.PUT || operation == CouchDbOperation.DELETE;
         for (Map.Entry<String, Object> entry : outputs.entrySet()) {
-            if (entry.getValue() instanceof String text && text.length() > limit) {
+            if (entry.getValue() instanceof String text && !LongText.fits(text.length(), limit)) {
                 if (!write) {
                     throw new CouchDbConnectorException("The output '" + entry.getKey() + "' has " + text.length()
                             + " characters, more than the string-variable-limit (" + limit + ") of connection '"
@@ -395,7 +396,9 @@ public final class CouchDbOperations {
         // the write is confirmed: from here on nothing fails the call (ERR-9), an unreadable confirmation is logged
         String confirmedId = confirmedId(response.body(), id, "couchdb-put", database);
         out.put(ID, confirmedId);
-        out.put(REV, confirmedRevision(response.body(), confirmedId, "couchdb-put", database));
+        out.put(
+                REV,
+                confirmedRevision(response.body(), confirmedId != null ? confirmedId : id, "couchdb-put", database));
         return out;
     }
 

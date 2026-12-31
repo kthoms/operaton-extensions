@@ -299,6 +299,75 @@ class CouchDbOperationsIT {
 
     @Test
     @SuppressWarnings("unchecked")
+    void findWithUseIndexNamesTheDesignDocumentOrTheDesignDocumentAndTheIndex() {
+        inspections();
+        CouchDbSupport.request(
+                "POST",
+                "/" + db + "/_index",
+                "{\"index\": {\"fields\": [\"due\"]}, \"ddoc\": \"ddoc-due\", \"name\": \"by-due\","
+                        + " \"type\": \"json\"}");
+        CouchDbSupport.request(
+                "POST",
+                "/" + db + "/_index",
+                "{\"index\": {\"fields\": [\"status\"]}, \"ddoc\": \"ddoc-status\", \"name\": \"by-status\","
+                        + " \"type\": \"json\"}");
+        String selector = "{\"due\": {\"$gte\": 1}}";
+
+        Map<String, Object> byDesignDoc = run(
+                CouchDbOperation.FIND,
+                in("selector", selector, "sort", "due", "fields", "_id", "useIndex", "ddoc-due"));
+        Map<String, Object> byBoth = run(
+                CouchDbOperation.FIND,
+                in("selector", selector, "sort", "due", "fields", "_id", "useIndex", List.of("ddoc-due", "by-due")));
+
+        for (Map<String, Object> page : List.of(byDesignDoc, byBoth)) {
+            assertThat((List<Map<String, Object>>) page.get("result"))
+                    .containsExactly(
+                            Map.of("_id", "i2"), Map.of("_id", "i3"), Map.of("_id", "i1"), Map.of("_id", "i5"));
+            // the index serves the sorted query: CouchDB has nothing to warn about
+            assertThat(page)
+                    .containsEntry("count", 4L)
+                    .containsEntry("hasMore", false)
+                    .containsEntry("warning", null);
+        }
+        // a named index that cannot serve the query is reported by CouchDB, which proves useIndex reaches it
+        Map<String, Object> wrongIndex = run(
+                CouchDbOperation.FIND,
+                in(
+                        "selector",
+                        selector,
+                        "sort",
+                        "due",
+                        "fields",
+                        "_id",
+                        "useIndex",
+                        List.of("ddoc-status", "by-status")));
+        assertThat(wrongIndex.get("warning"))
+                .isEqualTo(
+                        "_design/ddoc-status, by-status was not used because it is not a valid index for this query.");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aCallTakesAPlaceholderValueFromTheParametersMapWithoutAParamReferenceInTheInputs() {
+        inspections();
+
+        Map<String, Object> page = run(
+                CouchDbOperation.FIND,
+                in(
+                        "selector",
+                        "{\"site\": {\"$param\": \"site\"}, \"status\": {\"$param\": \"status\"}}",
+                        "parameters",
+                        Map.of("site", "S-1", "status", "CLOSED"),
+                        "fields",
+                        "_id"));
+
+        assertThat((List<Map<String, Object>>) page.get("result")).containsExactly(Map.of("_id", "i4"));
+        assertThat(page).containsEntry("count", 1L);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void findReturnsAPageOfTheMatchesSortedWithHasMore() {
         inspections();
         CouchDbSupport.request(
@@ -518,6 +587,37 @@ class CouchDbOperationsIT {
                 .containsExactly(
                         Map.of("key", List.of("CLOSED"), "value", 1), Map.of("key", List.of("OPEN"), "value", 4));
         assertThat(counts).containsEntry("totalRows", null).containsEntry("offset", null);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void viewInclusiveEndFalseLeavesOutTheRowsOfTheEndKey() {
+        inspections();
+        CouchDbSupport.store(
+                db,
+                "_design/inspections",
+                "{\"views\": {\"by-status\": {\"map\": \"function (doc) { emit([doc.status, doc.site], doc.due); }\"}}}");
+        Map<String, Object> inputs = in(
+                "designDoc",
+                "inspections",
+                "view",
+                "by-status",
+                "startKey",
+                "[\"OPEN\", \"S-1\"]",
+                "endKey",
+                "[\"OPEN\", \"S-2\"]");
+
+        Map<String, Object> inclusive = run(CouchDbOperation.VIEW, new java.util.HashMap<>(inputs));
+        inputs.put("inclusiveEnd", false);
+        Map<String, Object> exclusive = run(CouchDbOperation.VIEW, inputs);
+
+        assertThat((List<Map<String, Object>>) inclusive.get("result"))
+                .extracting(r -> r.get("id"))
+                .containsExactly("i1", "i2", "i3", "i5");
+        assertThat((List<Map<String, Object>>) exclusive.get("result"))
+                .extracting(r -> r.get("id"))
+                .containsExactly("i1", "i2", "i3");
+        assertThat(exclusive).containsEntry("count", 3L).containsEntry("hasMore", false);
     }
 
     @Test

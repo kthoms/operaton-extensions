@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.couchdb;
 
+import io.github.kthoms.operaton.connector.couchdb.internal.LongText;
 import java.time.Duration;
 
 /**
@@ -23,10 +24,10 @@ public class CouchDbConnectionProperties {
     public static final int MAX_LIMIT_BOUND = 100_000;
 
     /** Default {@code string-variable-limit}: the width of the engine's text column on Oracle (2000). */
-    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** Largest {@code string-variable-limit}: the width of the text column on the other supported databases. */
-    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+    public static final int MAX_STRING_VARIABLE_LIMIT = LongText.MAX_STRING_VARIABLE_LIMIT;
 
     private String url;
     private String username;
