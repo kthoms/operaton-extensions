@@ -26,6 +26,7 @@ extensions:
   - include: connectors/a2a/extension.yml
   - include: connectors/ai-llm/extension.yml
   - include: connectors/amqp/extension.yml
+  - include: connectors/archive/extension.yml
   - include: connectors/aws-dynamodb/extension.yml
   - include: connectors/aws-eventbridge/extension.yml
   - include: connectors/aws-kinesis/extension.yml

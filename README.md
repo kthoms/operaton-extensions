@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 77 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 78 connectors · 13 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -58,6 +58,7 @@ yet shows its status, "Incubating".
 | [Apache Cassandra connector](connectors/cassandra/README.md) | Run parameterised CQL statements, lightweight transactions and batches against Apache Cassandra from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Pulsar connector](connectors/pulsar/README.md) | Produce to Apache Pulsar topics from BPMN after the engine transaction commits, and start processes or correlate messages from Pulsar subscriptions, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Tika connector](connectors/tika/README.md) | Detect the media type of documents and extract their text, metadata and language with Apache Tika in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Archive (ZIP, TAR, GZIP)](connectors/archive/README.md) | Create, extract and list ZIP, TAR and GZIP archives of file variables in service tasks, with limits against path traversal and decompression bombs. | 2.0, 2.1, 2.2 | Incubating |
 | [AWS DynamoDB Connector](connectors/aws-dynamodb/README.md) | Read, write, update, query and delete Amazon DynamoDB items from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [AWS Lambda connector](connectors/aws-lambda/README.md) | Invokes AWS Lambda functions synchronously or asynchronously from BPMN, maps function errors to BPMN errors and checks the payload size before the call. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [AWS SQS and SNS connector](connectors/aws-sqs-sns/README.md) | Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
