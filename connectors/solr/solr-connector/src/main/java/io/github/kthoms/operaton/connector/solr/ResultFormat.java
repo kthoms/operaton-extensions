@@ -34,9 +34,7 @@ public enum ResultFormat {
         return switch (text) {
             case "documents" -> DOCUMENTS;
             case "singledocument" -> SINGLE_DOCUMENT;
-            default ->
-                throw new SolrConnectorException(
-                        "Unknown resultFormat '" + value + "'; supported: documents, singleDocument");
+            default -> throw new SolrConnectorException("Unknown resultFormat; supported: documents, singleDocument");
         };
     }
 }

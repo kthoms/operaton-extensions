@@ -66,8 +66,8 @@ public final class SolrClientRegistry implements AutoCloseable {
         }
         SolrConnection connection = connections.get(wanted);
         if (connection == null) {
-            throw new SolrConnectorException(
-                    "Unknown Solr connection '" + wanted + "'; configured: " + connections.keySet());
+            throw new SolrConnectorException("Unknown Solr connection '" + SolrConnection.shorten(wanted, 80)
+                    + "'; configured: " + connections.keySet());
         }
         return connection;
     }

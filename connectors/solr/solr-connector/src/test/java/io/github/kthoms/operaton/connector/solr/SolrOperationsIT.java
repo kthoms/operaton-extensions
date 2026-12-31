@@ -222,7 +222,7 @@ class SolrOperationsIT {
     @Test
     void invalidCommitInputsFail() {
         assertThatThrownBy(() -> run(SolrOperation.ADD, "commit", "sometimes", "document", Map.of("id", p)))
-                .hasMessageContaining("Unknown commit policy 'sometimes'");
+                .hasMessageContaining("Unknown commit policy; supported");
         assertThatThrownBy(() ->
                         run(SolrOperation.ADD, "commit", "soft", "commitWithin", 100, "document", Map.of("id", p)))
                 .hasMessageContaining("'commitWithin' is only used with commit 'within', not 'soft'");
@@ -633,7 +633,7 @@ class SolrOperationsIT {
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "allowEmpty", true))
                 .hasMessageContaining("'allowEmpty' is only used with resultFormat singleDocument");
         assertThatThrownBy(() -> run(SolrOperation.QUERY, "resultFormat", "table"))
-                .hasMessageContaining("Unknown resultFormat 'table'");
+                .hasMessageContaining("Unknown resultFormat; supported");
     }
 
     @Test

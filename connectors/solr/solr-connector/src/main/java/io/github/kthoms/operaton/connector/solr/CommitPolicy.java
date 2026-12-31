@@ -33,7 +33,7 @@ public enum CommitPolicy {
             return valueOf(text);
         } catch (IllegalArgumentException e) {
             throw new SolrConnectorException(
-                    "Unknown commit policy '" + value + "'; supported: "
+                    "Unknown commit policy; supported: "
                             + Arrays.toString(values()).toLowerCase(Locale.ROOT),
                     e);
         }

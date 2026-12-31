@@ -12,8 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Properties {@code operaton.extensions.connector.solr.*}; they only map onto the plugin's
- * settings, which the plugin validates (CFG-2). Add one field per plugin setting, with the
- * plugin's default, and copy it in {@link #toPlugin()}.
+ * settings, which the plugin validates (CFG-2).
  */
 @ConfigurationProperties(prefix = SolrProperties.PREFIX)
 public class SolrProperties {
