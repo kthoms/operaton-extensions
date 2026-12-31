@@ -107,7 +107,7 @@ Connector (`operaton:connector`, id `rss-fetch`):
 </bpmn:serviceTask>
 ```
 
-On the first call `sinceId`, `etag` and `lastModified` are `null` and every entry is returned; keep the outputs (in the process, or wherever the next poll reads them, as the [example](example/) does) and pass them to the next call.
+On the first call `sinceId`, `etag` and `lastModified` are `null` and every entry is returned (the variables must exist with the value `null`: the expressions `${sinceId}` fail on an unset variable, so initialise them as the [example](example/) does); keep the outputs (in the process, or wherever the next poll reads them, as the [example](example/) does) and pass them to the next call.
 
 Delegate (`operaton:delegateExpression="${rss}"`): the same parameters as local input parameters of the service task; the outputs are set as local variables named `rss` + the output name with a capital (`rssEntries`, `rssEntryCount`, `rssNotModified`, `rssHasMore`, `rssMarkerFound`, `rssNextSinceId`, `rssNextSinceDate`, `rssEtag`, `rssLastModified`, `rssFeedTitle`, `rssFeedLink`, `rssFeedType`), which output parameters map into the process:
 
@@ -124,7 +124,7 @@ Delegate (`operaton:delegateExpression="${rss}"`): the same parameters as local 
 </bpmn:serviceTask>
 ```
 
-The connector fails on any parameter it does not know. The delegate reads only the parameters of the table below that the task declares as input parameters: a local variable the task does not declare (for example one an execution listener set, even one named `sinceId`) is ignored, and so is a declared input that is no parameter; a declared input named like a credential (`password`, `token`, `apiKey`, ...) fails the task without quoting its value, because the connector takes no credentials (for a task without `inputOutput`, every local named like a credential fails it). From Java code (a Spring bean, a test), the starter's `FeedService` bean (or `RssPlugin.getService()`) reads a feed with the same settings: `service.fetch(new FetchRequest(url, sinceId, null, etag, lastModified, null))`.
+The connector fails on any parameter it does not know. The delegate reads only the parameters of the table below that the task declares as input parameters: a local variable the task does not declare (for example one an execution listener set, even one named `sinceId`) is ignored, but a declared input that is no parameter (a typo such as `sinceID`) fails the task; a declared input named like a credential (`password`, `token`, `apiKey`, ...) fails the task without quoting its value, because the connector takes no credentials (for a task without `inputOutput`, every local named like a credential fails it). From Java code (a Spring bean, a test), the starter's `FeedService` bean (or `RssPlugin.getService()`) reads a feed with the same settings: `service.fetch(new FetchRequest(url, sinceId, null, etag, lastModified, null))`.
 
 ### Parameters
 
@@ -152,7 +152,7 @@ The connector and the delegate take the same parameters; the delegate has no par
 | `markerFound` | boolean or null | With `sinceId`: whether the marker was in the feed. `null` without `sinceId` and when `notModified`. |
 | `nextSinceId` | text or null | The id of the newest returned entry, else the `sinceId` of the call. |
 | `nextSinceDate` | text or null | The newest date of the returned entries, else the `sinceDate` of the call (ISO-8601, UTC). |
-| `etag`, `lastModified` | text or null | The validators of the answer, for the next call. |
+| `etag`, `lastModified` | text or null | The validators of the answer, for the next call. `null` when `hasMore` is true: a page that left entries out must be followed by an unconditional call, or an unchanged feed would answer 304 and the rest would never be read. Validators are sent only to the host they came from, never to a redirect target of another origin. |
 | `feedTitle`, `feedLink` | text or null | The feed's title and link (`null` when `notModified`). |
 | `feedType` | text or null | ROME's name of the format, such as `rss_2.0` or `atom_1.0` (`null` when `notModified`). |
 

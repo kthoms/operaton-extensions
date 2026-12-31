@@ -68,8 +68,15 @@ final class FeedFetcher implements AutoCloseable {
      * @throws RssConnectorException for a URL or redirect target that is not allowed, a status other than 200 (or 304
      *     after a conditional request), a timeout or a body over the cap
      */
+    private static boolean sameOrigin(URI a, URI b) {
+        return a.getScheme().equalsIgnoreCase(b.getScheme())
+                && a.getHost().equalsIgnoreCase(b.getHost())
+                && a.getPort() == b.getPort();
+    }
+
     Download fetch(String url, String etag, String lastModified) {
         URI uri = policy.require(url);
+        URI origin = uri;
         boolean conditional = etag != null || lastModified != null;
         Instant deadline = Instant.now().plus(requestTimeout);
         for (int redirects = 0; ; redirects++) {
@@ -82,10 +89,12 @@ final class FeedFetcher implements AutoCloseable {
             Map<String, String> headers = new LinkedHashMap<>();
             headers.put("Accept", ACCEPT);
             headers.put("User-Agent", "operaton-rss-connector");
-            if (etag != null) {
+            // validators belong to the server that handed them out: never sent to a redirect target of another origin
+            boolean sameOrigin = sameOrigin(origin, uri);
+            if (etag != null && sameOrigin) {
                 headers.put("If-None-Match", etag);
             }
-            if (lastModified != null) {
+            if (lastModified != null && sameOrigin) {
                 headers.put("If-Modified-Since", lastModified);
             }
             BoundedHttp.Response response =

@@ -249,6 +249,35 @@ class FeedServiceTest {
     }
 
     @Test
+    void aPageThatLeftEntriesOutHandsOutNoValidators() {
+        server.stubFor(get(urlEqualTo("/paged"))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/rss+xml")
+                        .withHeader("ETag", "\"v1\"")
+                        .withHeader("Last-Modified", "Tue, 03 Mar 2026 09:00:00 GMT")
+                        .withBody(rss(NEWEST, MIDDLE, OLDEST))));
+
+        FetchResult page = service.fetch(new FetchRequest(url("/paged"), null, null, null, null, 2));
+        assertThat(page.hasMore()).isTrue();
+        assertThat(page.etag()).isNull();
+        assertThat(page.lastModified()).isNull();
+
+        FetchResult last = service.fetch(new FetchRequest(url("/paged"), page.nextSinceId(), null, null, null, 2));
+        assertThat(last.hasMore()).isFalse();
+        assertThat(last.etag()).isEqualTo("\"v1\"");
+        assertThat(last.lastModified()).isEqualTo("Tue, 03 Mar 2026 09:00:00 GMT");
+    }
+
+    @Test
+    void sinceIdTakesTheFirstOccurrenceOfADuplicatedGuidAsTheMarker() {
+        serve("/dup", rss(NEWEST, MIDDLE, OLDEST, MIDDLE));
+
+        FetchResult result = service.fetch(new FetchRequest(url("/dup"), "n-2", null, null, null, null));
+
+        assertThat(ids(result)).containsExactly("n-3");
+    }
+
+    @Test
     void maxResultsEqualToTheNewEntriesHasNoMore() {
         serve("/rss", rss(NEWEST, MIDDLE, OLDEST));
 

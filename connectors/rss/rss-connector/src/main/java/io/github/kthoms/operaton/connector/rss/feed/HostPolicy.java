@@ -125,6 +125,18 @@ final class HostPolicy {
         for (int i = 0; i < 16; i++) {
             u[i] = b[i] & 0xff;
         }
+        if (zero(u, 0, 8) && u[8] == 0xff && u[9] == 0xff && u[10] == 0 && u[11] == 0) {
+            return internalV4(u[12], u[13], u[14]); // IPv4-translated ::ffff:0:a.b.c.d
+        }
+        if (u[0] == 0x20 && u[1] == 0x01 && u[2] == 0x00) {
+            int g = u[3];
+            if ((g & 0xf0) == 0x10 || (g & 0xf0) == 0x20) {
+                return true; // ORCHID 2001:10::/28 and ORCHIDv2 2001:20::/28
+            }
+            if (g == 0x02 && u[4] == 0 && u[5] == 0) {
+                return true; // benchmarking 2001:2::/48
+            }
+        }
         if (zero(u, 0, 10)) {
             if (u[10] == 0xff && u[11] == 0xff) {
                 return internalV4(u[12], u[13], u[14]); // IPv4-mapped
@@ -182,6 +194,7 @@ final class HostPolicy {
                 || (first == 100 && second >= 64 && second <= 127) // carrier-grade NAT
                 || (first == 192 && second == 0 && third == 0) // IETF protocol assignments
                 || (first == 192 && second == 0 && third == 2) // TEST-NET-1
+                || (first == 192 && second == 88 && third == 99) // 6to4 relay anycast (deprecated)
                 || (first == 198 && (second == 18 || second == 19)) // benchmarking
                 || (first == 198 && second == 51 && third == 100) // TEST-NET-2
                 || (first == 203 && second == 0 && third == 113) // TEST-NET-3

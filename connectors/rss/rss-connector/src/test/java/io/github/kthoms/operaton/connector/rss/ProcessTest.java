@@ -247,6 +247,16 @@ class ProcessTest {
     }
 
     @Test
+    @Deployment(resources = "bpmn/delegate-typo.bpmn")
+    void theDelegateFailsOnADeclaredInputThatIsNoParameter() {
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey("delegate-typo", Map.of("feedUrl", url("/notices.xml"))))
+                .isInstanceOf(RssConnectorException.class)
+                .hasMessageStartingWith("Unknown parameter(s) [sinceID] for the rss delegate; allowed: ");
+        assertThat(SERVER.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
     @Deployment(resources = "bpmn/fetch-params.bpmn")
     void everyInvalidParameterFailsTheStartNamingIt() {
         String feed = url("/notices.xml");

@@ -84,6 +84,13 @@ class HostPolicyAddressTest {
             fec0::1             | true  | site-local
             ff02::1             | true  | multicast
             2606:4700::1111     | false | public IPv6
+            ::ffff:0:10.0.0.1   | true  | IPv4-translated private
+            ::ffff:0:8.8.8.8    | false | IPv4-translated public
+            2001:10::1          | true  | ORCHID
+            2001:2f::1          | true  | ORCHIDv2 (2001:20::/28)
+            2001:2::1           | true  | benchmarking 2001:2::/48
+            2001:2:1::1         | false | outside benchmarking /48
+            192.88.99.1         | true  | 6to4 relay anycast
             """)
     void addressIsJudged(String literal, boolean internal, String what) throws UnknownHostException {
         assertThat(HostPolicy.internal(InetAddress.getByName(literal))).as(what).isEqualTo(internal);

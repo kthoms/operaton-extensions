@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.rss.delegate;
 import io.github.kthoms.operaton.connector.rss.RssConnectorException;
 import io.github.kthoms.operaton.connector.rss.feed.FeedService;
 import io.github.kthoms.operaton.connector.rss.internal.LongText;
+import io.github.kthoms.operaton.connector.rss.internal.Values;
 import io.github.kthoms.operaton.connector.rss.operation.RssAction;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,7 +49,8 @@ import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
  * error at flush time).
  *
  * <p>Only the parameter names of {@link RssAction#PARAMETERS} are read, and, when the service task has an
- * {@code inputOutput} element, only the ones it declares as input parameters: every other local variable is ignored.
+ * {@code inputOutput} element, only the ones it declares as input parameters: every other local variable is ignored,
+ * but a declared input that is no parameter (a typo such as {@code sinceID}) fails the task.
  * An input parameter named like a credential ({@code password}, {@code token}, {@code secret}, {@code apiKey},
  * {@code authorization}, {@code username}, compared case-insensitively) fails the task: the connector takes no
  * credentials, and a value of that kind must not end up in a feed request. A service task without an
@@ -95,6 +97,16 @@ public class RssDelegate implements JavaDelegate {
                 throw new RssConnectorException(
                         "Unknown parameter '%s' for the rss delegate: the connector takes no credentials, and such a value is never call input"
                                 .formatted(name));
+            }
+        }
+        if (declared != null) {
+            Set<String> unknown = new java.util.TreeSet<>(declared);
+            unknown.removeAll(RssAction.PARAMETERS);
+            if (!unknown.isEmpty()) {
+                throw new RssConnectorException("Unknown parameter(s) %s for the rss delegate; allowed: %s"
+                        .formatted(
+                                unknown.stream().map(Values::printable).toList(),
+                                new java.util.TreeSet<>(RssAction.PARAMETERS)));
             }
         }
         Map<String, Object> parameters = new HashMap<>();

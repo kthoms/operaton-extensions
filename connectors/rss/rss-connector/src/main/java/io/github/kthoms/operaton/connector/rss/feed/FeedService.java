@@ -115,8 +115,10 @@ public final class FeedService implements AutoCloseable {
                 selection.markerFound(),
                 nextSinceId,
                 nextSinceDate,
-                download.etag(),
-                download.lastModified(),
+                // a page that left entries out must not hand out validators: sent back, they would turn the next call
+                // into a 304 from an unchanged feed and the left-out entries would never be read
+                selection.hasMore() ? null : download.etag(),
+                selection.hasMore() ? null : download.lastModified(),
                 feed.title(),
                 feed.link(),
                 feed.type());
