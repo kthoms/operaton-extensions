@@ -18,11 +18,14 @@
 #                  dependabot.yml already restricts the update types per branch.
 
 auto-merge-rules:
-  # Dependabot Maven updates on main (dependabot.yml ignores major updates)
+  # Dependabot Maven updates on main (dependabot.yml ignores major updates), except the SBOM
+  # generators in parent/pom.xml: no pull request build runs them (only a release does,
+  # .github/scripts/sbom.sh), so their updates need a human look and a release check
   - author: 'dependabot[bot]'
     base: ['main']
     labels: ['dependencies:maven']
     includes: ['*']
+    excludes: ['*cyclonedx-maven-plugin*', '*maven-dependency-plugin*']
     update-types: ['patch', 'minor']
 
   # Dependabot GitHub Actions updates on main
@@ -43,11 +46,12 @@ auto-merge-rules:
   # ignores major there). Only Maven: the compatibility/* entry carries `dependencies` and
   # `compatibility`, not `dependencies:maven`, so new Operaton patches never match; the client
   # ecosystems need a human look, as on main, because the monthly Patch Release All publishes
-  # what lands on release.
+  # what lands on release. The SBOM generators are excluded for the same reason as on main.
   - author: 'dependabot[bot]'
     base: ['release']
     labels: ['dependencies:maven']
     includes: ['*']
+    excludes: ['*cyclonedx-maven-plugin*', '*maven-dependency-plugin*']
     update-types: ['patch', 'minor']
 
   # Agent / maintainer PRs explicitly marked for auto-merge
