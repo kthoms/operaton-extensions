@@ -2,6 +2,12 @@
 
 All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
 
+## [0.1.1](https://github.com/kthoms/operaton-extensions/compare/connectors/azure-eventhubs/v0.1.0...connectors/azure-eventhubs/v0.1.1) (2027-01-01)
+
+### Build
+
+- **deps-dev:** Bump org.codehaus.mojo:exec-maven-plugin in /clients/java-rest (#460) ([7b1329f](https://github.com/kthoms/operaton-extensions/commit/7b1329fa180545bad54e6bd4bee475f2f9101f41))
+
 ## [0.1.0](https://github.com/kthoms/operaton-extensions/tree/connectors/azure-eventhubs/v0.1.0/connectors/azure-eventhubs) (2026-12-24)
 
 ### Features
