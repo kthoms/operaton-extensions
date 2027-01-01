@@ -27,7 +27,7 @@ Maven, with the `VERSION` of the [release](https://github.com/kthoms/operaton-ex
 <dependency>
   <groupId>io.github.kthoms.operaton.client.java-rest</groupId>
   <artifactId>java-rest-client</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 

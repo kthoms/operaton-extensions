@@ -26,7 +26,7 @@ Plain engine or any JVM application (you provide `operaton-engine` and Camel wit
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.camel</groupId>
   <artifactId>camel-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ Spring Boot (Operaton starter and Camel's Spring Boot starter on the classpath):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.camel</groupId>
   <artifactId>camel-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 

@@ -15,7 +15,7 @@ tags:
   - { label: "Rust", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: crates, name: operaton-external-task-client, version: "0.1.0" }
+  - { type: crates, name: operaton-external-task-client, version: "0.1.1" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"

@@ -30,7 +30,7 @@ Plain engine or any JVM application (brings `io.nats:jnats` and `jackson-databin
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.nats</groupId>
   <artifactId>nats-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
@@ -53,7 +53,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.nats</groupId>
   <artifactId>nats-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
