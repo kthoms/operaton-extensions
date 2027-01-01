@@ -24,7 +24,7 @@
          (CLI-9). A property of its own, NOT operaton.version: every matrix run (-Doperaton.version=<pin>) tests the same
          generated code. Keep it equal to REST_API_VERSION in OperatonRestApi (a unit test compares them). -->
     <operaton-rest-api.version>2.2.3</operaton-rest-api.version>
-    <openapi-generator.version>7.28.0</openapi-generator.version>
+    <openapi-generator.version>7.29.0</openapi-generator.version>
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
 
     <!-- The client's own dependencies, the same in every matrix run: the Operaton BOM that the parent imports
