@@ -25,7 +25,7 @@ Plain engine or any JVM application:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.pulsar</groupId>
   <artifactId>pulsar-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.pulsar</groupId>
   <artifactId>pulsar-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
