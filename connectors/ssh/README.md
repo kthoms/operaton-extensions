@@ -18,7 +18,7 @@ Plain engine or any application that registers engine plugins:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ssh</groupId>
   <artifactId>ssh-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
@@ -41,7 +41,7 @@ Spring Boot (auto-configuration and the delegate bean `sshExecDelegate`). The co
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ssh</groupId>
   <artifactId>ssh-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
