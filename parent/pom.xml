@@ -80,6 +80,10 @@
     <maven-enforcer-plugin.version>3.8.0</maven-enforcer-plugin.version>
     <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
     <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
+    <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
+    <!-- the SBOM of every release (CycloneDX): the release profile attaches one per deployed module,
+         .github/scripts/sbom.sh writes the extension's aggregate for its GitHub release -->
+    <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
     <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <palantir-java-format.version>2.103.0</palantir-java-format.version>
 
@@ -232,6 +236,25 @@
           <version>${flatten-maven-plugin.version}</version>
         </plugin>
         <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>${maven-dependency-plugin.version}</version>
+        </plugin>
+        <!-- CycloneDX SBOM, as operaton/operaton builds its own: JSON, schema 1.6 (what OWASP
+             Dependency-Track imports), test scope left out (set explicitly; also the plugin's default),
+             modules that skip deploy (examples) left out (skipNotDeployed, the plugin's default) -->
+        <plugin>
+          <groupId>org.cyclonedx</groupId>
+          <artifactId>cyclonedx-maven-plugin</artifactId>
+          <version>${cyclonedx-maven-plugin.version}</version>
+          <configuration>
+            <outputFormat>json</outputFormat>
+            <schemaVersion>1.6</schemaVersion>
+            <projectType>library</projectType>
+            <includeTestScope>false</includeTestScope>
+          </configuration>
+        </plugin>
+        <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>versions-maven-plugin</artifactId>
           <version>${versions-maven-plugin.version}</version>
@@ -331,7 +354,7 @@
   </build>
 
   <profiles>
-    <!-- Release: attach sources and javadoc. The release workflow deploys into a staging folder
+    <!-- Release: attach sources, javadoc and the CycloneDX SBOM. The release workflow deploys into a staging folder
          (-DaltDeploymentRepository=local::file:<extension>/target/staging-deploy) that JReleaser
          signs and publishes. -->
     <profile>
@@ -359,6 +382,20 @@
                 <goals>
                   <goal>jar</goal>
                 </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- the module's SBOM, deployed to Maven Central as <artifactId>-<version>-cyclonedx.json -->
+          <plugin>
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-sbom</id>
+                <goals>
+                  <goal>makeBom</goal>
+                </goals>
+                <phase>package</phase>
               </execution>
             </executions>
           </plugin>

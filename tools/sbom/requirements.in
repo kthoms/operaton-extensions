@@ -1,0 +1,3 @@
+# The CycloneDX generator sbom.sh runs for the Python clients; compiled with hashes into requirements.txt:
+#   pip-compile --generate-hashes --allow-unsafe requirements.in
+cyclonedx-bom==9.0.2

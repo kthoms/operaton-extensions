@@ -3,7 +3,8 @@
 # - main: Maven (minor and patch) for parent/, every Java extension and its example, one pull
 #   request per library across all of them; npm, pip,
 #   gomod, cargo, nuget, composer and bundler for the clients and their examples (the bash client has no ecosystem: its
-#   bats-core pin in .github/scripts/client-build.sh is updated by hand); GitHub Actions.
+#   bats-core pin in .github/scripts/client-build.sh is updated by hand); GitHub Actions; the SBOM tools in tools/sbom
+#   (pip, gomod, nuget, docker).
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
 # - release (the single branch carrying the patch releases of every released extension): Maven,
@@ -273,6 +274,88 @@ updates:
       - "dependencies:github-actions"
     groups:
       github-actions:
+        patterns:
+          - "*"
+
+  # ---------------------------------------------------------------- main: SBOM tools
+  # The generators and checkers .github/scripts/sbom.sh runs at every release (tools/sbom; never
+  # built or released). Main only, like GitHub Actions: `release` gets tools/ with the shared tree
+  # at every minor release. Not auto-merged (auto-merge.config.yml has no rule for them): a new
+  # generator version can change every SBOM, and only a release (or a release check) runs it. The
+  # CycloneDX Maven plugin and maven-dependency-plugin are in parent/pom.xml (the Maven entry above,
+  # excluded from its auto-merge rule); cargo-cyclonedx has no manifest Dependabot follows and is
+  # pinned in sbom.sh (updated by hand, like bats-core). pip: requirements.in, compiled with hashes
+  # into requirements.txt (Dependabot recompiles it).
+  - package-ecosystem: "pip"
+    directory: "/tools/sbom"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:pip"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      sbom-pip:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gomod"
+    directory: "/tools/sbom"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:gomod"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      sbom-gomod:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "nuget"
+    directory: "/tools/sbom"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:nuget"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      sbom-nuget:
+        patterns:
+          - "*"
+
+  # trivy and the CycloneDX CLI: the images (tag and digest) of tools/sbom/Dockerfile
+  - package-ecosystem: "docker"
+    directory: "/tools/sbom"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:docker"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      sbom-docker:
         patterns:
           - "*"
 
