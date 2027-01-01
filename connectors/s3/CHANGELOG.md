@@ -2,6 +2,28 @@
 
 All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
 
+## [0.2.1](https://github.com/kthoms/operaton-extensions/compare/connectors/s3/v0.2.0...connectors/s3/v0.2.1) (2027-01-01)
+
+### Features
+
+- **release:** released-version metadata on release/connectors/s3/0.1.x (s3 records 0.1.0) (#143) ([a5020ba](https://github.com/kthoms/operaton-extensions/commit/a5020bacde2d33d4a2af336a97d465def34e5dfb))
+
+### Bug Fixes
+
+- **release:** link to HEAD instead of the deleted develop branch on release (#365) ([54d6623](https://github.com/kthoms/operaton-extensions/commit/54d662383ef7b272716d8634b128a44e197eca3b))
+- **release:** manifests on the current schema (requires dropped, connector technologies) (#331) ([e5c6409](https://github.com/kthoms/operaton-extensions/commit/e5c64094ce3afc451f65600bb948e94f3d00af95))
+
+### Dependencies
+
+- **deps:** Bump software.amazon.awssdk:bom in /connectors (#352) ([80d934c](https://github.com/kthoms/operaton-extensions/commit/80d934c195409ec70cc8600b57dd446349addf4d))
+- **deps:** Bump com.fasterxml.jackson:jackson-bom in /connectors (#351) ([a55a367](https://github.com/kthoms/operaton-extensions/commit/a55a367b71b2a134e477ae9538395ca3ba925fec))
+- **deps:** Bump software.amazon.awssdk:bom in /connectors (#337) ([0b98b2c](https://github.com/kthoms/operaton-extensions/commit/0b98b2ccee4e4244f944038effcb30729a1422ac))
+- **deps:** Bump software.amazon.awssdk:bom in /connectors (#297) ([2f9070c](https://github.com/kthoms/operaton-extensions/commit/2f9070cd02fd3314c0f3bb6504ae38be6e580b8b))
+- **deps:** bump software.amazon.awssdk:bom in /connectors (#276) ([a364a7a](https://github.com/kthoms/operaton-extensions/commit/a364a7a2794fe33ded2eaefb3ec9b757dc340112))
+- **deps:** bump software.amazon.awssdk:bom in /connectors (#198) ([f559aac](https://github.com/kthoms/operaton-extensions/commit/f559aac9086bbfc342eaba1e40ad14fd3847e447))
+- **deps:** bump software.amazon.awssdk:bom in /connectors (#158) ([66e16ea](https://github.com/kthoms/operaton-extensions/commit/66e16ea0b30b8924ea33ee6d9cff7ab1e96fbe4d))
+- **deps:** bump software.amazon.awssdk:bom from 2.59.10 to 2.59.11 in /connectors/s3 in the patches group (#133) ([3f475fe](https://github.com/kthoms/operaton-extensions/commit/3f475fe6852837918a8eb8a74f46c9ee5ad19c1a))
+
 ## [0.2.0](https://github.com/kthoms/operaton-extensions/compare/connectors/s3/v0.1.0...connectors/s3/v0.2.0) (2026-12-16)
 
 ### ⚠ Breaking Changes
